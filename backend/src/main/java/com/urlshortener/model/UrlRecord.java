@@ -1,4 +1,4 @@
-package com.urlshortener.domain;
+package com.urlshortener.model;
 
 import java.time.Instant;
 

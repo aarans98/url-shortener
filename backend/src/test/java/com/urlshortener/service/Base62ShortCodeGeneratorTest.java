@@ -1,4 +1,4 @@
-package com.urlshortener.domain;
+package com.urlshortener.service;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,14 +1,14 @@
-package com.urlshortener.server;
+package com.urlshortener;
 
-import com.urlshortener.api.dto.ErrorResponse;
-import com.urlshortener.cache.CacheStore;
 import com.urlshortener.config.AppConfig;
-import com.urlshortener.exception.ApiException;
-import com.urlshortener.server.controller.HealthController;
-import com.urlshortener.server.controller.UrlController;
-import com.urlshortener.server.filter.AuthFilter;
+import com.urlshortener.controller.HealthController;
+import com.urlshortener.controller.UrlController;
+import com.urlshortener.filter.AuthFilter;
+import com.urlshortener.model.ApiException;
+import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
-import com.urlshortener.util.Json;
+import com.urlshortener.util.ErrorUtils;
+import com.urlshortener.util.ErrorWriter;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +23,7 @@ import static spark.Spark.exception;
 import static spark.Spark.get;
 import static spark.Spark.ipAddress;
 import static spark.Spark.options;
+import static spark.Spark.path;
 import static spark.Spark.port;
 import static spark.Spark.post;
 import static spark.Spark.stop;
@@ -64,46 +65,49 @@ public final class Server implements AutoCloseable {
     }
 
     public void start() {
-        ipAddress("0.0.0.0");
-        port(config.port());
-        threadPool(200, 8, 60_000);
-
-        configureCors();
-
-        // Authentication applies to writes only. Redirects stay public so a
-        // browser click works without custom headers.
-        before("/v1/generate", authFilter);
-
-        post("/v1/generate", urlController::generate);
-
-        // Canonical redirect route, plus the spelling from the original brief
-        // and the short share format {host}/{code}.
-        get("/v1/short-url/:id", urlController::redirect);
-        get("/v1/shotr-url/:id", urlController::redirect);
-        get("/health", healthController::check);
-        get("/:id", urlController::redirect);
-
-        get("/*", Server::notFound);
-
-        exception(ApiException.class, (exception, request, response) -> {
-            ApiException apiException = (ApiException) exception;
-            ErrorWriter.write(
-                    response,
-                    apiException.status(),
-                    apiException.code(),
-                    apiException.entity(),
-                    apiException.reason()
-            );
-        });
-
-        exception(Exception.class, (exception, request, response) -> {
-            LOGGER.error("Unhandled error for {} {}", request.requestMethod(), request.pathInfo(), exception);
-            ErrorWriter.write(response, 500, "900500", "internal", "Internal server error");
-        });
+        configureHttp();
+        configureErrorHandling();
+        configureRoutes();
 
         awaitInitialization();
         LOGGER.info("URL shortener API listening on port {}", config.port());
         LOGGER.info("Public short URL base: {}", config.publicBaseUrl());
+    }
+
+    private void configureHttp() {
+        ipAddress("0.0.0.0");
+        port(config.port());
+        threadPool(200, 8, 60_000);
+        configureCors();
+    }
+
+    private void configureRoutes() {
+        path("/v1", () -> {
+            // Authentication applies to writes only. Redirects stay public so
+            // a browser click works without custom headers.
+            before("/generate", authFilter);
+            post("/generate", urlController::generate);
+
+            // Canonical redirect route, plus the spelling from the original
+            // brief. The share format {host}/{code} is registered at the root.
+            path("/short-url", () -> get("/:id", urlController::redirect));
+            path("/shotr-url", () -> get("/:id", urlController::redirect));
+        });
+
+        get("/health", healthController::check);
+        get("/:id", urlController::redirect);
+        get("/*", Server::notFound);
+    }
+
+    private void configureErrorHandling() {
+        exception(ApiException.class, (exception, request, response) ->
+                ErrorWriter.write(response, (ApiException) exception)
+        );
+
+        exception(Exception.class, (exception, request, response) -> {
+            LOGGER.error("Unhandled error for {} {}", request.requestMethod(), request.pathInfo(), exception);
+            ErrorWriter.write(response, ErrorUtils.internalServerError());
+        });
     }
 
     private void configureCors() {
@@ -122,9 +126,7 @@ public final class Server implements AutoCloseable {
     }
 
     private static Object notFound(Request request, Response response) {
-        response.status(404);
-        response.type("application/json");
-        return Json.write(ErrorResponse.of("900404", "route", "Route not found"));
+        return ErrorWriter.write(response, ErrorUtils.routeNotFound());
     }
 
     @Override

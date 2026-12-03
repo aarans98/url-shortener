@@ -1,4 +1,4 @@
-package com.urlshortener.cache;
+package com.urlshortener.repository.cache;
 
 public final class CacheKey {
 

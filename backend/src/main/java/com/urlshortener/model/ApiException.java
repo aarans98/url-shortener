@@ -1,4 +1,4 @@
-package com.urlshortener.exception;
+package com.urlshortener.model;
 
 /**
  * An expected API failure. Status, stable error code, entity and human readable

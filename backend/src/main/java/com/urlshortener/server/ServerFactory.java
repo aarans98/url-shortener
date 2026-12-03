@@ -1,16 +1,17 @@
 package com.urlshortener.server;
 
-import com.urlshortener.cache.CacheStore;
-import com.urlshortener.cache.RedisCacheStore;
+import com.urlshortener.Server;
 import com.urlshortener.config.AppConfig;
-import com.urlshortener.domain.Base62ShortCodeGenerator;
-import com.urlshortener.domain.UrlValidator;
+import com.urlshortener.controller.HealthController;
+import com.urlshortener.controller.UrlController;
+import com.urlshortener.filter.AuthFilter;
 import com.urlshortener.repository.UrlPersistence;
-import com.urlshortener.server.controller.HealthController;
-import com.urlshortener.server.controller.UrlController;
-import com.urlshortener.server.filter.AuthFilter;
+import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.repository.cache.RedisCacheStore;
+import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
+import com.urlshortener.validator.UrlValidator;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;

@@ -1,12 +1,12 @@
-package com.urlshortener.domain;
+package com.urlshortener.validator;
 
 import java.util.regex.Pattern;
 
-public final class ShortCode {
+public final class ShortCodeValidator {
 
     private static final Pattern VALID_CODE = Pattern.compile("^[0-9A-Za-z]{4,6}$");
 
-    private ShortCode() {
+    private ShortCodeValidator() {
     }
 
     /**

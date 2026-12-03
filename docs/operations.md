@@ -444,8 +444,17 @@ an end-to-end smoke test:
 The workflow tears the stack down with `docker compose down -v`. It does not
 publish a URL and does not keep state.
 
-### Quota
+### Quota and cost
 
-Stop the codespace when you are done. The demo uses a full Docker-in-Docker
-environment and four containers, so it consumes more resources than the static
-preview.
+Codespaces is metered. Personal accounts include 120 core-hours (60 hours on a
+2-core machine) and 15 GB-month of storage per month on GitHub Free, or 180
+core-hours and 20 GB-month on Pro. Organization-owned repositories have no
+included quota. Beyond the quota, compute is $0.18/hour on a 2-core machine and
+storage is $0.07/GB-month; without a payment method, usage is blocked when the
+quota runs out. See
+[GitHub Codespaces billing](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
+
+Stop the codespace when you are done. The default idle timeout is 30 minutes,
+but a shared demo can stay active and consume quota. The Docker-in-Docker dev
+container uses a custom image and four containers, so it uses more storage and
+compute than the static preview. Delete unused codespaces to reclaim storage.

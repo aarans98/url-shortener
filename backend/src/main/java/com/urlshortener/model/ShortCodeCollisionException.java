@@ -1,4 +1,4 @@
-package com.urlshortener.exception;
+package com.urlshortener.model;
 
 /**
  * Raised when the unique index on {@code urls.short_code} rejects an insert.

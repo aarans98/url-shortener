@@ -1,8 +1,8 @@
-package com.urlshortener.server.filter;
+package com.urlshortener.filter;
 
-import com.urlshortener.api.dto.ErrorResponse;
 import com.urlshortener.config.AppConfig;
-import com.urlshortener.util.Json;
+import com.urlshortener.util.ErrorUtils;
+import com.urlshortener.util.ErrorWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import spark.Filter;
@@ -59,6 +59,6 @@ public final class AuthFilter implements Filter {
         LOGGER.warn("Rejected unauthenticated request from {} to {}", request.ip(), request.pathInfo());
         response.type("application/json");
         response.header("WWW-Authenticate", "Basic realm=\"url-shortener\"");
-        halt(401, Json.write(ErrorResponse.of("900401", "auth", "Unauthorized")));
+        halt(401, ErrorWriter.body(ErrorUtils.unauthorized()));
     }
 }

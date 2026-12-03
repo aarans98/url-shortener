@@ -1,4 +1,4 @@
-package com.urlshortener.cache;
+package com.urlshortener.repository.cache;
 
 import java.time.Duration;
 import java.util.Optional;

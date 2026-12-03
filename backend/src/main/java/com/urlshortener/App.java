@@ -1,14 +1,13 @@
 package com.urlshortener;
 
 import com.urlshortener.config.AppConfig;
-import com.urlshortener.server.Server;
 import com.urlshortener.server.ServerFactory;
 
 /**
  * Application entry point.
  *
  * <pre>
- * App -> Server (routes) -> ServerFactory (builds dependencies)
+ * App -> ServerFactory (builds dependencies) -> Server (routes)
  * </pre>
  */
 public final class App {

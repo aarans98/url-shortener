@@ -1,4 +1,4 @@
-package com.urlshortener.cache;
+package com.urlshortener.repository.cache;
 
 import com.urlshortener.config.AppConfig;
 import org.slf4j.Logger;

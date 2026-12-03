@@ -1,4 +1,4 @@
-package com.urlshortener.exception;
+package com.urlshortener.model;
 
 /**
  * Wraps infrastructure failures from the persistence layer so callers do not

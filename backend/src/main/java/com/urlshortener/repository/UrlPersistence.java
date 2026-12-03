@@ -1,8 +1,8 @@
 package com.urlshortener.repository;
 
-import com.urlshortener.domain.UrlRecord;
-import com.urlshortener.exception.RepositoryException;
-import com.urlshortener.exception.ShortCodeCollisionException;
+import com.urlshortener.model.UrlRecord;
+import com.urlshortener.model.RepositoryException;
+import com.urlshortener.model.ShortCodeCollisionException;
 import org.jdbi.v3.core.Jdbi;
 
 import java.sql.SQLException;

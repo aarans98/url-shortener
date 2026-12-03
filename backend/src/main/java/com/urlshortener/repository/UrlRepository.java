@@ -1,6 +1,6 @@
 package com.urlshortener.repository;
 
-import com.urlshortener.domain.UrlRecord;
+import com.urlshortener.model.UrlRecord;
 import org.jdbi.v3.sqlobject.config.RegisterRowMapper;
 import org.jdbi.v3.sqlobject.customizer.Bind;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;

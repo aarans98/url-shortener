@@ -133,6 +133,15 @@ restricts public ports, set visibility in the **Ports** tab. This is a demo, not
 production hosting: the write endpoint is public while the codespace runs, so
 reset it after sharing widely and stop the codespace when you are done.
 
+**Cost:** Codespaces is metered. Personal accounts get 120 core-hours (60 hours
+on a 2-core machine) and 15 GB-month of storage per month on GitHub Free, or
+180 core-hours and 20 GB-month on Pro. Organization-owned repositories get no
+free quota. This dev container uses a custom image and Docker-in-Docker, so its
+storage counts toward the quota. A codespace stops after 30 minutes idle by
+default, but a shared demo can stay active. The GitHub Pages preview is free for
+public repositories and uses no Codespaces quota. See
+[GitHub Codespaces billing](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
+
 ## Try it
 
 1. Open <http://localhost:3000>.
@@ -224,17 +233,17 @@ url-shortener/
 ├── backend/
 │   ├── src/main/java/com/urlshortener/
 │   │   ├── App.java                     # entry point
+│   │   ├── Server.java                  # Spark routes and filters
 │   │   ├── config/AppConfig.java        # environment configuration
-│   │   ├── server/
-│   │   │   ├── Server.java              # Spark routes and filters
-│   │   │   ├── ServerFactory.java       # composition root
-│   │   │   ├── controller/              # HTTP controllers
-│   │   │   └── filter/AuthFilter.java   # Basic auth for writes
-│   │   ├── service/UrlService.java      # generation, expiry, cache orchestration
+│   │   ├── controller/                  # HTTP controllers
+│   │   ├── filter/AuthFilter.java       # Basic auth for writes
+│   │   ├── service/                     # business services + short-code generator
 │   │   ├── repository/                  # JDBI SqlObject + persistence gateway
-│   │   ├── cache/                       # CacheStore + Redis adapter
-│   │   ├── domain/                      # UrlRecord, Base62 generator, validator
-│   │   └── exception/                   # domain/API exceptions
+│   │   │   └── cache/                   # CacheStore + Redis adapter
+│   │   ├── model/                       # records and API/domain exceptions
+│   │   ├── validator/                   # URL and short-code validators
+│   │   ├── util/                        # JSON, error factories and HTTP error writer
+│   │   └── server/ServerFactory.java    # composition root
 │   ├── src/main/resources/db/migration/ # Flyway SQL
 │   ├── src/test/                        # unit, repository, API integration tests
 │   └── Dockerfile

@@ -1,4 +1,4 @@
-package com.urlshortener.exception;
+package com.urlshortener.model;
 
 /**
  * Raised when no unique code could be allocated after all retry attempts.

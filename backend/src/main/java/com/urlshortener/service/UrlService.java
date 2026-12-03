@@ -1,15 +1,14 @@
 package com.urlshortener.service;
 
-import com.urlshortener.cache.CacheKey;
-import com.urlshortener.cache.CacheStore;
 import com.urlshortener.config.AppConfig;
-import com.urlshortener.domain.ShortCode;
-import com.urlshortener.domain.ShortCodeGenerator;
-import com.urlshortener.domain.UrlRecord;
-import com.urlshortener.domain.UrlValidator;
-import com.urlshortener.exception.ShortCodeCollisionException;
-import com.urlshortener.exception.ShortCodeGenerationException;
+import com.urlshortener.model.ShortCodeCollisionException;
+import com.urlshortener.model.ShortCodeGenerationException;
+import com.urlshortener.model.UrlRecord;
 import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.cache.CacheKey;
+import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.validator.ShortCodeValidator;
+import com.urlshortener.validator.UrlValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -80,7 +79,7 @@ public final class UrlService {
     }
 
     public Optional<String> resolve(String shortCode) {
-        if (!ShortCode.isValid(shortCode)) {
+        if (!ShortCodeValidator.isValid(shortCode)) {
             return Optional.empty();
         }
 

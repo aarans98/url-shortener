@@ -1,10 +1,10 @@
-package com.urlshortener.server.controller;
+package com.urlshortener.controller;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.api.dto.GenerateUrlResponse;
-import com.urlshortener.exception.ApiException;
 import com.urlshortener.service.UrlService;
+import com.urlshortener.util.ErrorUtils;
 import com.urlshortener.util.Json;
 import spark.Request;
 import spark.Response;
@@ -24,18 +24,18 @@ public final class UrlController {
 
         String body = request.body();
         if (body == null || body.isBlank()) {
-            throw new ApiException(400, "901400", "url", "Missing mandatory field");
+            throw ErrorUtils.missingMandatoryField();
         }
 
         GenerateUrlRequest payload;
         try {
             payload = Json.read(body, GenerateUrlRequest.class);
         } catch (JsonProcessingException exception) {
-            throw new ApiException(400, "900400", "url", "Invalid url format");
+            throw ErrorUtils.invalidUrlFormat();
         }
 
         if (payload == null || payload.url() == null || payload.url().isBlank()) {
-            throw new ApiException(400, "901400", "url", "Missing mandatory field");
+            throw ErrorUtils.missingMandatoryField();
         }
 
         String shortUrl = urlService.generate(payload.url());
@@ -47,16 +47,8 @@ public final class UrlController {
         Optional<String> destination = urlService.resolve(shortCode);
 
         if (destination.isEmpty()) {
-            response.status(404);
-            response.type("application/json");
             response.header("Cache-Control", "no-store");
-            return Json.write(
-                    com.urlshortener.api.dto.ErrorResponse.of(
-                            "900404",
-                            "url",
-                            "Short url not found or expired"
-                    )
-            );
+            throw ErrorUtils.shortUrlNotFound();
         }
 
         response.status(302);
