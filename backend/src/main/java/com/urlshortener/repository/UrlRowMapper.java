@@ -1,0 +1,23 @@
+package com.urlshortener.repository;
+
+import com.urlshortener.domain.UrlRecord;
+import org.jdbi.v3.core.mapper.RowMapper;
+import org.jdbi.v3.core.statement.StatementContext;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+
+public final class UrlRowMapper implements RowMapper<UrlRecord> {
+
+    @Override
+    public UrlRecord map(ResultSet resultSet, StatementContext context) throws SQLException {
+        return new UrlRecord(
+                resultSet.getLong("id"),
+                resultSet.getString("short_code"),
+                resultSet.getString("actual_url"),
+                resultSet.getObject("created_at", OffsetDateTime.class).toInstant(),
+                resultSet.getObject("expires_at", OffsetDateTime.class).toInstant()
+        );
+    }
+}

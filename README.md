@@ -1,0 +1,484 @@
+# URL Shortener
+
+A complete, locally runnable URL shortener:
+
+- **React UI** with a polished dark interface, credential panel, copy/open actions,
+  and recent links.
+- **Spark Java API** with Basic auth, Flyway migrations, JDBI SqlObject
+  repositories (no ORM), Redis cache-aside, and PostgreSQL.
+- **Docker Compose** for the UI, API, PostgreSQL, and Redis.
+
+Short links look like `http://localhost:8080/aB12Z9` and expire 30 days after
+creation (the Codespaces demo uses a shorter 3-day lifetime). Visiting a link
+returns `302 Found` with the original URL in `Location`.
+
+## Stack
+
+| Layer | Technology |
+| --- | --- |
+| UI | React 18, TypeScript, Vite, nginx |
+| API | Java 17, Spark Java 2.9.4 |
+| Persistence | PostgreSQL 16, JDBI 3 SqlObject, HikariCP |
+| Migrations | Flyway |
+| Cache | Redis 7, Jedis |
+| Auth | HTTP Basic |
+| Local runtime | Docker Compose |
+| Live demo | GitHub Codespaces (Docker-in-Docker) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React UI<br/>:3000"] -->|"POST /v1/generate"| API["Spark API<br/>:8080"]
+    U["Browser"] -->|"GET /{code}"| API
+    API --> DB[("PostgreSQL<br/>:5432")]
+    API -.->|"cache-aside"| R[("Redis<br/>:6379")]
+    API -.->|"302 Location"| U
+```
+
+The backend is intentionally a modular monolith:
+
+```text
+App -> Server (HTTP routes/filters)
+         ^
+         |
+    ServerFactory (DB pool, Flyway, JDBI, Redis, services, controllers)
+```
+
+See [docs/system-design.md](docs/system-design.md) for the RFC, capacity model,
+sequence diagrams, failure analysis, and trade-offs.
+
+## Quick start
+
+Requirements: Docker with Compose v2.
+
+```bash
+cd url-shortener
+cp .env.example .env
+docker compose up --build
+```
+
+Then open:
+
+| What | Where |
+| --- | --- |
+| UI | <http://localhost:3000> |
+| API | <http://localhost:8080> |
+| Health | <http://localhost:8080/health> |
+
+Default credentials: **admin / admin**. Change them in `.env` before exposing the
+service outside your machine, then rebuild:
+
+```bash
+docker compose up -d --build api web
+```
+
+## UI preview
+
+Want to see the interface without starting anything? There is a fully
+self-contained, static preview at
+[`docs/preview/index.html`](docs/preview/index.html). Generation, copy, the
+credentials panel, and recent links are simulated in the browser — no API, npm,
+or Docker required.
+
+- **Open locally:** double-click `docs/preview/index.html`.
+- **GitHub Pages:** the included workflow deploys the preview on pushes to
+  `main`. Enable **Settings → Pages → Build and deployment → Source: GitHub
+  Actions** once, then visit `https://<owner>.github.io/<repo>/`.
+- **Render straight from GitHub:** use
+  `https://htmlpreview.github.io/?https://raw.githubusercontent.com/<owner>/<repo>/main/docs/preview/index.html`.
+
+The preview mirrors the React component tree and contains a copy of
+`frontend/src/styles.css` inline, so it works offline and from any static host.
+Keep it in sync when the UI changes.
+
+## Run in GitHub Codespaces
+
+The repository includes a dev container that starts the full stack inside a
+codespace, with forwarded URLs wired into the API and UI automatically.
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/OWNER/REPO)
+
+1. Push the repository to GitHub, then replace `OWNER/REPO` in the badge above.
+2. Open **Code → Codespaces → Create codespace on main** (or use the badge).
+3. Wait for the post-start task to build and start PostgreSQL, Redis, the API,
+   and the UI.
+4. Open the forwarded **URL Shortener UI** port (`3000`). The API is on the
+   forwarded `8080` port.
+
+The dev container writes a gitignored `.env` with the current codespace URLs:
+
+| Setting | Codespaces value |
+| --- | --- |
+| `PUBLIC_BASE_URL` | `https://<codespace>-8080.<domain>` |
+| `CORS_ALLOWED_ORIGIN` | `https://<codespace>-3000.<domain>` |
+| `BASIC_AUTH_USERNAME` | `demo` |
+| `BASIC_AUTH_PASSWORD` | random, generated on first start |
+| `URL_TTL_DAYS` | `3` |
+| `CLEANUP_INTERVAL_MINUTES` | `15` |
+
+The generated credentials are printed in the post-start log and prefilled in the
+UI. The password is embedded in the public UI bundle, so treat it as a demo
+credential rather than a secret. Data survives stopping and resuming the
+codespace, but it is not durable: deleting the codespace, and possibly rebuilding
+the dev container, starts fresh. Reset the demo at any time:
+
+```bash
+bash .devcontainer/reset.sh
+```
+
+Ports `3000` and `8080` are marked public in `.devcontainer/devcontainer.json` so
+the UI can call the API and the demo can be shared. If your organization
+restricts public ports, set visibility in the **Ports** tab. This is a demo, not
+production hosting: the write endpoint is public while the codespace runs, so
+reset it after sharing widely and stop the codespace when you are done.
+
+## Try it
+
+1. Open <http://localhost:3000>.
+2. Paste a URL such as `https://example.com/a/very/long/path`.
+3. Click **Shorten**.
+4. Click **Open link** or paste the generated short URL into a browser. You should
+   be redirected to the original URL.
+5. Stop Redis and try another link: redirects still work from PostgreSQL, and the
+   UI health pill shows `Cache degraded`.
+
+Generate with cURL:
+
+```bash
+curl -s -u admin:admin \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/a/very/long/path"}' \
+  http://localhost:8080/v1/generate | jq
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "short_url": "http://localhost:8080/aB12Z9"
+  }
+}
+```
+
+Redirect:
+
+```bash
+curl -i http://localhost:8080/aB12Z9
+```
+
+```http
+HTTP/1.1 302 Found
+Location: https://example.com/a/very/long/path
+Cache-Control: no-store
+```
+
+## API summary
+
+| Method | Path | Auth | Result |
+| --- | --- | --- | --- |
+| `POST` | `/v1/generate` | Basic | `200` with `short_url` |
+| `GET` | `/v1/short-url/:id` | Public | `302` or `404` |
+| `GET` | `/v1/shotr-url/:id` | Public | Compatibility alias |
+| `GET` | `/:id` | Public | Share format `{host}/{code}` |
+| `GET` | `/health` | Public | `UP` / `DEGRADED` / `DOWN` |
+
+Error envelope:
+
+```json
+{
+  "success": false,
+  "errors": [
+    {
+      "code": "900400",
+      "entity": "url",
+      "cause": "Invalid url format"
+    }
+  ]
+}
+```
+
+| Code | HTTP | Meaning |
+| --- | ---: | --- |
+| `900400` | 400 | Invalid URL format / malformed JSON |
+| `901400` | 400 | Missing mandatory field |
+| `900401` | 401 | Unauthorized |
+| `900404` | 404 | Not found or expired |
+| `900500` | 500 | Internal error |
+
+Full contract: [docs/api.md](docs/api.md).
+
+## Project layout
+
+```text
+url-shortener/
+├── .devcontainer/
+│   ├── devcontainer.json                # Codespaces/Docker-in-Docker environment
+│   ├── start.sh                         # writes Codespaces .env and starts the stack
+│   ├── reset.sh                         # wipes demo data and restarts
+│   └── README.md                        # Codespaces demo notes
+├── .github/
+│   └── workflows/
+│       ├── ci.yml                       # backend tests, UI build, Docker smoke test
+│       └── pages.yml                    # deploys the static UI preview to Pages
+├── backend/
+│   ├── src/main/java/com/urlshortener/
+│   │   ├── App.java                     # entry point
+│   │   ├── config/AppConfig.java        # environment configuration
+│   │   ├── server/
+│   │   │   ├── Server.java              # Spark routes and filters
+│   │   │   ├── ServerFactory.java       # composition root
+│   │   │   ├── controller/              # HTTP controllers
+│   │   │   └── filter/AuthFilter.java   # Basic auth for writes
+│   │   ├── service/UrlService.java      # generation, expiry, cache orchestration
+│   │   ├── repository/                  # JDBI SqlObject + persistence gateway
+│   │   ├── cache/                       # CacheStore + Redis adapter
+│   │   ├── domain/                      # UrlRecord, Base62 generator, validator
+│   │   └── exception/                   # domain/API exceptions
+│   ├── src/main/resources/db/migration/ # Flyway SQL
+│   ├── src/test/                        # unit, repository, API integration tests
+│   └── Dockerfile
+├── frontend/
+│   ├── src/                             # React UI
+│   ├── nginx.conf
+│   └── Dockerfile
+├── docs/
+│   ├── preview/
+│   │   └── index.html                   # self-contained static UI preview
+│   ├── system-design.md                 # RFC, diagrams, capacity, trade-offs
+│   ├── api.md                           # API contract
+│   └── operations.md                    # runbook, failure drills, scaling
+├── scripts/
+│   └── smoke-test.sh                    # reusable API end-to-end smoke test
+├── docker-compose.yml
+├── .gitattributes                       # forces LF line endings
+├── .env.example
+└── README.md
+```
+
+## Local development without Docker for the API/UI
+
+The easiest path is still Docker. If you want live reload for the Java service
+and the React app, start only the infrastructure:
+
+```bash
+docker compose up -d postgres redis
+```
+
+API:
+
+```bash
+cd backend
+mvn package
+java -jar target/url-shortener-api.jar
+```
+
+Or run `com.urlshortener.App` from your IDE. The default configuration points at
+`localhost:5432` (PostgreSQL) and `localhost:6379` (Redis), with
+`PUBLIC_BASE_URL=http://localhost:8080`.
+
+UI:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+The Vite dev server runs on <http://localhost:3000> and calls
+`VITE_API_BASE_URL` (default `http://localhost:8080`).
+
+### Run tests
+
+```bash
+cd backend
+mvn test
+```
+
+The suite includes:
+
+- Base62 generation and URL validation unit tests.
+- JDBI repository tests against H2 in PostgreSQL compatibility mode.
+- A Spark API integration test that starts the real HTTP server on port `18080`
+  with an H2 database and an in-memory cache, then exercises auth, generate,
+  redirect, expiry, the compatibility alias, and health.
+
+Current result: **19 tests passing**.
+
+Build the UI:
+
+```bash
+cd frontend
+npm run build
+```
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes and pull requests:
+
+- backend tests (`mvn -B verify`),
+- frontend production build (`npm ci && npm run build`),
+- a Docker Compose smoke test covering health, auth, URL validation, generation,
+  redirect, and 404 handling.
+
+Run the same API smoke test against a local stack:
+
+```bash
+bash scripts/smoke-test.sh
+```
+
+## Configuration
+
+All backend configuration is environment-driven. See
+[docs/system-design.md#appendix-a-configuration](docs/system-design.md#appendix-a-configuration)
+for the full table.
+
+Important values:
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `BASIC_AUTH_USERNAME` | `admin` | Write endpoint user. |
+| `BASIC_AUTH_PASSWORD` | `admin` | Change in production. |
+| `PUBLIC_BASE_URL` | `http://localhost:8080` | Used to build `short_url`; must be browser-reachable. |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | UI origin. |
+| `URL_TTL_DAYS` | `30` | Default lifetime. The Codespaces demo uses `3`. |
+| `CLEANUP_INTERVAL_MINUTES` | `60` | Expired-row cleanup period. Codespaces uses `15`. |
+| `REDIS_TIMEOUT_MS` | `250` | Bounds cache degradation. |
+| `REDIS_MAXMEMORY` | `256mb` | Compose Redis cap with `allkeys-lru`. |
+| `DB_POOL_SIZE` | `10` | Hikari pool per API replica. |
+
+## Design notes
+
+### Repository pattern without an ORM
+
+`UrlRepository` is a JDBI SqlObject interface. Each method declares its SQL and
+its row mapper:
+
+```java
+@SqlQuery("""
+        SELECT id, short_code, actual_url, created_at, expires_at
+        FROM urls
+        WHERE short_code = :shortCode
+          AND expires_at > NOW()
+        """)
+@RegisterRowMapper(UrlRowMapper.class)
+Optional<UrlRecord> findActiveByShortCode(@Bind("shortCode") String shortCode);
+```
+
+`UrlPersistence` wraps each call in the requested shape:
+
+```java
+try {
+    UrlRepository repository = jdbi.onDemand(UrlRepository.class);
+    return repository.findActiveByShortCode(shortCode);
+} catch (Exception exception) {
+    throw new RepositoryException("Failed to find active short url", exception);
+}
+```
+
+### Short codes and collisions
+
+- Base62, 6 characters: `62^6 = 56,800,235,584` possible codes.
+- Random `SecureRandom` generation avoids exposing sequential IDs.
+- A unique index on `urls.short_code` is the correctness guard.
+- A collision (`SQLSTATE 23505`) triggers a retry, up to 5 attempts.
+- At 15.5 M active links, a new code has roughly a 1 in 3,665 chance of
+  colliding; retries make failure vanishingly unlikely.
+
+### Expiry and cache
+
+- `expires_at = created_at + 30 days`.
+- Redirect queries use `expires_at > NOW()`.
+- Redis key `url:{code}` holds the destination and has a TTL equal to the
+  remaining lifetime.
+- Cache misses are filled from PostgreSQL.
+- Redis failures are logged and treated as misses; redirects keep working.
+- Redirects send `Cache-Control: no-store` so browsers do not keep a stale
+  destination past expiry.
+
+### Requirement interpretation
+
+The brief says "read 300 rpm" but its own `518,400/day` formula implies **6
+writes/second** (and therefore ~300 reads/second at 50:1). The design is sized
+for the larger interpretation so it is safe either way. See
+[§4.3 of the RFC](docs/system-design.md#43-requirement-reconciliation).
+
+The brief also says "p99 -> 10000ms" while asking for very low latency. The
+implementation targets **p99 ≤ 100 ms** for redirects; 10 seconds is treated as a
+hard ceiling, not a goal.
+
+## Security
+
+- Basic auth is compared in constant time.
+- Only absolute `http`/`https` URLs are accepted; `javascript:`, `data:`, and
+  user-info URLs are rejected.
+- The UI keeps credentials in `sessionStorage` for the local demo. Production
+  should use a backend-for-frontend or OAuth so the browser never holds
+  long-lived Basic credentials. The Codespaces demo bakes its generated password
+  into the public UI bundle for convenience, so it is not a secret.
+- Change the default password and put TLS in front of the API before exposing it.
+- `/v1/generate` has no rate limiting in v1; add it at the edge for a public
+  deployment.
+
+## Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| UI cannot reach API | Check `PUBLIC_BASE_URL` / `VITE_API_BASE_URL`; run `curl localhost:8080/health`. |
+| `401` on generate | Check the credentials panel and `.env`; rebuild `web` if UI defaults changed. |
+| CORS error | Set `CORS_ALLOWED_ORIGIN` to the exact UI origin and restart the API. |
+| Port already allocated | Stop the conflicting service or edit the ports in `docker-compose.yml`. |
+| API exits at startup | Check `docker compose logs api`; PostgreSQL must be healthy for Flyway. |
+| Link opens the wrong host | `PUBLIC_BASE_URL` must be the address the browser can reach. |
+| Codespaces UI cannot reach the API | Both forwarded ports must be public; check the **Ports** tab and `.devcontainer/start.sh` output. |
+| Codespaces links point at `localhost` | Re-run `bash .devcontainer/start.sh` so `.env` picks up the forwarded URLs, then rebuild. |
+
+More: [docs/operations.md](docs/operations.md).
+
+## Publish to GitHub
+
+This folder is ready to push. Create an empty repository on GitHub (public, or
+private with GitHub Pro/Team if you want Pages), then:
+
+```bash
+cd url-shortener
+git init -b main          # skip if the folder is already a repository
+git config user.name "Your Name"
+git config user.email "you@example.com"
+git add .
+git commit -m "Initial URL shortener implementation"
+git remote add origin https://github.com/<owner>/<repo>.git
+git push -u origin main
+```
+
+With the GitHub CLI:
+
+```bash
+gh repo create <owner>/<repo> --public --source=. --remote=origin --push
+# Optional: enable the Pages workflow source
+gh api --method POST "repos/<owner>/<repo>/pages" -f build_type=workflow
+```
+
+After the first push:
+
+1. Replace `OWNER/REPO` in the Codespaces badge with your repository.
+2. Enable **Settings → Pages → Build and deployment → Source: GitHub Actions**
+   to publish the static preview. The `Deploy UI preview` workflow then publishes
+   `docs/preview` at `https://<owner>.github.io/<repo>/`. If the first run fails
+   because Pages is not enabled yet, enable it and re-run the workflow.
+3. Open **Code → Codespaces → Create codespace on main** for the live demo. The
+   first build takes several minutes; the post-start log prints the demo URL and
+   credentials.
+4. Check the **Actions** tab for the `CI` and `Deploy UI preview` results.
+
+The root `.env` is gitignored and must not be committed; the repository only
+ships `.env.example`. The Codespaces script creates its own `.env` at runtime
+with a random password.
+
+## Documentation
+
+- [UI preview](docs/preview/index.html)
+- [Codespaces demo notes](.devcontainer/README.md)
+- [System design RFC](docs/system-design.md)
+- [API contract](docs/api.md)
+- [Operations runbook](docs/operations.md)

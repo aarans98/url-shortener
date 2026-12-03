@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+#
+# End-to-end smoke test for a running URL Shortener API.
+#
+# Usage:
+#   scripts/smoke-test.sh [base-url]
+#
+# Environment:
+#   BASIC_AUTH_USERNAME  API username (default: admin)
+#   BASIC_AUTH_PASSWORD  API password (default: admin)
+#   SMOKE_DESTINATION    Destination URL to shorten (default: example.com)
+set -euo pipefail
+
+BASE_URL="${1:-${BASE_URL:-http://localhost:8080}}"
+BASE_URL="${BASE_URL%/}"
+USERNAME="${BASIC_AUTH_USERNAME:-admin}"
+PASSWORD="${BASIC_AUTH_PASSWORD:-admin}"
+DESTINATION="${SMOKE_DESTINATION:-https://example.com/smoke-test?source=ci}"
+
+HEADERS_FILE="$(mktemp)"
+trap 'rm -f "$HEADERS_FILE"' EXIT
+
+pass() {
+  printf 'ok - %s\n' "$*"
+}
+
+fail() {
+  printf 'FAIL - %s\n' "$*" >&2
+  exit 1
+}
+
+http_status() {
+  curl -sS -o /dev/null -w '%{http_code}' "$@"
+}
+
+printf 'Smoke testing %s\n' "$BASE_URL"
+
+# 1. Health endpoint responds.
+status="$(http_status "$BASE_URL/health")" || fail "health request failed"
+[ "$status" = "200" ] || fail "health returned HTTP $status"
+pass "health returned 200"
+
+# 2. Write endpoint rejects unauthenticated requests.
+status="$(http_status -X POST -H 'Content-Type: application/json' \
+  -d "{\"url\":\"$DESTINATION\"}" "$BASE_URL/v1/generate")" \
+  || fail "unauthenticated generate request failed"
+[ "$status" = "401" ] || fail "generate without auth returned HTTP $status"
+pass "generate requires Basic auth"
+
+# 3. Invalid URLs are rejected.
+status="$(http_status -u "$USERNAME:$PASSWORD" -X POST \
+  -H 'Content-Type: application/json' -d '{"url":"not-a-url"}' \
+  "$BASE_URL/v1/generate")" \
+  || fail "invalid-url generate request failed"
+[ "$status" = "400" ] || fail "invalid url returned HTTP $status"
+pass "invalid url returned 400"
+
+# 4. Generate a short URL.
+response="$(curl -sS -f -u "$USERNAME:$PASSWORD" -X POST \
+  -H 'Content-Type: application/json' -d "{\"url\":\"$DESTINATION\"}" \
+  "$BASE_URL/v1/generate")" \
+  || fail "generate request failed"
+short_url="$(printf '%s' "$response" | sed -n 's/.*"short_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+[ -n "$short_url" ] || fail "response has no short_url: $response"
+case "$short_url" in
+  "$BASE_URL"/*) ;;
+  *) fail "short_url $short_url is not under $BASE_URL" ;;
+esac
+pass "generated $short_url"
+
+# 5. The short URL redirects to the original destination.
+status="$(curl -sS -o /dev/null -D "$HEADERS_FILE" -w '%{http_code}' "$short_url")" \
+  || fail "redirect request failed"
+[ "$status" = "302" ] || fail "short url returned HTTP $status"
+location="$(awk 'tolower($1) == "location:" { sub(/\r$/, "", $2); print $2 }' "$HEADERS_FILE" | tail -n 1)"
+[ "$location" = "$DESTINATION" ] || fail "Location is '$location', expected '$DESTINATION'"
+pass "short url redirected to the original destination"
+
+# 6. Unknown codes return 404.
+unknown="z$(printf '%05d' $((RANDOM % 100000)))"
+status="$(http_status "$BASE_URL/$unknown")" || fail "unknown-code request failed"
+[ "$status" = "404" ] || fail "unknown code returned HTTP $status"
+pass "unknown code returned 404"
+
+printf 'Smoke test passed.\n'

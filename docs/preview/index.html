@@ -1,0 +1,1657 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snip — URL shortener UI preview</title>
+  <meta name="description" content="Static, self-contained preview of the Snip URL shortener UI. No API or build step required.">
+  <meta property="og:title" content="Snip — URL shortener UI preview">
+  <meta property="og:description" content="A static preview of the React UI: generate, copy, and manage short links.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%238b5cf6'/%3E%3Cpath d='M27 37l10-10M22 30l-4 4a9 9 0 0013 13l4-4M42 34l4-4a9 9 0 00-13-13l-4 4' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #070a13;
+  --bg-soft: #0b1020;
+  --panel: rgba(14, 19, 36, 0.72);
+  --panel-strong: rgba(17, 23, 43, 0.92);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --text: #f4f6ff;
+  --muted: #98a2bd;
+  --muted-2: #6f7a96;
+  --violet: #8b5cf6;
+  --violet-soft: #a78bfa;
+  --cyan: #22d3ee;
+  --green: #34d399;
+  --red: #fb7185;
+  --amber: #fbbf24;
+  --shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  --radius-lg: 30px;
+  --radius-md: 18px;
+  --radius-sm: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background:
+    radial-gradient(circle at 50% -20%, rgba(88, 64, 190, 0.16), transparent 42%),
+    var(--bg);
+  color: var(--text);
+  font-family:
+    "Inter", "SF Pro Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.4);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1080px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 30px 28px 42px;
+}
+
+.aurora {
+  position: fixed;
+  z-index: 0;
+  width: 46vw;
+  height: 46vw;
+  min-width: 380px;
+  min-height: 380px;
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(90px);
+  opacity: 0.32;
+  animation: float 16s ease-in-out infinite alternate;
+}
+
+.aurora-a {
+  top: -14vw;
+  left: -10vw;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.85), transparent 66%);
+}
+
+.aurora-b {
+  right: -14vw;
+  bottom: -18vw;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.55), transparent 66%);
+  animation-delay: -7s;
+}
+
+.grid-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.36;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 70px 70px;
+  mask-image: radial-gradient(circle at 50% 15%, black 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle at 50% 15%, black 0%, transparent 72%);
+}
+
+.topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  width: fit-content;
+}
+
+.brand-mark {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 13px;
+  background:
+    linear-gradient(145deg, rgba(139, 92, 246, 0.95), rgba(34, 211, 238, 0.75));
+  box-shadow:
+    0 8px 22px rgba(98, 70, 220, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #fff;
+  transform: rotate(-3deg);
+}
+
+.brand-name {
+  font-size: 1.35rem;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+}
+
+.brand-name span {
+  color: var(--cyan);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(14px);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted-2);
+  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+}
+
+.status-online .status-dot {
+  background: var(--green);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.75);
+}
+
+.status-degraded .status-dot {
+  background: var(--amber);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.65);
+}
+
+.status-offline .status-dot {
+  background: var(--red);
+  box-shadow: 0 0 12px rgba(251, 113, 133, 0.6);
+}
+
+.status-checking .status-dot {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.main {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding-top: clamp(64px, 10vw, 112px);
+}
+
+.hero {
+  margin-bottom: 34px;
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+  color: var(--violet-soft);
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.8);
+}
+
+.hero h1 {
+  max-width: 720px;
+  margin: 0;
+  font-size: clamp(2.7rem, 7.2vw, 4.9rem);
+  font-weight: 760;
+  letter-spacing: -0.065em;
+  line-height: 0.97;
+}
+
+.hero h1 span {
+  background: linear-gradient(100deg, #c4b5fd 0%, #8b5cf6 38%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lede {
+  max-width: 600px;
+  margin: 22px 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2.2vw, 1.08rem);
+  line-height: 1.7;
+}
+
+.panel {
+  position: relative;
+  padding: clamp(20px, 4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.045), transparent 38%),
+    var(--panel);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(24px);
+  animation: rise 0.7s 0.08s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.panel::before {
+  position: absolute;
+  top: 0;
+  right: 14%;
+  left: 14%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(196, 181, 253, 0.55), transparent);
+  content: "";
+}
+
+.shorten-form {
+  display: block;
+}
+
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.field-head label,
+.field label {
+  color: #d9def0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.field-meta {
+  color: var(--muted-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 17px;
+  background: rgba(4, 7, 16, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 30px rgba(0, 0, 0, 0.18);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.input-row:focus-within {
+  border-color: rgba(139, 92, 246, 0.75);
+  box-shadow:
+    0 0 0 4px rgba(139, 92, 246, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 14px 34px rgba(0, 0, 0, 0.22);
+}
+
+.input-row-error {
+  border-color: rgba(251, 113, 133, 0.6);
+}
+
+.input-icon {
+  display: grid;
+  width: 42px;
+  place-items: center;
+  color: var(--muted-2);
+  pointer-events: none;
+}
+
+.input-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 8px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.98rem;
+}
+
+.input-row input::placeholder {
+  color: #5d6782;
+}
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8b5cf6, #6d5df6 52%, #3aa8f5);
+  box-shadow:
+    0 10px 24px rgba(99, 74, 235, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    filter 0.18s ease;
+}
+
+.primary-button:hover:not(:disabled) {
+  box-shadow:
+    0 14px 30px rgba(99, 74, 235, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.primary-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.primary-button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.hint {
+  margin: 11px 2px 0;
+  color: var(--muted-2);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(251, 113, 133, 0.24);
+  border-radius: 12px;
+  background: rgba(251, 113, 133, 0.075);
+  color: #fecdd3;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  animation: rise 0.3s ease both;
+}
+
+.alert svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--red);
+}
+
+.result {
+  position: relative;
+  margin-top: 22px;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(52, 211, 153, 0.26);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.1), transparent 38%),
+    rgba(52, 211, 153, 0.045);
+  animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.result-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.result-badge,
+.result-expiry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.result-badge {
+  padding: 5px 9px;
+  border: 1px solid rgba(52, 211, 153, 0.24);
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.08);
+  color: #a7f3d0;
+  text-transform: uppercase;
+}
+
+.result-expiry {
+  color: var(--muted);
+}
+
+.short-link {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #e9d5ff;
+  font-size: clamp(1.22rem, 3.8vw, 1.55rem);
+  font-weight: 720;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+  transition: color 0.2s ease;
+}
+
+.short-link:hover {
+  color: var(--cyan);
+}
+
+.destination {
+  margin: 8px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.79rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+.secondary-button,
+.ghost-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.secondary-button {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.secondary-button:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.ghost-button {
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+.ghost-button:hover {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+}
+
+.auth {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.auth-toggle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.auth-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+}
+
+.auth-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.79rem;
+  font-weight: 650;
+}
+
+.auth-sub {
+  color: var(--muted-2);
+  font-size: 0.7rem;
+  font-weight: 450;
+}
+
+.auth-user {
+  overflow: hidden;
+  max-width: 130px;
+  color: var(--muted);
+  font-family: "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
+  font-size: 0.69rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: 0 0 auto;
+  color: var(--muted-2);
+  transition: transform 0.2s ease;
+}
+
+.chevron-open {
+  transform: rotate(180deg);
+}
+
+.auth-panel {
+  margin-top: 14px;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(3, 6, 14, 0.38);
+  animation: rise 0.25s ease both;
+}
+
+.auth-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  font-size: 0.82rem;
+  transition: border-color 0.18s ease;
+}
+
+.field input:focus {
+  border-color: rgba(139, 92, 246, 0.65);
+}
+
+.auth-note {
+  margin: 12px 0 0;
+  color: var(--muted-2);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.auth-note code,
+.footer code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  font-family: "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
+  font-size: 0.68rem;
+}
+
+.recent {
+  margin-top: 28px;
+  animation: rise 0.7s 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.recent-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 3px 12px;
+}
+
+.section-kicker {
+  margin: 0 0 3px;
+  color: var(--muted-2);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.recent-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.text-button {
+  padding: 5px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: color 0.18s ease;
+}
+
+.text-button:hover {
+  color: var(--text);
+}
+
+.recent-list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  list-style: none;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(10, 14, 27, 0.48);
+  backdrop-filter: blur(16px);
+}
+
+.recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.18s ease;
+}
+
+.recent-row:last-child {
+  border-bottom: 0;
+}
+
+.recent-row:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.recent-main {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recent-short {
+  overflow: hidden;
+  width: fit-content;
+  max-width: 100%;
+  color: #ddd6fe;
+  font-size: 0.81rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-short:hover {
+  color: var(--cyan);
+}
+
+.recent-destination {
+  overflow: hidden;
+  max-width: 100%;
+  color: var(--muted-2);
+  font-size: 0.7rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.recent-actions button,
+.recent-actions a {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-2);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.recent-actions button:hover,
+.recent-actions a:hover {
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 52px;
+  color: var(--muted-2);
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.footer-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted-2);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(3vw, 3vw, 0) scale(1.08);
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: 22px 16px 34px;
+  }
+
+  .main {
+    padding-top: 58px;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.55rem, 13vw, 3.6rem);
+  }
+
+  .panel {
+    border-radius: 24px;
+  }
+
+  .input-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 5px;
+  }
+
+  .input-row .primary-button {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin-top: 4px;
+  }
+
+  .input-icon {
+    width: 36px;
+  }
+
+  .field-head {
+    align-items: center;
+  }
+
+  .result-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .auth-user {
+    max-width: 80px;
+  }
+
+  .auth-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .recent-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .recent-actions {
+    align-self: flex-end;
+  }
+
+  .footer {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .footer-dot {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+    /* ---------------------------------------------------------------------
+       Static preview additions. Everything above this line mirrors
+       frontend/src/styles.css so the preview stays visually faithful.
+       --------------------------------------------------------------------- */
+    [hidden] {
+      display: none !important;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preview-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border: 1px dashed rgba(251, 191, 36, 0.38);
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.07);
+      color: #fde68a;
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .preview-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+    }
+
+    .preview-footnote {
+      margin: 15px 2px 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted-2);
+      font-size: 0.69rem;
+      line-height: 1.6;
+    }
+
+    .preview-footnote code {
+      padding: 2px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+      font-family: "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
+      font-size: 0.66rem;
+    }
+
+    .toast {
+      position: fixed;
+      z-index: 50;
+      left: 50%;
+      bottom: 26px;
+      max-width: min(92vw, 580px);
+      padding: 12px 16px;
+      transform: translate(-50%, 18px);
+      border: 1px solid var(--line-strong);
+      border-radius: 14px;
+      background: rgba(10, 14, 27, 0.96);
+      box-shadow: var(--shadow);
+      color: var(--text);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      opacity: 0;
+      pointer-events: none;
+      backdrop-filter: blur(16px);
+      transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+    }
+
+    .toast strong {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .toast-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .toast code {
+      color: #ddd6fe;
+      font-family: "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
+      font-size: 0.74rem;
+    }
+
+    .noscript-banner {
+      position: relative;
+      z-index: 3;
+      width: min(100%, 760px);
+      margin: 18px auto 0;
+      padding: 12px 16px;
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 12px;
+      background: rgba(251, 191, 36, 0.08);
+      color: #fde68a;
+      font-size: 0.8rem;
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .topbar-actions {
+        align-items: flex-end;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .preview-pill {
+        padding: 5px 9px;
+        font-size: 0.59rem;
+      }
+
+      .toast {
+        bottom: 16px;
+        font-size: 0.76rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="aurora aurora-a" aria-hidden="true"></div>
+    <div class="aurora aurora-b" aria-hidden="true"></div>
+    <div class="grid-overlay" aria-hidden="true"></div>
+
+    <noscript>
+      <div class="noscript-banner">
+        This is a static UI preview. Enable JavaScript to try the simulated
+        interactions.
+      </div>
+    </noscript>
+
+    <header class="topbar">
+      <a class="brand" href="#" data-home aria-label="Snip home">
+        <span class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.5 13.5l3-3"></path>
+            <path d="M7.8 11.2l-1.6 1.6a4.2 4.2 0 006 6l1.5-1.6"></path>
+            <path d="M16.2 12.8l1.6-1.6a4.2 4.2 0 00-6-6l-1.5 1.6"></path>
+          </svg>
+        </span>
+        <span class="brand-name">snip<span>.</span></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="preview-pill" title="Static UI preview. Run the Docker stack for real API calls.">
+          <span class="preview-pill-dot" aria-hidden="true"></span>
+          Static preview
+        </span>
+        <div class="status status-online" role="status">
+          <span class="status-dot"></span>
+          API online
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <section class="hero">
+        <p class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          Local-first URL shortener
+        </p>
+        <h1>
+          Long links,
+          <br>
+          <span>beautifully short.</span>
+        </h1>
+        <p class="lede">
+          Turn any public URL into a tidy six-character link. Every link
+          expires after 30 days, automatically.
+        </p>
+      </section>
+
+      <section class="panel">
+        <form class="shorten-form" id="shorten-form" novalidate>
+          <div class="field-head">
+            <label for="destination">Destination URL</label>
+            <span class="field-meta">HTTP / HTTPS</span>
+          </div>
+          <div class="input-row" id="input-row">
+            <span class="input-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.5 13.5l3-3"></path>
+                <path d="M7.8 11.2l-1.6 1.6a4.2 4.2 0 006 6l1.5-1.6"></path>
+                <path d="M16.2 12.8l1.6-1.6a4.2 4.2 0 00-6-6l-1.5 1.6"></path>
+              </svg>
+            </span>
+            <input
+              id="destination"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="https://example.com/a/very/long/path"
+              aria-describedby="url-hint"
+              aria-invalid="false"
+            >
+            <button class="primary-button" id="submit-button" type="submit">
+              Shorten
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="M13 6l6 6-6 6"></path>
+              </svg>
+            </button>
+          </div>
+          <p id="url-hint" class="hint">
+            Public links only. The destination is validated and the short link
+            expires in 30 days.
+          </p>
+        </form>
+
+        <div class="alert" id="error" role="alert" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4l8.5 15h-17L12 4z"></path>
+            <path d="M12 9v4"></path>
+            <path d="M12 16h.01"></path>
+          </svg>
+          <span id="error-text"></span>
+        </div>
+
+        <div id="result" aria-live="polite"></div>
+
+        <div class="auth">
+          <button class="auth-toggle" type="button" id="auth-toggle" aria-expanded="false">
+            <span class="auth-icon">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="10" rx="2"></rect>
+                <path d="M8 10V8a4 4 0 018 0v2"></path>
+              </svg>
+            </span>
+            <span class="auth-copy">
+              <span>API credentials</span>
+              <span class="auth-sub">Basic auth for POST /v1/generate</span>
+            </span>
+            <span class="auth-user" id="auth-user">admin</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="chevron" id="auth-chevron" aria-hidden="true">
+              <path d="M6 9l6 6 6-6"></path>
+            </svg>
+          </button>
+
+          <div class="auth-panel" id="auth-panel" hidden>
+            <div class="auth-fields">
+              <div class="field">
+                <label for="username">Username</label>
+                <input id="username" value="admin" autocomplete="username">
+              </div>
+              <div class="field">
+                <label for="password">Password</label>
+                <input id="password" type="password" value="admin" autocomplete="current-password">
+              </div>
+            </div>
+            <p class="auth-note">
+              Kept in this browser session only. API:
+              <code>http://localhost:8080</code>
+            </p>
+          </div>
+        </div>
+
+        <p class="preview-footnote">
+          Static preview: generation, copy and recent links run entirely in your
+          browser. Start the real stack locally with
+          <code>docker compose up --build</code>, or open the repository in
+          GitHub Codespaces for a live API and working 302 redirects.
+        </p>
+      </section>
+
+      <section class="recent" id="recent" hidden>
+        <div class="recent-head">
+          <div>
+            <p class="section-kicker">This browser</p>
+            <h2>Recent links</h2>
+          </div>
+          <button class="text-button" type="button" id="clear-recent">Clear all</button>
+        </div>
+        <ul class="recent-list" id="recent-list"></ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Snip runs locally with Spark, PostgreSQL and Redis.</span>
+      <span class="footer-dot"></span>
+      <span>302 redirects · 30-day retention</span>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+      var MAX_RECENT = 6;
+      var TTL_DAYS = 30;
+      var API_BASE = "http://localhost:8080";
+
+      var icons = {
+        arrow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg>',
+        check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4 4L19 7"></path></svg>',
+        checkSmall: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4 4L19 7"></path></svg>',
+        clock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>',
+        copy: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M15 9V7a2 2 0 00-2-2H7a2 2 0 00-2 2v6a2 2 0 002 2h2"></path></svg>',
+        copySmall: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M15 9V7a2 2 0 00-2-2H7a2 2 0 00-2 2v6a2 2 0 002 2h2"></path></svg>',
+        external: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5"></path><path d="M19 5l-8 8"></path><path d="M19 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h4"></path></svg>',
+        trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M7 7l1 12h8l1-12"></path><path d="M10 11v4M14 11v4"></path></svg>'
+      };
+
+      var ESCAPES = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      };
+
+      function esc(value) {
+        return String(value).replace(/[&<>"']/g, function (character) {
+          return ESCAPES[character];
+        });
+      }
+
+      function daysAgo(days) {
+        return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+      }
+
+      function expiryDate(createdAt) {
+        var expiresAt = new Date(new Date(createdAt).getTime() + TTL_DAYS * 24 * 60 * 60 * 1000);
+        return expiresAt.toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+          year: "numeric"
+        });
+      }
+
+      function randomCode(length) {
+        var bytes = new Uint8Array(length);
+        if (window.crypto && window.crypto.getRandomValues) {
+          window.crypto.getRandomValues(bytes);
+        } else {
+          for (var index = 0; index < length; index += 1) {
+            bytes[index] = Math.floor(Math.random() * 256);
+          }
+        }
+        return Array.from(bytes, function (byte) {
+          return ALPHABET[byte % ALPHABET.length];
+        }).join("");
+      }
+
+      var firstLink = {
+        shortUrl: API_BASE + "/K7mPq2",
+        actualUrl: "https://example.com/a/very/long/path?utm_source=preview",
+        createdAt: new Date().toISOString()
+      };
+
+      var state = {
+        result: firstLink,
+        recent: [
+          firstLink,
+          {
+            shortUrl: API_BASE + "/9xQa4t",
+            actualUrl: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Redirections",
+            createdAt: daysAgo(2)
+          },
+          {
+            shortUrl: API_BASE + "/Zp3Lw8",
+            actualUrl: "https://github.com/features/actions",
+            createdAt: daysAgo(5)
+          }
+        ],
+        copiedUrl: null,
+        showAuth: false
+      };
+
+      var resultElement = document.getElementById("result");
+      var recentElement = document.getElementById("recent");
+      var recentList = document.getElementById("recent-list");
+      var form = document.getElementById("shorten-form");
+      var input = document.getElementById("destination");
+      var inputRow = document.getElementById("input-row");
+      var submitButton = document.getElementById("submit-button");
+      var errorBox = document.getElementById("error");
+      var errorText = document.getElementById("error-text");
+      var authToggle = document.getElementById("auth-toggle");
+      var authPanel = document.getElementById("auth-panel");
+      var authChevron = document.getElementById("auth-chevron");
+      var authUser = document.getElementById("auth-user");
+      var usernameInput = document.getElementById("username");
+      var passwordInput = document.getElementById("password");
+      var toast = document.getElementById("toast");
+      var toastTimer;
+
+      function renderResult() {
+        var link = state.result;
+        if (!link) {
+          resultElement.hidden = true;
+          resultElement.innerHTML = "";
+          return;
+        }
+
+        var copied = state.copiedUrl === link.shortUrl;
+        resultElement.hidden = false;
+        resultElement.innerHTML =
+          '<div class="result">' +
+            '<div class="result-top">' +
+              '<span class="result-badge">' + icons.check + " Link ready</span>" +
+              '<span class="result-expiry">' + icons.clock + " Expires " + esc(expiryDate(link.createdAt)) + "</span>" +
+            "</div>" +
+            '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
+            '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
+            '<div class="result-actions">' +
+              '<button class="secondary-button" type="button" data-copy="' + esc(link.shortUrl) + '">' +
+                (copied ? icons.check : icons.copy) +
+                (copied ? "Copied" : "Copy link") +
+              "</button>" +
+              '<a class="ghost-button" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' +
+                "Open link " + icons.external +
+              "</a>" +
+            "</div>" +
+          "</div>";
+      }
+
+      function renderRecent() {
+        if (state.recent.length === 0) {
+          recentElement.hidden = true;
+          recentList.innerHTML = "";
+          return;
+        }
+
+        recentElement.hidden = false;
+        recentList.innerHTML = state.recent.map(function (link) {
+          var copied = state.copiedUrl === link.shortUrl;
+          return (
+            '<li class="recent-row">' +
+              '<div class="recent-main">' +
+                '<a class="recent-short" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' +
+                  esc(link.shortUrl.replace(/^https?:\/\//, "")) +
+                "</a>" +
+                '<span class="recent-destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</span>" +
+              "</div>" +
+              '<div class="recent-actions">' +
+                '<button type="button" data-copy="' + esc(link.shortUrl) + '" aria-label="Copy ' + esc(link.shortUrl) + '">' +
+                  (copied ? icons.checkSmall : icons.copySmall) +
+                "</button>" +
+                '<a href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '" aria-label="Open ' + esc(link.shortUrl) + '">' +
+                  icons.external +
+                "</a>" +
+                '<button type="button" data-remove="' + esc(link.shortUrl) + '" aria-label="Remove ' + esc(link.shortUrl) + '">' +
+                  icons.trash +
+                "</button>" +
+              "</div>" +
+            "</li>"
+          );
+        }).join("");
+      }
+
+      function renderLoading(loading) {
+        submitButton.disabled = loading;
+        submitButton.innerHTML = loading
+          ? '<span class="spinner" aria-hidden="true"></span> Shortening'
+          : "Shorten " + icons.arrow;
+      }
+
+      function showError(message) {
+        errorText.textContent = message;
+        errorBox.hidden = false;
+        inputRow.classList.add("input-row-error");
+        input.setAttribute("aria-invalid", "true");
+      }
+
+      function clearError() {
+        errorText.textContent = "";
+        errorBox.hidden = true;
+        inputRow.classList.remove("input-row-error");
+        input.setAttribute("aria-invalid", "false");
+      }
+
+      function setAuth(open) {
+        state.showAuth = open;
+        authPanel.hidden = !open;
+        authToggle.setAttribute("aria-expanded", String(open));
+        authChevron.classList.toggle("chevron-open", open);
+      }
+
+      function showToast(html) {
+        toast.innerHTML = html;
+        toast.classList.add("toast-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () {
+          toast.classList.remove("toast-visible");
+        }, 4200);
+      }
+
+      function legacyCopy(value) {
+        var area = document.createElement("textarea");
+        area.value = value;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        var copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (ignored) {
+          copied = false;
+        }
+        document.body.removeChild(area);
+        return copied;
+      }
+
+      function copy(value) {
+        var copied = false;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(value).then(function () {
+            markCopied(value);
+          }).catch(function () {
+            if (legacyCopy(value)) {
+              markCopied(value);
+            } else {
+              window.prompt("Copy this link", value);
+            }
+          });
+          return;
+        }
+
+        try {
+          copied = legacyCopy(value);
+        } catch (ignored) {
+          copied = false;
+        }
+
+        if (copied) {
+          markCopied(value);
+        } else {
+          window.prompt("Copy this link", value);
+        }
+      }
+
+      function markCopied(value) {
+        state.copiedUrl = value;
+        renderResult();
+        renderRecent();
+        showToast("Copied <code>" + esc(value) + "</code> to the clipboard.");
+        window.setTimeout(function () {
+          if (state.copiedUrl === value) {
+            state.copiedUrl = null;
+            renderResult();
+            renderRecent();
+          }
+        }, 1800);
+      }
+
+      function addRecent(link) {
+        state.recent = [link].concat(state.recent.filter(function (entry) {
+          return entry.shortUrl !== link.shortUrl;
+        })).slice(0, MAX_RECENT);
+        renderRecent();
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearError();
+
+        var raw = input.value.trim();
+        if (!raw) {
+          showError("Paste a destination URL first.");
+          return;
+        }
+
+        var destination = raw;
+        if (!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(destination)) {
+          destination = "https://" + destination;
+        }
+
+        var parsed;
+        try {
+          parsed = new URL(destination);
+        } catch (ignored) {
+          showError("Invalid url format");
+          return;
+        }
+
+        if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname) {
+          showError("Invalid url format");
+          return;
+        }
+
+        if (!usernameInput.value.trim() || !passwordInput.value) {
+          setAuth(true);
+          showError("Unauthorized. Check the API credentials below.");
+          return;
+        }
+
+        renderLoading(true);
+        window.setTimeout(function () {
+          var link = {
+            shortUrl: API_BASE + "/" + randomCode(6),
+            actualUrl: destination,
+            createdAt: new Date().toISOString()
+          };
+
+          state.result = link;
+          state.copiedUrl = null;
+          addRecent(link);
+          renderResult();
+          renderLoading(false);
+          input.value = "";
+          showToast("Simulated response: the live API would insert the row and return <code>" + esc(link.shortUrl) + "</code>. <strong>No request was sent.</strong>");
+        }, 650);
+      });
+
+      input.addEventListener("input", clearError);
+
+      authToggle.addEventListener("click", function () {
+        setAuth(!state.showAuth);
+      });
+
+      usernameInput.addEventListener("input", function () {
+        authUser.textContent = usernameInput.value.trim() || "not set";
+      });
+
+      document.getElementById("clear-recent").addEventListener("click", function () {
+        state.recent = [];
+        renderRecent();
+        showToast("Recent links cleared. This only affects the preview.");
+      });
+
+      document.addEventListener("click", function (event) {
+        var target = event.target instanceof Element ? event.target : null;
+        if (!target) {
+          return;
+        }
+
+        if (target.closest("[data-home]")) {
+          event.preventDefault();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        var copyButton = target.closest("[data-copy]");
+        if (copyButton) {
+          event.preventDefault();
+          copy(copyButton.getAttribute("data-copy"));
+          return;
+        }
+
+        var removeButton = target.closest("[data-remove]");
+        if (removeButton) {
+          event.preventDefault();
+          var shortUrl = removeButton.getAttribute("data-remove");
+          state.recent = state.recent.filter(function (link) {
+            return link.shortUrl !== shortUrl;
+          });
+          renderRecent();
+          return;
+        }
+
+        var previewLink = target.closest("[data-preview-link]");
+        if (previewLink) {
+          event.preventDefault();
+          var destination = previewLink.getAttribute("data-destination") || "the destination";
+          showToast(
+            "Static preview: the live API returns <strong>302</strong> to <code>" +
+            esc(destination) +
+            "</code>."
+          );
+        }
+      });
+
+      renderResult();
+      renderRecent();
+      setAuth(false);
+    })();
+  </script>
+</body>
+</html>

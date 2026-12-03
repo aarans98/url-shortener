@@ -1,0 +1,36 @@
+package com.urlshortener.server.controller;
+
+import com.urlshortener.api.dto.HealthResponse;
+import com.urlshortener.cache.CacheStore;
+import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.util.Json;
+import spark.Request;
+import spark.Response;
+
+public final class HealthController {
+
+    private final UrlPersistence persistence;
+    private final CacheStore cache;
+
+    public HealthController(UrlPersistence persistence, CacheStore cache) {
+        this.persistence = persistence;
+        this.cache = cache;
+    }
+
+    public Object check(Request request, Response response) {
+        boolean databaseUp = persistence.ping();
+        boolean cacheUp = cache.ping();
+
+        String status = databaseUp
+                ? (cacheUp ? "UP" : "DEGRADED")
+                : "DOWN";
+
+        response.type("application/json");
+        response.status(databaseUp ? 200 : 503);
+        return Json.write(new HealthResponse(
+                status,
+                databaseUp ? "UP" : "DOWN",
+                cacheUp ? "UP" : "DOWN"
+        ));
+    }
+}

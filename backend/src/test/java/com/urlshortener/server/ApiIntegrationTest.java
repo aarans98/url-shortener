@@ -1,0 +1,275 @@
+package com.urlshortener.server;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.urlshortener.cache.CacheStore;
+import com.urlshortener.config.AppConfig;
+import com.urlshortener.domain.Base62ShortCodeGenerator;
+import com.urlshortener.domain.UrlValidator;
+import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.server.controller.HealthController;
+import com.urlshortener.server.controller.UrlController;
+import com.urlshortener.server.filter.AuthFilter;
+import com.urlshortener.service.ExpiredUrlCleanupJob;
+import com.urlshortener.service.UrlService;
+import com.zaxxer.hikari.HikariDataSource;
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.sqlobject.SqlObjectPlugin;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class ApiIntegrationTest {
+
+    private static final int PORT = 18_080;
+    private static final String USERNAME = "admin";
+    private static final String PASSWORD = "secret";
+    private static final String AUTH = "Basic " + Base64.getEncoder()
+            .encodeToString((USERNAME + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final HttpClient http = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .build();
+
+    private HikariDataSource dataSource;
+    private UrlPersistence persistence;
+    private Server server;
+
+    @BeforeAll
+    void startServer() {
+        AppConfig config = new AppConfig(
+                PORT,
+                "jdbc:h2:mem:api;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
+                "sa",
+                "",
+                2,
+                "localhost",
+                6379,
+                "",
+                200,
+                USERNAME,
+                PASSWORD,
+                "http://localhost:" + PORT,
+                30,
+                "http://localhost:3000",
+                false,
+                60,
+                1_000,
+                6,
+                5
+        );
+
+        dataSource = new HikariDataSource();
+        dataSource.setJdbcUrl(config.databaseUrl());
+        dataSource.setUsername(config.databaseUser());
+        dataSource.setPassword(config.databasePassword());
+        dataSource.setMaximumPoolSize(2);
+        dataSource.setPoolName("api-integration-test");
+
+        Jdbi jdbi = Jdbi.create(dataSource).installPlugin(new SqlObjectPlugin());
+        jdbi.useHandle(handle -> handle.execute("""
+                CREATE TABLE urls (
+                    id BIGSERIAL PRIMARY KEY,
+                    short_code VARCHAR(6) NOT NULL UNIQUE,
+                    actual_url VARCHAR(1024) NOT NULL,
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                )
+                """));
+
+        persistence = new UrlPersistence(jdbi);
+        CacheStore cache = new InMemoryCache();
+        UrlService urlService = new UrlService(
+                persistence,
+                cache,
+                new Base62ShortCodeGenerator(6),
+                new UrlValidator(),
+                config,
+                Clock.systemUTC()
+        );
+
+        server = new Server(
+                config,
+                new UrlController(urlService),
+                new HealthController(persistence, cache),
+                new AuthFilter(config),
+                cache,
+                dataSource,
+                new ExpiredUrlCleanupJob(persistence, config)
+        );
+        server.start();
+    }
+
+    @AfterAll
+    void stopServer() {
+        if (server != null) {
+            server.close();
+        }
+    }
+
+    @Test
+    void rejectsGenerateWithoutBasicAuth() throws Exception {
+        HttpResponse<String> response = post("/v1/generate", "{\"url\":\"https://example.com\"}", null);
+
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(errorCode(response)).isEqualTo("900401");
+    }
+
+    @Test
+    void generatesAndRedirectsAShortUrl() throws Exception {
+        HttpResponse<String> generated = post(
+                "/v1/generate",
+                "{\"url\":\"https://example.com/a/long/path?q=1\"}",
+                AUTH
+        );
+
+        assertThat(generated.statusCode()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(generated.body());
+        assertThat(body.get("success").asBoolean()).isTrue();
+        String shortUrl = body.get("data").get("short_url").asText();
+        assertThat(shortUrl).startsWith("http://localhost:" + PORT + "/");
+
+        String code = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
+        HttpResponse<String> redirected = get("/" + code);
+        assertThat(redirected.statusCode()).isEqualTo(302);
+        assertThat(redirected.headers().firstValue("Location"))
+                .contains("https://example.com/a/long/path?q=1");
+
+        HttpResponse<String> canonical = get("/v1/short-url/" + code);
+        assertThat(canonical.statusCode()).isEqualTo(302);
+
+        HttpResponse<String> compatibilityAlias = get("/v1/shotr-url/" + code);
+        assertThat(compatibilityAlias.statusCode()).isEqualTo(302);
+    }
+
+    @Test
+    void returnsTheDocumentedValidationErrors() throws Exception {
+        HttpResponse<String> invalid = post(
+                "/v1/generate",
+                "{\"url\":\"ftp://example.com/file\"}",
+                AUTH
+        );
+        assertThat(invalid.statusCode()).isEqualTo(400);
+        assertThat(errorCode(invalid)).isEqualTo("900400");
+
+        HttpResponse<String> missing = post("/v1/generate", "{}", AUTH);
+        assertThat(missing.statusCode()).isEqualTo(400);
+        assertThat(errorCode(missing)).isEqualTo("901400");
+    }
+
+    @Test
+    void returnsNotFoundForUnknownAndExpiredCodes() throws Exception {
+        assertThat(get("/zzzzzz").statusCode()).isEqualTo(404);
+
+        Instant now = Instant.now();
+        persistence.insert(
+                "Ex12Pq",
+                "https://example.com/expired",
+                now.minus(Duration.ofDays(2)),
+                now.minus(Duration.ofDays(1))
+        );
+        assertThat(get("/Ex12Pq").statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void answersCorsPreflightWithoutAuthentication() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + PORT + "/v1/generate"))
+                .timeout(Duration.ofSeconds(10))
+                .header("Origin", "http://localhost:3000")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "authorization,content-type")
+                .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                .build();
+
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(204);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin"))
+                .contains("http://localhost:3000");
+        assertThat(response.headers().firstValue("Access-Control-Allow-Headers"))
+                .contains("Authorization, Content-Type");
+    }
+
+    @Test
+    void healthReportsDatabaseAndCache() throws Exception {
+        HttpResponse<String> response = get("/health");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonNode body = objectMapper.readTree(response.body());
+        assertThat(body.get("status").asText()).isEqualTo("UP");
+    }
+
+    private HttpResponse<String> post(String path, String body, String authorization) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + PORT + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (authorization != null) {
+            builder.header("Authorization", authorization);
+        }
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> get(String path) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + PORT + path))
+                .timeout(Duration.ofSeconds(10))
+                .GET()
+                .build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String errorCode(HttpResponse<String> response) throws Exception {
+        return objectMapper.readTree(response.body()).get("errors").get(0).get("code").asText();
+    }
+
+    private static final class InMemoryCache implements CacheStore {
+
+        private final Map<String, String> values = new ConcurrentHashMap<>();
+
+        @Override
+        public Optional<String> get(String key) {
+            return Optional.ofNullable(values.get(key));
+        }
+
+        @Override
+        public void put(String key, String value, Duration ttl) {
+            values.put(key, value);
+        }
+
+        @Override
+        public void delete(String key) {
+            values.remove(key);
+        }
+
+        @Override
+        public boolean ping() {
+            return true;
+        }
+
+        @Override
+        public void close() {
+            values.clear();
+        }
+    }
+}

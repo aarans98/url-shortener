@@ -1,0 +1,79 @@
+package com.urlshortener.service;
+
+import com.urlshortener.config.AppConfig;
+import com.urlshortener.repository.UrlPersistence;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Periodically removes expired rows in bounded batches. Expiry is still
+ * enforced on every read; this job only reclaims storage and keeps the table at
+ * the one-month retention target.
+ *
+ * <p>Multiple API instances may run this job concurrently. Deletes are
+ * idempotent, so duplicates are harmless; at larger scale replace it with a
+ * single scheduled worker or a PostgreSQL advisory lock.</p>
+ */
+public final class ExpiredUrlCleanupJob implements AutoCloseable {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ExpiredUrlCleanupJob.class);
+    private static final int MAX_BATCHES_PER_RUN = 100;
+
+    private final UrlPersistence persistence;
+    private final int batchSize;
+    private final ScheduledExecutorService scheduler;
+
+    public ExpiredUrlCleanupJob(UrlPersistence persistence, AppConfig config) {
+        this.persistence = persistence;
+        this.batchSize = config.cleanupBatchSize();
+
+        if (!config.cleanupEnabled()) {
+            this.scheduler = null;
+            LOGGER.info("Expired URL cleanup is disabled");
+            return;
+        }
+
+        this.scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "expired-url-cleanup");
+            thread.setDaemon(true);
+            return thread;
+        });
+        this.scheduler.scheduleWithFixedDelay(
+                this::runCleanupSafely,
+                1,
+                config.cleanupIntervalMinutes(),
+                TimeUnit.MINUTES
+        );
+        LOGGER.info("Expired URL cleanup scheduled every {} minutes", config.cleanupIntervalMinutes());
+    }
+
+    private void runCleanupSafely() {
+        try {
+            int totalDeleted = 0;
+            int batches = 0;
+            int deleted;
+            do {
+                deleted = persistence.deleteExpired(batchSize);
+                totalDeleted += deleted;
+                batches++;
+            } while (deleted == batchSize && batches < MAX_BATCHES_PER_RUN);
+
+            if (totalDeleted > 0) {
+                LOGGER.info("Cleanup deleted {} expired urls in {} batch(es)", totalDeleted, batches);
+            }
+        } catch (RuntimeException exception) {
+            LOGGER.error("Expired URL cleanup failed", exception);
+        }
+    }
+
+    @Override
+    public void close() {
+        if (scheduler != null) {
+            scheduler.shutdownNow();
+        }
+    }
+}
