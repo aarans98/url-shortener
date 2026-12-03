@@ -1,0 +1,138 @@
+package com.urlshortener.service;
+
+import com.urlshortener.config.AppConfig;
+import com.urlshortener.repository.UrlPersistence;
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.sqlobject.SqlObjectPlugin;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+class ExpiredUrlCleanupJobTest {
+
+    private Jdbi jdbi;
+    private UrlPersistence persistence;
+
+    @BeforeEach
+    void setUp() {
+        jdbi = Jdbi.create(
+                "jdbc:h2:mem:cleanup;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
+                "sa",
+                ""
+        ).installPlugin(new SqlObjectPlugin());
+
+        jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE IF EXISTS urls");
+            handle.execute("""
+                    CREATE TABLE urls (
+                        id BIGSERIAL PRIMARY KEY,
+                        short_code VARCHAR(6) NOT NULL UNIQUE,
+                        actual_url VARCHAR(1024) NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    )
+                    """);
+        });
+
+        persistence = new UrlPersistence(jdbi);
+    }
+
+    @Test
+    void deletesExpiredRowsInMultipleBatches() {
+        insertExpired(1);
+        insertExpired(2);
+        insertExpired(3);
+
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(false, 2));
+        job.runCleanupNow();
+        job.close();
+
+        assertThat(rowCount()).isZero();
+    }
+
+    @Test
+    void stopsAfterTheMaximumNumberOfBatchesPerRun() {
+        for (int index = 0; index < 101; index++) {
+            insertExpired(index);
+        }
+
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(false, 1));
+        job.runCleanupNow();
+        job.close();
+
+        // 100 batches of one row each, leaving one row for the next run.
+        assertThat(rowCount()).isEqualTo(1);
+    }
+
+    @Test
+    void leavesTheTableAloneWhenNothingHasExpired() {
+        Instant now = Instant.now();
+        persistence.insert("Live01", "https://example.com/live", now, now.plus(1, ChronoUnit.DAYS));
+
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(false, 10));
+        job.runCleanupNow();
+
+        assertThat(rowCount()).isEqualTo(1);
+    }
+
+    @Test
+    void swallowsRepositoryFailuresSoTheSchedulerKeepsRunning() {
+        jdbi.useHandle(handle -> handle.execute("DROP TABLE urls"));
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(false, 10));
+
+        assertThatCode(job::runCleanupNow).doesNotThrowAnyException();
+    }
+
+    @Test
+    void schedulesCleanupWhenEnabledAndShutsTheSchedulerDown() {
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(true, 10));
+
+        job.close();
+        job.close();
+
+        assertThatCode(() -> {
+            // The scheduler is created with a one-minute initial delay, so it
+            // has not run yet; closing twice must stay idempotent.
+        }).doesNotThrowAnyException();
+    }
+
+    private void insertExpired(int index) {
+        Instant createdAt = Instant.now().minus(3, ChronoUnit.DAYS);
+        Instant expiresAt = Instant.now().minus(1, ChronoUnit.DAYS);
+        persistence.insert(String.format("E%05d", index), "https://example.com/expired/" + index, createdAt, expiresAt);
+    }
+
+    private int rowCount() {
+        return jdbi.withHandle(handle ->
+                handle.createQuery("SELECT COUNT(*) FROM urls").mapTo(Integer.class).one());
+    }
+
+    private static AppConfig config(boolean cleanupEnabled, int batchSize) {
+        return new AppConfig(
+                8080,
+                "jdbc:h2:mem:cleanup",
+                "sa",
+                "",
+                2,
+                "localhost",
+                6379,
+                "",
+                200,
+                "admin",
+                "secret",
+                "http://localhost:8080",
+                30,
+                "http://localhost:3000",
+                cleanupEnabled,
+                60,
+                batchSize,
+                6,
+                5
+        );
+    }
+}

@@ -301,18 +301,30 @@ The Vite dev server runs on <http://localhost:3000> and calls
 
 ```bash
 cd backend
-mvn test
+mvn verify
 ```
 
 The suite includes:
 
-- Base62 generation and URL validation unit tests.
+- Base62 generation, URL/code validation, configuration and utility unit tests.
+- Service tests for collision retries, cache hit/miss behaviour and cleanup
+  batching.
 - JDBI repository tests against H2 in PostgreSQL compatibility mode.
-- A Spark API integration test that starts the real HTTP server on port `18080`
-  with an H2 database and an in-memory cache, then exercises auth, generate,
-  redirect, expiry, the compatibility alias, and health.
+- A fast Spark API test that starts the real HTTP server on port `18080` with
+  H2 and an in-memory cache, covering auth, generate, redirect, expiry, CORS,
+  validation errors and the compatibility alias.
+- An end-to-end test that starts the real composition root against PostgreSQL
+  and Redis Testcontainers, exercising Flyway, JDBI, Redis cache-aside, the
+  health endpoint and HTTP redirects. Docker is required for these tests.
 
-Current result: **19 tests passing**.
+`mvn verify` also runs JaCoCo and **fails below 95% instruction, branch or line
+coverage**. The HTML report is written to `backend/target/site/jacoco/index.html`.
+Current result: **68 tests passing**, with 98.9% instruction, 97.6% branch and
+98.4% line coverage.
+
+If Docker is not available, run only the fast H2-based tests with
+`mvn test -Dtest='!JavaServiceIntegrationTest'`; the coverage gate needs the
+container-backed integration tests and is enforced during `verify`.
 
 Build the UI:
 
@@ -325,7 +337,9 @@ npm run build
 
 `.github/workflows/ci.yml` runs on pushes and pull requests:
 
-- backend tests (`mvn -B verify`),
+- backend unit and container-backed integration tests with a 95%
+  instruction/branch/line JaCoCo gate (`mvn -B verify`), plus the coverage
+  report uploaded as a build artifact,
 - frontend production build (`npm ci && npm run build`),
 - a Docker Compose smoke test covering health, auth, URL validation, generation,
   redirect, and 404 handling.

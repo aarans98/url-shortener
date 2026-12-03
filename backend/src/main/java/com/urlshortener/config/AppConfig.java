@@ -1,5 +1,8 @@
 package com.urlshortener.config;
 
+import java.util.Map;
+import java.util.Objects;
+
 /**
  * Immutable runtime configuration, resolved from environment variables once at
  * application start. Keeping configuration in one place makes the wiring in
@@ -49,36 +52,46 @@ public record AppConfig(
     }
 
     public static AppConfig fromEnvironment() {
+        return fromMap(System.getenv());
+    }
+
+    /**
+     * Builds the configuration from an arbitrary environment map. Production
+     * calls {@link #fromEnvironment()}; tests use this overload to exercise the
+     * parsing and validation rules without mutating process-wide state.
+     */
+    public static AppConfig fromMap(Map<String, String> environment) {
+        Objects.requireNonNull(environment, "environment");
         return new AppConfig(
-                envInt("PORT", 8080),
-                env("DB_URL", "jdbc:postgresql://localhost:5432/urlshortener"),
-                env("DB_USER", "urlshortener"),
-                env("DB_PASSWORD", "urlshortener"),
-                envInt("DB_POOL_SIZE", 10),
-                env("REDIS_HOST", "localhost"),
-                envInt("REDIS_PORT", 6379),
-                env("REDIS_PASSWORD", ""),
-                envInt("REDIS_TIMEOUT_MS", 250),
-                env("BASIC_AUTH_USERNAME", "admin"),
-                env("BASIC_AUTH_PASSWORD", "admin"),
-                env("PUBLIC_BASE_URL", "http://localhost:8080"),
-                envInt("URL_TTL_DAYS", 30),
-                env("CORS_ALLOWED_ORIGIN", "http://localhost:3000"),
-                envBoolean("CLEANUP_ENABLED", true),
-                envInt("CLEANUP_INTERVAL_MINUTES", 60),
-                envInt("CLEANUP_BATCH_SIZE", 1_000),
-                envInt("SHORT_CODE_LENGTH", 6),
-                envInt("SHORT_CODE_MAX_ATTEMPTS", 5)
+                envInt(environment, "PORT", 8080),
+                env(environment, "DB_URL", "jdbc:postgresql://localhost:5432/urlshortener"),
+                env(environment, "DB_USER", "urlshortener"),
+                env(environment, "DB_PASSWORD", "urlshortener"),
+                envInt(environment, "DB_POOL_SIZE", 10),
+                env(environment, "REDIS_HOST", "localhost"),
+                envInt(environment, "REDIS_PORT", 6379),
+                env(environment, "REDIS_PASSWORD", ""),
+                envInt(environment, "REDIS_TIMEOUT_MS", 250),
+                env(environment, "BASIC_AUTH_USERNAME", "admin"),
+                env(environment, "BASIC_AUTH_PASSWORD", "admin"),
+                env(environment, "PUBLIC_BASE_URL", "http://localhost:8080"),
+                envInt(environment, "URL_TTL_DAYS", 30),
+                env(environment, "CORS_ALLOWED_ORIGIN", "http://localhost:3000"),
+                envBoolean(environment, "CLEANUP_ENABLED", true),
+                envInt(environment, "CLEANUP_INTERVAL_MINUTES", 60),
+                envInt(environment, "CLEANUP_BATCH_SIZE", 1_000),
+                envInt(environment, "SHORT_CODE_LENGTH", 6),
+                envInt(environment, "SHORT_CODE_MAX_ATTEMPTS", 5)
         );
     }
 
-    private static String env(String name, String defaultValue) {
-        String value = System.getenv(name);
+    private static String env(Map<String, String> environment, String name, String defaultValue) {
+        String value = environment.get(name);
         return value == null || value.isBlank() ? defaultValue : value.trim();
     }
 
-    private static int envInt(String name, int defaultValue) {
-        String value = System.getenv(name);
+    private static int envInt(Map<String, String> environment, String name, int defaultValue) {
+        String value = environment.get(name);
         if (value == null || value.isBlank()) {
             return defaultValue;
         }
@@ -89,8 +102,8 @@ public record AppConfig(
         }
     }
 
-    private static boolean envBoolean(String name, boolean defaultValue) {
-        String value = System.getenv(name);
+    private static boolean envBoolean(Map<String, String> environment, String name, boolean defaultValue) {
+        String value = environment.get(name);
         if (value == null || value.isBlank()) {
             return defaultValue;
         }

@@ -30,9 +30,21 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
 
-      - name: Run tests
+      - name: Run unit and integration tests with 95% coverage gate
         working-directory: backend
+        # Testcontainers starts real PostgreSQL and Redis containers for the
+        # end-to-end suite. `verify` fails the build below 95% instruction,
+        # branch or line coverage (configured in backend/pom.xml).
         run: mvn -B verify
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: backend/target/site/jacoco
+          if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     name: Frontend build

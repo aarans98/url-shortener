@@ -27,6 +27,19 @@ class UrlValidatorTest {
                     assertThat(exception.status()).isEqualTo(400);
                     assertThat(exception.code()).isEqualTo("901400");
                 });
+        assertThatThrownBy(() -> validator.validateAndNormalize(null))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.code()).isEqualTo("901400"));
+    }
+
+    @Test
+    void rejectsRelativeUrlsWithoutAScheme() {
+        assertThatThrownBy(() -> validator.validateAndNormalize("/relative/path"))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.code()).isEqualTo("900400"));
+        assertThatThrownBy(() -> validator.validateAndNormalize("example.com/path"))
+                .isInstanceOfSatisfying(ApiException.class, exception ->
+                        assertThat(exception.code()).isEqualTo("900400"));
     }
 
     @Test

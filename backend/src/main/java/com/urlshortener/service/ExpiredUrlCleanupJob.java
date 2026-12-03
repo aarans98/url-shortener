@@ -43,7 +43,7 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
             return thread;
         });
         this.scheduler.scheduleWithFixedDelay(
-                this::runCleanupSafely,
+                this::runCleanupNow,
                 1,
                 config.cleanupIntervalMinutes(),
                 TimeUnit.MINUTES
@@ -51,7 +51,11 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
         LOGGER.info("Expired URL cleanup scheduled every {} minutes", config.cleanupIntervalMinutes());
     }
 
-    private void runCleanupSafely() {
+    /**
+     * Runs one bounded cleanup pass. Package-private so tests can exercise the
+     * batching logic without waiting for the scheduler interval.
+     */
+    void runCleanupNow() {
         try {
             int totalDeleted = 0;
             int batches = 0;

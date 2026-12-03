@@ -1,0 +1,114 @@
+package com.urlshortener.repository;
+
+import com.urlshortener.model.RepositoryException;
+import com.urlshortener.model.ShortCodeCollisionException;
+import com.urlshortener.model.UrlRecord;
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.sqlobject.SqlObjectPlugin;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class UrlPersistenceTest {
+
+    private Jdbi jdbi;
+    private UrlPersistence persistence;
+
+    @BeforeEach
+    void setUp() {
+        jdbi = Jdbi.create(
+                "jdbc:h2:mem:persistence;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
+                "sa",
+                ""
+        ).installPlugin(new SqlObjectPlugin());
+
+        jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE IF EXISTS urls");
+            handle.execute("""
+                    CREATE TABLE urls (
+                        id BIGSERIAL PRIMARY KEY,
+                        short_code VARCHAR(6) NOT NULL UNIQUE,
+                        actual_url VARCHAR(1024) NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    )
+                    """);
+        });
+
+        persistence = new UrlPersistence(jdbi);
+    }
+
+    @Test
+    void insertsFindsAndPings() {
+        Instant createdAt = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        Instant expiresAt = createdAt.plus(30, ChronoUnit.DAYS);
+
+        persistence.insert("Good01", "https://example.com/ok", createdAt, expiresAt);
+
+        Optional<UrlRecord> found = persistence.findActiveByShortCode("Good01");
+        assertThat(found).isPresent();
+        assertThat(found.get().shortCode()).isEqualTo("Good01");
+        assertThat(found.get().actualUrl()).isEqualTo("https://example.com/ok");
+        assertThat(persistence.ping()).isTrue();
+    }
+
+    @Test
+    void translatesUniqueViolationsIntoCollisionExceptions() {
+        Instant now = Instant.now();
+        persistence.insert("Dup123", "https://example.com/one", now, now.plus(1, ChronoUnit.DAYS));
+
+        assertThatThrownBy(() ->
+                persistence.insert("Dup123", "https://example.com/two", now, now.plus(1, ChronoUnit.DAYS)))
+                .isInstanceOfSatisfying(ShortCodeCollisionException.class, exception -> {
+                    assertThat(exception.shortCode()).isEqualTo("Dup123");
+                    assertThat(exception.getMessage()).contains("Dup123");
+                });
+    }
+
+    @Test
+    void deletesExpiredRowsAndReportsHowManyWereRemoved() {
+        Instant now = Instant.now();
+        persistence.insert("Old001", "https://example.com/old", now.minus(2, ChronoUnit.DAYS), now.minus(1, ChronoUnit.DAYS));
+        persistence.insert("Live01", "https://example.com/live", now, now.plus(1, ChronoUnit.DAYS));
+
+        assertThat(persistence.deleteExpired(10)).isEqualTo(1);
+        assertThat(persistence.findActiveByShortCode("Old001")).isEmpty();
+        assertThat(persistence.findActiveByShortCode("Live01")).isPresent();
+    }
+
+    @Test
+    void wrapsInfrastructureFailuresForEveryOperation() {
+        jdbi.useHandle(handle -> handle.execute("DROP TABLE urls"));
+
+        Instant now = Instant.now();
+        assertThatThrownBy(() -> persistence.insert("Fail01", "https://example.com", now, now.plus(1, ChronoUnit.DAYS)))
+                .isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("insert");
+        assertThatThrownBy(() -> persistence.findActiveByShortCode("Fail01"))
+                .isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("find");
+        assertThatThrownBy(() -> persistence.deleteExpired(10))
+                .isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("delete");
+    }
+
+    @Test
+    void pingReturnsFalseWhenNoConnectionCanBeObtained() {
+        com.zaxxer.hikari.HikariDataSource closedPool = new com.zaxxer.hikari.HikariDataSource();
+        closedPool.setJdbcUrl("jdbc:h2:mem:persistence-down;DB_CLOSE_DELAY=-1");
+        closedPool.setUsername("sa");
+        closedPool.setPassword("");
+        closedPool.setMaximumPoolSize(1);
+        Jdbi downJdbi = Jdbi.create(closedPool).installPlugin(new SqlObjectPlugin());
+        UrlPersistence downPersistence = new UrlPersistence(downJdbi);
+        closedPool.close();
+
+        assertThat(downPersistence.ping()).isFalse();
+    }
+}

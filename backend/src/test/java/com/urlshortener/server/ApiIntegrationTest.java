@@ -51,6 +51,7 @@ class ApiIntegrationTest {
             .build();
 
     private HikariDataSource dataSource;
+    private Jdbi jdbi;
     private UrlPersistence persistence;
     private Server server;
 
@@ -85,16 +86,8 @@ class ApiIntegrationTest {
         dataSource.setMaximumPoolSize(2);
         dataSource.setPoolName("api-integration-test");
 
-        Jdbi jdbi = Jdbi.create(dataSource).installPlugin(new SqlObjectPlugin());
-        jdbi.useHandle(handle -> handle.execute("""
-                CREATE TABLE urls (
-                    id BIGSERIAL PRIMARY KEY,
-                    short_code VARCHAR(6) NOT NULL UNIQUE,
-                    actual_url VARCHAR(1024) NOT NULL,
-                    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-                    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
-                )
-                """));
+        jdbi = Jdbi.create(dataSource).installPlugin(new SqlObjectPlugin());
+        createTable();
 
         persistence = new UrlPersistence(jdbi);
         CacheStore cache = new InMemoryCache();
@@ -123,7 +116,23 @@ class ApiIntegrationTest {
     void stopServer() {
         if (server != null) {
             server.close();
+            server.close();
         }
+    }
+
+    private void createTable() {
+        jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE IF EXISTS urls");
+            handle.execute("""
+                    CREATE TABLE urls (
+                        id BIGSERIAL PRIMARY KEY,
+                        short_code VARCHAR(6) NOT NULL UNIQUE,
+                        actual_url VARCHAR(1024) NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    )
+                    """);
+        });
     }
 
     @Test
@@ -132,6 +141,33 @@ class ApiIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(401);
         assertThat(errorCode(response)).isEqualTo("900401");
+    }
+
+    @Test
+    void acceptsALowercaseBasicSchemeAndAddsCorsHeaders() throws Exception {
+        String lowercaseAuth = "basic " + Base64.getEncoder()
+                .encodeToString((USERNAME + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
+
+        HttpResponse<String> response = post("/v1/generate", "{\"url\":\"https://example.com\"}", lowercaseAuth);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin"))
+                .contains("http://localhost:3000");
+    }
+
+    @Test
+    void rejectsWrongCredentialsAndUnsupportedSchemes() throws Exception {
+        String wrongPassword = "Basic " + Base64.getEncoder()
+                .encodeToString((USERNAME + ":wrong").getBytes(StandardCharsets.UTF_8));
+
+        HttpResponse<String> wrong = post("/v1/generate", "{\"url\":\"https://example.com\"}", wrongPassword);
+        assertThat(wrong.statusCode()).isEqualTo(401);
+        assertThat(errorCode(wrong)).isEqualTo("900401");
+        assertThat(wrong.headers().firstValue("WWW-Authenticate")).isPresent();
+
+        HttpResponse<String> bearer = post("/v1/generate", "{\"url\":\"https://example.com\"}", "Bearer token");
+        assertThat(bearer.statusCode()).isEqualTo(401);
+        assertThat(errorCode(bearer)).isEqualTo("900401");
     }
 
     @Test
@@ -174,6 +210,56 @@ class ApiIntegrationTest {
         HttpResponse<String> missing = post("/v1/generate", "{}", AUTH);
         assertThat(missing.statusCode()).isEqualTo(400);
         assertThat(errorCode(missing)).isEqualTo("901400");
+    }
+
+    @Test
+    void handlesEmptyMalformedNullAndBlankBodies() throws Exception {
+        HttpResponse<String> empty = post("/v1/generate", "", AUTH);
+        assertThat(empty.statusCode()).isEqualTo(400);
+        assertThat(errorCode(empty)).isEqualTo("901400");
+
+        HttpResponse<String> malformed = post("/v1/generate", "{not json", AUTH);
+        assertThat(malformed.statusCode()).isEqualTo(400);
+        assertThat(errorCode(malformed)).isEqualTo("900400");
+
+        HttpResponse<String> nullBody = post("/v1/generate", "null", AUTH);
+        assertThat(nullBody.statusCode()).isEqualTo(400);
+        assertThat(errorCode(nullBody)).isEqualTo("901400");
+
+        HttpResponse<String> nullUrl = post("/v1/generate", "{\"url\":null}", AUTH);
+        assertThat(nullUrl.statusCode()).isEqualTo(400);
+        assertThat(errorCode(nullUrl)).isEqualTo("901400");
+
+        HttpResponse<String> blankUrl = post("/v1/generate", "{\"url\":\"  \"}", AUTH);
+        assertThat(blankUrl.statusCode()).isEqualTo(400);
+        assertThat(errorCode(blankUrl)).isEqualTo("901400");
+    }
+
+    @Test
+    void returnsTheRouteNotFoundEnvelopeForUnmatchedPaths() throws Exception {
+        HttpResponse<String> response = get("/no/such/route");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        JsonNode error = objectMapper.readTree(response.body()).get("errors").get(0);
+        assertThat(error.get("code").asText()).isEqualTo("900404");
+        assertThat(error.get("entity").asText()).isEqualTo("route");
+    }
+
+    @Test
+    void returnsA500EnvelopeForUnexpectedInfrastructureFailures() throws Exception {
+        jdbi.useHandle(handle -> handle.execute("DROP TABLE urls"));
+        try {
+            HttpResponse<String> response = post(
+                    "/v1/generate",
+                    "{\"url\":\"https://example.com\"}",
+                    AUTH
+            );
+
+            assertThat(response.statusCode()).isEqualTo(500);
+            assertThat(errorCode(response)).isEqualTo("900500");
+        } finally {
+            createTable();
+        }
     }
 
     @Test
