@@ -47,7 +47,7 @@ public final class RequestLoggingFilter {
 
         String route = HttpRoutes.normalize(request.pathInfo());
         int status = response.status();
-        String requestId = String.valueOf(request.attribute(REQUEST_ID_HEADER));
+        String requestId = request.attribute(REQUEST_ID_HEADER);
 
         MDC.put("requestId", requestId);
         MDC.put("method", request.requestMethod());
