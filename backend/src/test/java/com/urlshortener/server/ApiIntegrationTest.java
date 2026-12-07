@@ -7,13 +7,18 @@ import com.urlshortener.config.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;
+import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.repository.cache.InstrumentedCacheStore;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
 import com.urlshortener.validator.UrlValidator;
 import com.zaxxer.hikari.HikariDataSource;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.AfterAll;
@@ -54,6 +59,8 @@ class ApiIntegrationTest {
     private Jdbi jdbi;
     private UrlPersistence persistence;
     private Server server;
+    private MetricsRegistryFactory.MetricsRuntime metricsRuntime;
+    private PrometheusMeterRegistry registry;
 
     @BeforeAll
     void startServer() {
@@ -86,11 +93,15 @@ class ApiIntegrationTest {
         dataSource.setMaximumPoolSize(2);
         dataSource.setPoolName("api-integration-test");
 
+        metricsRuntime = MetricsRegistryFactory.create();
+        registry = metricsRuntime.registry();
+        InstrumentationService instrumentation = new InstrumentationService(registry);
+
         jdbi = Jdbi.create(dataSource).installPlugin(new SqlObjectPlugin());
         createTable();
 
-        persistence = new UrlPersistence(jdbi);
-        CacheStore cache = new InMemoryCache();
+        persistence = new UrlPersistence(jdbi, instrumentation);
+        CacheStore cache = new InstrumentedCacheStore(new InMemoryCache(), instrumentation);
         UrlService urlService = new UrlService(
                 persistence,
                 cache,
@@ -104,10 +115,12 @@ class ApiIntegrationTest {
                 config,
                 new UrlController(urlService),
                 new HealthController(persistence, cache),
-                new AuthFilter(config),
+                new AuthFilter(config, instrumentation),
                 cache,
                 dataSource,
-                new ExpiredUrlCleanupJob(persistence, config)
+                new ExpiredUrlCleanupJob(persistence, config, instrumentation),
+                instrumentation,
+                metricsRuntime
         );
         server.start();
     }
@@ -192,9 +205,6 @@ class ApiIntegrationTest {
 
         HttpResponse<String> canonical = get("/v1/short-url/" + code);
         assertThat(canonical.statusCode()).isEqualTo(302);
-
-        HttpResponse<String> compatibilityAlias = get("/v1/shotr-url/" + code);
-        assertThat(compatibilityAlias.statusCode()).isEqualTo(302);
     }
 
     @Test
@@ -301,8 +311,153 @@ class ApiIntegrationTest {
         HttpResponse<String> response = get("/health");
 
         assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("X-Request-Id")).isPresent();
         JsonNode body = objectMapper.readTree(response.body());
         assertThat(body.get("status").asText()).isEqualTo("UP");
+    }
+
+    @Test
+    void echoesProvidedRequestIdHeader() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + PORT + "/health"))
+                .timeout(Duration.ofSeconds(10))
+                .header("X-Request-Id", "test-req-123")
+                .GET()
+                .build();
+
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("X-Request-Id")).contains("test-req-123");
+    }
+
+    @Test
+    void metricsEndpointExposesPrometheusTextExposition() throws Exception {
+        get("/health");
+
+        HttpResponse<String> response = get("/metrics");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(type -> assertThat(type).startsWith("text/plain"));
+        assertThat(response.body())
+                .contains("http_server_requests_total")
+                .contains("http_server_request_duration_seconds_bucket")
+                .contains("jvm_memory_used_bytes")
+                .contains("application=\"url-shortener-api\"");
+    }
+
+    @Test
+    void recordsSuccessfulRequestsAndLatencyHistograms() throws Exception {
+        get("/health");
+
+        assertThat(counter(
+                "http.server.requests",
+                "method", "GET",
+                "route", "/health",
+                "status", "200",
+                "outcome", "success"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(registry.get("http.server.request.duration")
+                .tags("route", "/health", "outcome", "success")
+                .timer())
+                .isNotNull();
+        assertThat(registry.scrape()).contains("http_server_request_duration_seconds_bucket");
+    }
+
+    @Test
+    void recordsFailureDetailsForAuthValidationAndNotFoundPaths() throws Exception {
+        post("/v1/generate", "{\"url\":\"https://example.com\"}", null);
+        post("/v1/generate", "{\"url\":\"ftp://example.com/file\"}", AUTH);
+        post("/v1/generate", "{}", AUTH);
+        get("/v1/does-not-exist");
+        get("/Zz9Zz9");
+
+        assertThat(counter(
+                "http.server.failures",
+                "method", "POST",
+                "route", "/v1/generate",
+                "status", "401",
+                "error_code", "900401",
+                "entity", "auth",
+                "reason", "Unauthorized"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(counter(
+                "http.server.failures",
+                "method", "POST",
+                "route", "/v1/generate",
+                "status", "400",
+                "error_code", "900400",
+                "entity", "url",
+                "reason", "Invalid url format"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(counter(
+                "http.server.failures",
+                "method", "POST",
+                "route", "/v1/generate",
+                "status", "400",
+                "error_code", "901400",
+                "entity", "url",
+                "reason", "Missing mandatory field"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(counter(
+                "http.server.failures",
+                "method", "GET",
+                "route", "unmatched",
+                "status", "404",
+                "error_code", "900404",
+                "entity", "route",
+                "reason", "Route not found"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(counter(
+                "http.server.failures",
+                "method", "GET",
+                "route", "/:id",
+                "status", "404",
+                "error_code", "900404",
+                "entity", "url",
+                "reason", "Short url not found or expired"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+    }
+
+    @Test
+    void recordsRedirectsAsSuccessfulRequestsAndTracksCacheOutcomes() throws Exception {
+        HttpResponse<String> generated = post(
+                "/v1/generate",
+                "{\"url\":\"https://example.com/metrics\"}",
+                AUTH
+        );
+        String shortUrl = objectMapper.readTree(generated.body())
+                .get("data").get("short_url").asText();
+        String code = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
+
+        assertThat(get("/" + code).statusCode()).isEqualTo(302);
+        assertThat(get("/" + code).statusCode()).isEqualTo(302);
+        assertThat(get("/Yy8Yy8").statusCode()).isEqualTo(404);
+
+        assertThat(counter(
+                "http.server.requests",
+                "method", "GET",
+                "route", "/:id",
+                "status", "302",
+                "outcome", "success"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(counter(
+                "urlshortener.cache.requests",
+                "operation", "get",
+                "result", "hit"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+        assertThat(counter(
+                "urlshortener.cache.requests",
+                "operation", "get",
+                "result", "miss"
+        ).count()).isGreaterThanOrEqualTo(1.0);
+    }
+
+    private Counter counter(String name, String... tags) {
+        Counter counter = registry.get(name).tags(tags).counter();
+        assertThat(counter).as("counter %s with tags %s", name, tags).isNotNull();
+        return counter;
     }
 
     private HttpResponse<String> post(String path, String body, String authorization) throws Exception {

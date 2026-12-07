@@ -151,19 +151,13 @@ Canonical endpoint:
 GET /v1/short-url/:id
 ```
 
-Compatibility alias for the spelling in the original brief:
-
-```http
-GET /v1/shotr-url/:id
-```
-
 Share format:
 
 ```http
 GET /:id
 ```
 
-All three routes behave identically.
+Both routes behave identically.
 
 ### Success — `302 Found`
 

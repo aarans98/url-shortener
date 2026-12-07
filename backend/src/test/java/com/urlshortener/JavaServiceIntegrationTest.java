@@ -114,6 +114,16 @@ class JavaServiceIntegrationTest {
         assertThat(healthBody.get("status").asText()).isEqualTo("UP");
         assertThat(healthBody.get("database").asText()).isEqualTo("UP");
         assertThat(healthBody.get("cache").asText()).isEqualTo("UP");
+
+        HttpResponse<String> metrics = get("/metrics");
+        assertThat(metrics.statusCode()).isEqualTo(200);
+        assertThat(metrics.body())
+                .contains("http_server_requests_total")
+                .contains("http_server_request_duration_seconds_bucket")
+                .contains("urlshortener_cache_requests_total")
+                .contains("result=\"hit\"")
+                .contains("hikaricp_connections_active")
+                .contains("jvm_memory_used_bytes");
     }
 
     @Test

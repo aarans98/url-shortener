@@ -1,6 +1,7 @@
 package com.urlshortener.validator;
 
 import com.urlshortener.util.ErrorUtils;
+import spark.utils.StringUtils;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -28,7 +29,7 @@ public final class UrlValidator {
     }
 
     private static String requirePresent(String rawUrl) {
-        if (rawUrl == null || rawUrl.isBlank()) {
+        if (StringUtils.isBlank(rawUrl)) {
             throw ErrorUtils.missingMandatoryField();
         }
         return rawUrl.trim();
@@ -62,7 +63,7 @@ public final class UrlValidator {
     }
 
     private static void requireHost(URI uri) {
-        if (uri.getHost() == null || uri.getHost().isBlank()) {
+        if (StringUtils.isBlank(uri.getHost())) {
             throw ErrorUtils.invalidUrlFormat();
         }
     }

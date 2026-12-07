@@ -7,10 +7,19 @@ RUN mvn -B -q -DskipTests package
 
 FROM eclipse-temurin:17-jre-alpine
 
-RUN addgroup -S app && adduser -S app -G app
+RUN apk add --no-cache curl \
+    && addgroup -S app && adduser -S app -G app
 WORKDIR /app
+
+# OpenTelemetry Java agent provides HTTP/JDBC/Jedis traces with minimal code changes.
+# Metrics/log export stay disabled (Prometheus handles metrics; logs go to stdout/Loki).
+ARG OTEL_JAVA_AGENT_VERSION=v2.12.0
+RUN curl -fsSL -o /app/opentelemetry-javaagent.jar \
+    https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/${OTEL_JAVA_AGENT_VERSION}/opentelemetry-javaagent.jar
+
 COPY --from=build /workspace/target/url-shortener-api.jar app.jar
 
+ENV JAVA_TOOL_OPTIONS="-javaagent:/app/opentelemetry-javaagent.jar"
 USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]

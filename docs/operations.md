@@ -21,15 +21,21 @@ docker compose up --build
 | UI | <http://localhost:3000> |
 | API | <http://localhost:8080> |
 | Health | <http://localhost:8080/health> |
+| Prometheus metrics | <http://localhost:8080/metrics> |
+| Prometheus | <http://localhost:9090> |
+| Grafana | <http://localhost:3001> |
 | PostgreSQL | `localhost:5432` (`urlshortener` / `urlshortener`) |
 | Redis | `localhost:6379` |
 
-Default Basic credentials: `admin` / `admin`.
+Default Basic credentials: `admin` / `admin`. Grafana uses
+`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` (default `admin` / `admin`).
 
 Compose also reads `URL_TTL_DAYS`, `CLEANUP_INTERVAL_MINUTES`,
-`CLEANUP_BATCH_SIZE`, and `REDIS_MAXMEMORY` from `.env`. The local defaults are
-30 days, hourly cleanup, and a 256 MB Redis cap. The Codespaces demo overrides
-these with 3 days and 15-minute cleanup; see §12.
+`CLEANUP_BATCH_SIZE`, `REDIS_MAXMEMORY`, `GRAFANA_ADMIN_USER`, and
+`GRAFANA_ADMIN_PASSWORD` from `.env`. The local defaults are 30 days, hourly
+cleanup, a 256 MB Redis cap, and `admin` / `admin` for Grafana. The Codespaces
+demo overrides the TTL and cleanup interval with 3 days and 15-minute cleanup;
+see §13.
 
 ### Stop
 
@@ -73,7 +79,136 @@ curl -s http://localhost:8080/health | jq
 The Compose healthcheck considers only HTTP status. A `DEGRADED` API is still
 healthy from the container's perspective because it can serve redirects.
 
-## 3. Common checks
+## 3. Observability stack
+
+Compose also runs Prometheus and Grafana:
+
+## 3a. Logs & traces (Loki + Tempo)
+
+The local stack now includes log and trace backends:
+
+- **Promtail** tails Docker container logs and pushes them to **Loki**.
+- **API logs** are structured JSON (Logback + logstash encoder) and include `requestId`, `method`, normalized `route`, `status`, `latency_ms`, and (when present) `trace_id`/`span_id`.
+- **Tempo** receives traces via OTLP (`4317` gRPC / `4318` HTTP). The API runs with the OpenTelemetry Java agent (configured in the container) so HTTP/JDBC/Jedis spans are emitted with minimal code changes.
+- **Grafana** is the single UI: Prometheus (metrics) + Loki (logs) + Tempo (traces).
+
+### Useful Grafana/LogQL queries
+
+Open Grafana Explore -> Loki (`loki` datasource):
+
+```logql
+{service="api"}
+{service="api"} | json | level=~"ERROR|WARN"
+{service="api"} | json | route="/v1/generate"
+{service="api"} | json | requestId="YOUR_REQUEST_ID"
+{service="api"} | json | status >= 400
+```
+
+### Correlation workflow (easy debugging)
+
+1. Find a spike in the metrics dashboard (e.g. 5xx or high latency).
+2. Switch to **Explore -> Loki** and query `{service="api"} | json | status >= 500` for the same time range.
+3. Open a log line details: use `requestId` for support/debugging, and `trace_id` to jump to Tempo.
+4. In Tempo, inspect the trace waterfall (HTTP span + JDBC/Jedis spans) to see where time/errors happened.
+5. From Tempo, use "Logs for this trace" to pivot back to Loki.
+
+Every API response includes `X-Request-Id`. If a user reports an error, ask for that header value and search Loki by `requestId`.
+
+### Quick local checks
+
+```bash
+# Loki ready
+curl -sS http://localhost:3100/ready
+
+# Tempo ready
+curl -sS http://localhost:3200/ready
+
+# Recent API logs via Loki API
+curl -G -sS 'http://localhost:3100/loki/api/v1/query_range' \
+  --data-urlencode 'query={service="api"}' --data-urlencode 'limit=20' | jq '.data.result[0].values[-5:]'
+```
+
+
+| Service | Host URL | Purpose |
+| --- | --- | --- |
+| Prometheus metrics | <http://localhost:8080/metrics> | Micrometer text exposition from the API. Public in the local stack only. |
+| Prometheus | <http://localhost:9090> | Scrapes `api:8080/metrics` every 15 seconds. |
+| Grafana | <http://localhost:3001> | Single UI for metrics, logs, and traces. |
+| Loki | <http://localhost:3100> | Log store (Promtail pushes Docker container logs). |
+| Tempo | <http://localhost:3200> | Trace store/query API (OTLP ingest on `4317/4318`). |
+
+Grafana listens on container port `3000`; it is mapped to host `3001` because
+the UI already owns `3000`.
+
+### Start and check the stack
+
+`docker compose up --build` starts all six services. To restart only the
+observability pieces:
+
+```bash
+docker compose up -d prometheus grafana
+```
+
+Verify the scrape target is healthy:
+
+```bash
+curl -fsS 'http://localhost:9090/api/v1/targets' \
+  | jq '.data.activeTargets[] | {job: .labels.job, health, lastError}'
+```
+
+or open <http://localhost:9090/targets> and confirm `url-shortener-api` is
+`UP`. The Grafana login comes from `.env`; the defaults are `admin` / `admin`.
+
+If Prometheus or Grafana is not running, the API still works normally. Metrics
+are collected in memory and only exported when `/metrics` is scraped.
+
+### Generate dashboard data
+
+```bash
+bash scripts/simulate-traffic.sh --iterations 100 --failures 10
+bash scripts/simulate-traffic.sh --check-metrics --force-cache-miss
+```
+
+The first run creates a few links and exercises success, 401, 400, 404, cache
+hit, and cache miss paths. The second adds a real forced miss and asserts that
+the expected metric families are exported. `--failures 0` skips the failure
+scenarios; `--help` lists every option.
+
+### Metric families
+
+| Prometheus family | Key labels | Use |
+| --- | --- | --- |
+| `http_server_requests_total` | `method`, `route`, `status`, `outcome` | Request totals and success/failure split. |
+| `http_server_request_duration_seconds` | `method`, `route`, `outcome` | Latency histogram; compute p90/p95/p99 with `histogram_quantile()`. |
+| `http_server_failures_total` | `method`, `route`, `status`, `error_code`, `entity`, `reason` | Failure detail matching the API error envelope. |
+| `urlshortener_cache_requests_total` | `operation`, `result` | Cache hits and misses. |
+| `urlshortener_cache_failures_total` | `operation`, `exception` | Swallowed Redis errors. |
+| `urlshortener_db_failures_total` | `operation`, `exception` | Database failures by persistence call. |
+| `urlshortener_cleanup_runs_total` | `result` | Cleanup passes. |
+| `urlshortener_cleanup_deleted_total` | — | Expired rows deleted. |
+| `hikaricp_connections_*` | `pool` | Hikari pool health. |
+| `jvm_*`, `process_*` | various | Runtime health. |
+
+`route` is normalized to a bounded value (`/health`, `/metrics`,
+`/v1/generate`, `/v1/short-url/:id`, `/:id`, or `unmatched`). Raw paths, short
+codes, URLs, and exception messages are never used as labels.
+
+### Observability troubleshooting
+
+| Symptom | Likely cause | Check | Action |
+| --- | --- | --- | --- |
+| Prometheus target `DOWN` | API not healthy, wrong target, or network mismatch | <http://localhost:9090/targets>; `curl localhost:8080/metrics` | Start the API; keep the target `api:8080` when both run in Compose. |
+| Grafana has no data | Prometheus datasource not reachable or no traffic yet | Grafana **Connections → Data sources**; run the traffic script | Start Prometheus; run `scripts/simulate-traffic.sh`. |
+| Dashboard missing | Provisioning volume not mounted | `docker compose logs grafana`; `docker compose config` | Restart Grafana and confirm `monitoring/grafana/*` is mounted. |
+| Failure panel is empty | No failures recorded yet | `curl localhost:8080/metrics \| grep http_server_failures` | Run `scripts/simulate-traffic.sh --failures 10`. |
+| Cache failure panel is flat | Redis has not failed | `docker compose stop redis`, then hit a link | Expect `urlshortener_cache_failures_total` to rise and `/health` to report `DEGRADED`. |
+| DB failure counter stays zero | No database error has occurred | `docker compose stop postgres`, then hit a cache-miss redirect | DB failures should appear; restart PostgreSQL afterwards. |
+| Grafana port conflict | Host `3001` is taken | `docker compose ps`; `ss -ltnp \| grep 3001` | Stop the conflicting service or change the Compose host port. |
+
+For production, keep `/metrics` on an internal network or protect it at the
+ingress. The local stack publishes it for convenience.
+
+## 4. Common checks
 
 ### Database
 
@@ -139,7 +274,7 @@ curl -s -u admin:admin -H 'Content-Type: application/json' \
 curl -i http://localhost:8080/<code>
 ```
 
-## 4. Failure runbook
+## 5. Failure runbook
 
 | Symptom | Likely cause | Check | Action |
 | --- | --- | --- | --- |
@@ -156,7 +291,7 @@ curl -i http://localhost:8080/<code>
 | Codespaces links point at `localhost` | `.env` was written outside Codespaces or is stale | `grep PUBLIC_BASE_URL .env` | Re-run `.devcontainer/start.sh` and rebuild `web`. |
 | `port is already allocated` | Host port conflict | `ss -ltnp \| grep -E '3000\|5432\|6379\|8080'` | Stop the conflicting service or change ports in Compose. |
 
-## 5. Maintenance tasks
+## 6. Maintenance tasks
 
 ### Run cleanup manually
 
@@ -202,7 +337,7 @@ PUBLIC_BASE_URL=http://192.168.1.20:8080 docker compose up -d --build
 
 The browser must be able to reach that address.
 
-## 6. Backups and recovery
+## 7. Backups and recovery
 
 Local Compose data lives in the `pgdata` volume.
 
@@ -229,7 +364,7 @@ For production:
   load.
 - Store credentials in a secret manager, not in the repository.
 
-## 7. Scaling
+## 8. Scaling
 
 The API is stateless. Scale it horizontally behind a load balancer:
 
@@ -252,7 +387,7 @@ If Redis is unavailable, redirect traffic goes to PostgreSQL. At 300 reads/s thi
 is still an indexed point lookup, but p99 will rise. Restore Redis first rather
 than scaling the database blindly.
 
-## 8. Security checklist
+## 9. Security checklist
 
 - [ ] Change `admin` / `admin` before exposing the service.
 - [ ] Never bake production credentials into a public UI bundle. The Codespaces
@@ -267,9 +402,10 @@ than scaling the database blindly.
 - [ ] Rotate Basic credentials; prefer OAuth2/API keys for real users.
 - [ ] Restrict `CORS_ALLOWED_ORIGIN` to the production UI origin.
 - [ ] Set request body size limits at the edge.
+- [ ] Keep `/metrics` internal or require authentication at the ingress.
 - [ ] Run dependency and container image scans.
 
-## 9. Load test plan
+## 10. Load test plan
 
 Use k6 or a similar tool. Two profiles:
 
@@ -311,7 +447,7 @@ Then spike reads to 900 req/s for 2 minutes. Watch:
 5. Force a short-code collision (temporarily mock the generator) and verify the
    retry path.
 
-## 10. Useful commands
+## 11. Useful commands
 
 ```bash
 # validate compose file and resolved environment
@@ -337,9 +473,16 @@ cd frontend && npm ci && npm run build
 
 # end-to-end smoke test against a running API
 bash scripts/smoke-test.sh http://localhost:8080
+
+# inspect metrics and generate dashboard traffic
+curl -fsS http://localhost:8080/metrics | head
+bash scripts/simulate-traffic.sh --iterations 100 --failures 10
+
+# check the Prometheus scrape target
+curl -fsS 'http://localhost:9090/api/v1/targets' | jq '.data.activeTargets[].health'
 ```
 
-## 11. Production checklist
+## 12. Production checklist
 
 - [ ] API replicas ≥ 3 across zones.
 - [ ] Managed PostgreSQL with HA and PITR.
@@ -354,7 +497,7 @@ bash scripts/smoke-test.sh http://localhost:8080
 - [ ] Backup restore tested.
 - [ ] Runbook reviewed by on-call.
 
-## 12. GitHub Codespaces demo
+## 13. GitHub Codespaces demo
 
 The repository ships a dev container for a one-click live demo. It is useful for
 reviewers, not for production traffic.
@@ -364,8 +507,8 @@ reviewers, not for production traffic.
 1. Open the repository on GitHub.
 2. Go to **Code → Codespaces → Create codespace on main** (or use the badge in
    the README).
-3. Wait for the post-start task. It builds the images and starts all four
-   services.
+3. Wait for the post-start task. It builds the images and starts the full
+   Compose stack.
 
 The dev container runs Docker-in-Docker and writes a gitignored `.env` with the
 current forwarded URLs:
@@ -456,5 +599,5 @@ quota runs out. See
 
 Stop the codespace when you are done. The default idle timeout is 30 minutes,
 but a shared demo can stay active and consume quota. The Docker-in-Docker dev
-container uses a custom image and four containers, so it uses more storage and
+container uses a custom image and six containers, so it uses more storage and
 compute than the static preview. Delete unused codespaces to reclaim storage.

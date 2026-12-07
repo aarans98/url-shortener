@@ -6,7 +6,9 @@ A complete, locally runnable URL shortener:
   and recent links.
 - **Spark Java API** with Basic auth, Flyway migrations, JDBI SqlObject
   repositories (no ORM), Redis cache-aside, and PostgreSQL.
-- **Docker Compose** for the UI, API, PostgreSQL, and Redis.
+- **Local observability** with Micrometer, a Prometheus `/metrics` endpoint,
+  Prometheus scraping, and a provisioned Grafana dashboard.
+- **Docker Compose** for the UI, API, PostgreSQL, Redis, Prometheus, and Grafana.
 
 Short links look like `http://localhost:8080/aB12Z9` and expire 30 days after
 creation (the Codespaces demo uses a shorter 3-day lifetime). Visiting a link
@@ -22,6 +24,8 @@ returns `302 Found` with the original URL in `Location`.
 | Migrations | Flyway |
 | Cache | Redis 7, Jedis |
 | Auth | HTTP Basic |
+| Metrics | Micrometer + Prometheus (`/metrics`) |
+| Dashboards | Grafana (provisioned JSON dashboard) |
 | Local runtime | Docker Compose |
 | Live demo | GitHub Codespaces (Docker-in-Docker) |
 
@@ -34,6 +38,8 @@ flowchart LR
     API --> DB[("PostgreSQL<br/>:5432")]
     API -.->|"cache-aside"| R[("Redis<br/>:6379")]
     API -.->|"302 Location"| U
+    API -->|"/metrics"| P["Prometheus<br/>:9090"]
+    P --> G["Grafana<br/>:3001"]
 ```
 
 The backend is intentionally a modular monolith:
@@ -65,6 +71,11 @@ Then open:
 | UI | <http://localhost:3000> |
 | API | <http://localhost:8080> |
 | Health | <http://localhost:8080/health> |
+| Prometheus metrics | <http://localhost:8080/metrics> |
+| Prometheus UI | <http://localhost:9090> |
+| Grafana | <http://localhost:3001> (default `admin` / `admin`) |
+| Loki (logs API) | <http://localhost:3100> |
+| Tempo (traces API) | <http://localhost:3200> |
 
 Default credentials: **admin / admin**. Change them in `.env` before exposing the
 service outside your machine, then rebuild:
@@ -188,7 +199,6 @@ Cache-Control: no-store
 | --- | --- | --- | --- |
 | `POST` | `/v1/generate` | Basic | `200` with `short_url` |
 | `GET` | `/v1/short-url/:id` | Public | `302` or `404` |
-| `GET` | `/v1/shotr-url/:id` | Public | Compatibility alias |
 | `GET` | `/:id` | Public | Share format `{host}/{code}` |
 | `GET` | `/health` | Public | `UP` / `DEGRADED` / `DOWN` |
 
@@ -217,6 +227,51 @@ Error envelope:
 
 Full contract: [docs/api.md](docs/api.md).
 
+`GET /metrics` exposes Prometheus text metrics. It is public in the local stack
+for convenience; in production keep it internal or protect it at the edge.
+
+## Observability
+
+The API instruments every request with Micrometer and exports Prometheus text at
+`/metrics`. Prometheus scrapes it every 15 seconds, and Grafana loads a
+provisioned dashboard on first start.
+
+Local URLs after `docker compose up --build`:
+
+| What | Where |
+| --- | --- |
+| Raw metrics | <http://localhost:8080/metrics> |
+| Prometheus targets | <http://localhost:9090/targets> |
+| Grafana dashboard | <http://localhost:3001> → **URL Shortener → URL Shortener - API Observability** |
+
+Metric families:
+
+| Metric | Tags | Meaning |
+| --- | --- | --- |
+| `http.server.requests` | `method`, `route`, `status`, `outcome` | Request totals by normalized route and result. |
+| `http.server.request.duration` | `method`, `route`, `status`, `outcome` | Latency histogram with Prometheus buckets. |
+| `http.server.failures` | `method`, `route`, `status`, `error_code`, `entity`, `reason` | Detailed failure counts matching the API error envelope. |
+| `urlshortener.cache.requests` | `operation`, `result` (`hit`/`miss`) | Cache effectiveness. |
+| `urlshortener.cache.request.duration` | `operation`, `result` | Cache lookup latency. |
+| `urlshortener.cache.failures` | `operation`, `exception` | Redis failures treated as cache misses. |
+| `urlshortener.db.failures` | `operation`, `exception` | Database failures by persistence operation. |
+| `urlshortener.cleanup.runs` | `result` (`success`/`failure`) | Expired-row cleanup passes. |
+| `urlshortener.cleanup.deleted` | — | Expired rows deleted. |
+
+Routes are normalized (`/v1/generate`, `/:id`, `/v1/short-url/:id`,
+`/health`, `/metrics`, or `unmatched`). Metric tags never contain raw paths,
+short codes, URLs, or exception messages, so cardinality stays bounded.
+
+Generate traffic so the dashboard has data:
+
+```bash
+bash scripts/simulate-traffic.sh --iterations 100 --failures 10
+bash scripts/simulate-traffic.sh --check-metrics --force-cache-miss
+```
+
+`--check-metrics` asserts the expected metric families exist. The script is a
+local demo tool and is not part of CI.
+
 ## Project layout
 
 ```text
@@ -237,9 +292,10 @@ url-shortener/
 │   │   ├── config/AppConfig.java        # environment configuration
 │   │   ├── controller/                  # HTTP controllers
 │   │   ├── filter/AuthFilter.java       # Basic auth for writes
+│   │   ├── metrics/                     # Micrometer registry, HTTP filters, route normalization
 │   │   ├── service/                     # business services + short-code generator
 │   │   ├── repository/                  # JDBI SqlObject + persistence gateway
-│   │   │   └── cache/                   # CacheStore + Redis adapter
+│   │   │   └── cache/                   # CacheStore, Redis adapter, instrumented decorator
 │   │   ├── model/                       # records and API/domain exceptions
 │   │   ├── validator/                   # URL and short-code validators
 │   │   ├── util/                        # JSON, error factories and HTTP error writer
@@ -256,9 +312,15 @@ url-shortener/
 │   │   └── index.html                   # self-contained static UI preview
 │   ├── system-design.md                 # RFC, diagrams, capacity, trade-offs
 │   ├── api.md                           # API contract
-│   └── operations.md                    # runbook, failure drills, scaling
+│   └── operations.md                    # runbook, failure drills, observability, scaling
+├── monitoring/
+│   ├── prometheus.yml                   # scrape config for api:8080/metrics
+│   └── grafana/
+│       ├── provisioning/                # datasource and dashboard providers
+│       └── dashboards/url-shortener.json # provisioned observability dashboard
 ├── scripts/
-│   └── smoke-test.sh                    # reusable API end-to-end smoke test
+│   ├── smoke-test.sh                    # reusable API end-to-end smoke test
+│   └── simulate-traffic.sh              # local traffic generator for the dashboard
 ├── docker-compose.yml
 ├── .gitattributes                       # forces LF line endings
 ├── .env.example
@@ -309,18 +371,20 @@ The suite includes:
 - Base62 generation, URL/code validation, configuration and utility unit tests.
 - Service tests for collision retries, cache hit/miss behaviour and cleanup
   batching.
+- Metrics tests for the instrumentation helpers, route normalization, and the
+  Prometheus registry.
 - JDBI repository tests against H2 in PostgreSQL compatibility mode.
 - A fast Spark API test that starts the real HTTP server on port `18080` with
   H2 and an in-memory cache, covering auth, generate, redirect, expiry, CORS,
-  validation errors and the compatibility alias.
+  validation errors, `/metrics`, and request/failure instrumentation.
 - An end-to-end test that starts the real composition root against PostgreSQL
   and Redis Testcontainers, exercising Flyway, JDBI, Redis cache-aside, the
   health endpoint and HTTP redirects. Docker is required for these tests.
 
 `mvn verify` also runs JaCoCo and **fails below 95% instruction, branch or line
 coverage**. The HTML report is written to `backend/target/site/jacoco/index.html`.
-Current result: **68 tests passing**, with 98.9% instruction, 97.6% branch and
-98.4% line coverage.
+Current result: **94 tests passing**, with 98.8% instruction, 98.0% branch and
+98.5% line coverage.
 
 If Docker is not available, run only the fast H2-based tests with
 `mvn test -Dtest='!JavaServiceIntegrationTest'`; the coverage gate needs the

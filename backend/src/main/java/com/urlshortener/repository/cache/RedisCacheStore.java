@@ -1,6 +1,7 @@
 package com.urlshortener.repository.cache;
 
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.metrics.InstrumentationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.Jedis;
@@ -22,8 +23,14 @@ public final class RedisCacheStore implements CacheStore {
     private static final Logger LOGGER = LoggerFactory.getLogger(RedisCacheStore.class);
 
     private final JedisPool pool;
+    private final InstrumentationService instrumentation;
 
     public RedisCacheStore(AppConfig config) {
+        this(config, InstrumentationService.noop());
+    }
+
+    public RedisCacheStore(AppConfig config, InstrumentationService instrumentation) {
+        this.instrumentation = instrumentation;
         JedisPoolConfig poolConfig = new JedisPoolConfig();
         poolConfig.setMaxTotal(16);
         poolConfig.setMaxIdle(8);
@@ -57,6 +64,7 @@ public final class RedisCacheStore implements CacheStore {
             return Optional.ofNullable(jedis.get(key));
         } catch (RuntimeException exception) {
             LOGGER.warn("Redis GET failed for key {}: {}", key, exception.toString());
+            instrumentation.cacheFailure("get", exception);
             return Optional.empty();
         }
     }
@@ -71,6 +79,7 @@ public final class RedisCacheStore implements CacheStore {
             jedis.setex(key, seconds, value);
         } catch (RuntimeException exception) {
             LOGGER.warn("Redis SETEX failed for key {}: {}", key, exception.toString());
+            instrumentation.cacheFailure("put", exception);
         }
     }
 
@@ -80,6 +89,7 @@ public final class RedisCacheStore implements CacheStore {
             jedis.del(key);
         } catch (RuntimeException exception) {
             LOGGER.warn("Redis DEL failed for key {}: {}", key, exception.toString());
+            instrumentation.cacheFailure("delete", exception);
         }
     }
 
@@ -88,6 +98,7 @@ public final class RedisCacheStore implements CacheStore {
         try (Jedis jedis = pool.getResource()) {
             return "PONG".equals(jedis.ping());
         } catch (RuntimeException exception) {
+            instrumentation.cacheFailure("ping", exception);
             return false;
         }
     }

@@ -334,7 +334,6 @@ records the design decisions.
 | --- | --- | --- | --- |
 | `POST` | `/v1/generate` | Basic | Create a short URL. |
 | `GET` | `/v1/short-url/:id` | Public | Canonical redirect endpoint. |
-| `GET` | `/v1/shotr-url/:id` | Public | Compatibility alias for the spelling in the original brief. |
 | `GET` | `/:id` | Public | Share format `{host}/{code}`. |
 | `GET` | `/health` | Public | Liveness/readiness summary. |
 
@@ -739,19 +738,31 @@ Current implementation logs:
 
 Production should use structured JSON logs and avoid logging full URLs.
 
-### 15.2 Metrics to add
+### 15.2 Implemented metrics
+
+The API exposes Micrometer metrics as Prometheus text at `GET /metrics` in the
+local stack. Prometheus scrapes it every 15 seconds and Grafana provisions the
+**URL Shortener - API Observability** dashboard.
 
 | Metric | Type | Why |
 | --- | --- | --- |
-| `http_server_requests_total{route,status}` | counter | Traffic and error rate. |
-| `http_server_request_duration_seconds` | histogram | p50/p95/p99 latency. |
-| `shortlink_cache_lookups_total{result}` | counter | Hit ratio. |
-| `shortlink_cache_errors_total` | counter | Redis degradation. |
-| `shortlink_collisions_total` | counter | Code-space pressure. |
-| `shortlink_generated_total` | counter | Write volume. |
-| `shortlink_expired_deleted_total` | counter | Retention job progress. |
-| `db_pool_active_connections` | gauge | Pool saturation. |
-| `db_query_duration_seconds` | histogram | Database latency. |
+| `http_server_requests_total{method,route,status,outcome}` | counter | Traffic and error rate. |
+| `http_server_request_duration_seconds{method,route,outcome}` | histogram | p90/p95/p99 latency. |
+| `http_server_failures_total{method,route,status,error_code,entity,reason}` | counter | Failure detail matching the error envelope. |
+| `urlshortener_cache_requests_total{operation,result}` | counter | Hit ratio and miss rate. |
+| `urlshortener_cache_request_duration_seconds{operation,result}` | histogram | Cache latency. |
+| `urlshortener_cache_failures_total{operation,exception}` | counter | Redis degradation. |
+| `urlshortener_db_failures_total{operation,exception}` | counter | Database failures by persistence call. |
+| `urlshortener_cleanup_runs_total{result}` | counter | Retention job health. |
+| `urlshortener_cleanup_deleted_total` | counter | Retention job progress. |
+| `hikaricp_connections_*{pool}` | gauge/timer | Pool saturation. |
+| `jvm_*`, `process_*` | various | Runtime health. |
+
+Route labels are bounded by `HttpRoutes` (`/health`, `/metrics`,
+`/v1/generate`, `/v1/short-url/:id`, `/:id`, or `unmatched`). Raw paths, short
+codes, URLs, and exception messages are never used as labels. The same request
+counter and latency histogram are recorded once per completed request; failure
+detail is recorded once at the mapper, not-found handler, or auth filter.
 
 ### 15.3 Alerts
 
@@ -781,6 +792,8 @@ flowchart TB
         API["api<br/>Spark<br/>localhost:8080"]
         Redis[("redis<br/>localhost:6379")]
         PG[("postgres<br/>localhost:5432")]
+        Prom["prometheus<br/>localhost:9090"]
+        Graf["grafana<br/>localhost:3001"]
         Volume[("pgdata volume")]
     end
 
@@ -790,6 +803,8 @@ flowchart TB
     API --> Redis
     API --> PG
     PG --> Volume
+    Prom -->|"scrape /metrics"| API
+    Graf -->|"PromQL"| Prom
 ```
 
 Start:
@@ -802,10 +817,14 @@ docker compose up --build
 - UI: <http://localhost:3000>
 - API: <http://localhost:8080>
 - Health: <http://localhost:8080/health>
+- Metrics: <http://localhost:8080/metrics>
+- Prometheus: <http://localhost:9090>
+- Grafana: <http://localhost:3001>
 - Default credentials: `admin` / `admin` (change in `.env`).
 
 The API container runs Flyway on startup. PostgreSQL data is kept in the
-`pgdata` volume; Redis is intentionally ephemeral.
+`pgdata` volume; Redis is intentionally ephemeral. Prometheus and Grafana
+history use the `prometheus-data` and `grafana-data` volumes.
 
 ### 16.1.1 GitHub Codespaces demo
 
@@ -825,7 +844,7 @@ Ports `3000` and `8080` are public so the UI can call the API and the demo can
 be shared. This environment is for review and demos; it is not a production
 deployment. Data survives stop/resume, but it is not durable: rebuilding the dev
 container or deleting the codespace can remove it. See
-[operations.md §12](./operations.md#12-github-codespaces-demo).
+[operations.md §13](./operations.md#13-github-codespaces-demo).
 
 ### 16.2 Production topology
 
@@ -866,8 +885,10 @@ flowchart LR
 | Layer | Coverage |
 | --- | --- |
 | Unit | Base62 generation, short-code validation, URL validation and error codes. |
+| Metrics | Instrumentation counters/histograms, route normalization, registry binders, cache hit/miss instrumentation. |
 | Repository | JDBI SqlObject insert/find/expiry/delete against H2 in PostgreSQL mode, including `Instant` bindings and row mapping. |
-| API integration | Spark routes, auth filter, generate, redirect, compatibility alias, 404 for expired/unknown, health. |
+| API integration | Spark routes, auth filter, generate, redirect, 404 for expired/unknown, health, `/metrics`, request and failure instrumentation. |
+| End-to-end | Testcontainers PostgreSQL + Redis, Flyway, cache hit/miss, health, redirects, and exported Prometheus families. |
 
 Run:
 

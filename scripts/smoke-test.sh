@@ -17,8 +17,9 @@ USERNAME="${BASIC_AUTH_USERNAME:-admin}"
 PASSWORD="${BASIC_AUTH_PASSWORD:-admin}"
 DESTINATION="${SMOKE_DESTINATION:-https://example.com/smoke-test?source=ci}"
 
-HEADERS_FILE="$(mktemp)"
-trap 'rm -f "$HEADERS_FILE"' EXIT
+WORK_DIR="$(mktemp -d)"
+HEADERS_FILE="$WORK_DIR/headers"
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 pass() {
   printf 'ok - %s\n' "$*"
@@ -81,5 +82,21 @@ unknown="z$(printf '%05d' $((RANDOM % 100000)))"
 status="$(http_status "$BASE_URL/$unknown")" || fail "unknown-code request failed"
 [ "$status" = "404" ] || fail "unknown code returned HTTP $status"
 pass "unknown code returned 404"
+
+# 7. Prometheus metrics are exposed.
+metrics="$(curl -fsS "$BASE_URL/metrics")" || fail "metrics request failed"
+case "$metrics" in
+  *http_server_requests_total*) ;;
+  *) fail "/metrics is missing http_server_requests_total" ;;
+esac
+pass "/metrics exposes Prometheus metrics"
+
+# 8. Request ID is returned for debugging/correlation.
+request_id_headers="$WORK_DIR/reqid.headers"
+status="$(curl -sS -o /dev/null -D "$request_id_headers" -w '%{http_code}' "$BASE_URL/health")" || fail "request-id check failed"
+[ "$status" = "200" ] || fail "health for request-id check returned HTTP $status"
+req_id="$(awk 'tolower($1) == "x-request-id:" { sub(/\r$/, "", $2); print $2 }' "$request_id_headers" | tail -n 1)"
+[ -n "$req_id" ] || fail "X-Request-Id header missing"
+pass "responses include X-Request-Id"
 
 printf 'Smoke test passed.\n'

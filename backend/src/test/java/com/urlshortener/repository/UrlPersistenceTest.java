@@ -1,8 +1,11 @@
 package com.urlshortener.repository;
 
+import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.model.RepositoryException;
 import com.urlshortener.model.ShortCodeCollisionException;
 import com.urlshortener.model.UrlRecord;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,15 +103,66 @@ class UrlPersistenceTest {
 
     @Test
     void pingReturnsFalseWhenNoConnectionCanBeObtained() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
         com.zaxxer.hikari.HikariDataSource closedPool = new com.zaxxer.hikari.HikariDataSource();
         closedPool.setJdbcUrl("jdbc:h2:mem:persistence-down;DB_CLOSE_DELAY=-1");
         closedPool.setUsername("sa");
         closedPool.setPassword("");
         closedPool.setMaximumPoolSize(1);
         Jdbi downJdbi = Jdbi.create(closedPool).installPlugin(new SqlObjectPlugin());
-        UrlPersistence downPersistence = new UrlPersistence(downJdbi);
+        UrlPersistence downPersistence = new UrlPersistence(
+                downJdbi,
+                new InstrumentationService(registry)
+        );
         closedPool.close();
 
         assertThat(downPersistence.ping()).isFalse();
+        assertThat(failureCount(registry, "ping")).isEqualTo(1.0);
+    }
+
+    @Test
+    void recordsDatabaseFailuresForEveryOperation() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        UrlPersistence instrumented = new UrlPersistence(jdbi, new InstrumentationService(registry));
+        jdbi.useHandle(handle -> handle.execute("DROP TABLE urls"));
+
+        Instant now = Instant.now();
+        assertThatThrownBy(() -> instrumented.insert(
+                "Fail02", "https://example.com", now, now.plus(1, ChronoUnit.DAYS)))
+                .isInstanceOf(RepositoryException.class);
+        assertThatThrownBy(() -> instrumented.findActiveByShortCode("Fail02"))
+                .isInstanceOf(RepositoryException.class);
+        assertThatThrownBy(() -> instrumented.deleteExpired(10))
+                .isInstanceOf(RepositoryException.class);
+
+        assertThat(failureCount(registry, "insert")).isEqualTo(1.0);
+        assertThat(failureCount(registry, "find_active")).isEqualTo(1.0);
+        assertThat(failureCount(registry, "delete_expired")).isEqualTo(1.0);
+
+        // A collision is a database exception too, so it increments the same
+        // operation counter before being translated.
+        jdbi.useHandle(handle -> handle.execute("""
+                CREATE TABLE urls (
+                    id BIGSERIAL PRIMARY KEY,
+                    short_code VARCHAR(6) NOT NULL UNIQUE,
+                    actual_url VARCHAR(1024) NOT NULL,
+                    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                    expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                )
+                """));
+        instrumented.insert("Dup002", "https://example.com/one", now, now.plus(1, ChronoUnit.DAYS));
+        assertThatThrownBy(() -> instrumented.insert(
+                "Dup002", "https://example.com/two", now, now.plus(1, ChronoUnit.DAYS)))
+                .isInstanceOf(ShortCodeCollisionException.class);
+        assertThat(failureCount(registry, "insert")).isEqualTo(2.0);
+    }
+
+    private static double failureCount(SimpleMeterRegistry registry, String operation) {
+        return registry.find("urlshortener.db.failures")
+                .tag("operation", operation)
+                .counters()
+                .stream()
+                .mapToDouble(Counter::count)
+                .sum();
     }
 }

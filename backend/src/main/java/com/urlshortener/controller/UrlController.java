@@ -8,6 +8,7 @@ import com.urlshortener.util.ErrorUtils;
 import com.urlshortener.util.Json;
 import spark.Request;
 import spark.Response;
+import spark.utils.StringUtils;
 
 import java.util.Optional;
 
@@ -23,7 +24,7 @@ public final class UrlController {
         response.type("application/json");
 
         String body = request.body();
-        if (body == null || body.isBlank()) {
+        if (StringUtils.isBlank(body)) {
             throw ErrorUtils.missingMandatoryField();
         }
 
@@ -34,7 +35,7 @@ public final class UrlController {
             throw ErrorUtils.invalidUrlFormat();
         }
 
-        if (payload == null || payload.url() == null || payload.url().isBlank()) {
+        if (payload == null || StringUtils.isBlank(payload.url())) {
             throw ErrorUtils.missingMandatoryField();
         }
 

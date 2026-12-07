@@ -4,6 +4,11 @@ import com.urlshortener.config.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;
+import com.urlshortener.logging.RequestLoggingFilter;
+import com.urlshortener.metrics.HttpMetricsFilter;
+import com.urlshortener.metrics.HttpRoutes;
+import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.urlshortener.model.ApiException;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
@@ -17,6 +22,8 @@ import spark.Response;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static spark.Spark.after;
+import static spark.Spark.afterAfter;
 import static spark.Spark.awaitInitialization;
 import static spark.Spark.before;
 import static spark.Spark.exception;
@@ -44,6 +51,8 @@ public final class Server implements AutoCloseable {
     private final CacheStore cacheStore;
     private final HikariDataSource dataSource;
     private final ExpiredUrlCleanupJob cleanupJob;
+    private final InstrumentationService instrumentation;
+    private final MetricsRegistryFactory.MetricsRuntime metricsRuntime;
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
     public Server(
@@ -53,7 +62,9 @@ public final class Server implements AutoCloseable {
             AuthFilter authFilter,
             CacheStore cacheStore,
             HikariDataSource dataSource,
-            ExpiredUrlCleanupJob cleanupJob
+            ExpiredUrlCleanupJob cleanupJob,
+            InstrumentationService instrumentation,
+            MetricsRegistryFactory.MetricsRuntime metricsRuntime
     ) {
         this.config = config;
         this.urlController = urlController;
@@ -62,6 +73,8 @@ public final class Server implements AutoCloseable {
         this.cacheStore = cacheStore;
         this.dataSource = dataSource;
         this.cleanupJob = cleanupJob;
+        this.instrumentation = instrumentation;
+        this.metricsRuntime = metricsRuntime;
     }
 
     public void start() {
@@ -78,6 +91,19 @@ public final class Server implements AutoCloseable {
         ipAddress("0.0.0.0");
         port(config.port());
         threadPool(200, 8, 60_000);
+
+        RequestLoggingFilter requestLogging = new RequestLoggingFilter();
+        HttpMetricsFilter httpMetrics = new HttpMetricsFilter(instrumentation);
+        before((request, response) -> {
+            requestLogging.before(request, response);
+            httpMetrics.before(request, response);
+        });
+        after((request, response) -> {
+            httpMetrics.after(request, response);
+            requestLogging.after(request, response);
+        });
+        afterAfter((request, response) -> requestLogging.clear());
+
         configureCors();
     }
 
@@ -88,25 +114,46 @@ public final class Server implements AutoCloseable {
             before("/generate", authFilter);
             post("/generate", urlController::generate);
 
-            // Canonical redirect route, plus the spelling from the original
-            // brief. The share format {host}/{code} is registered at the root.
+            // Canonical redirect route. The share format {host}/{code} is
+            // registered at the root.
             path("/short-url", () -> get("/:id", urlController::redirect));
-            path("/shotr-url", () -> get("/:id", urlController::redirect));
         });
 
         get("/health", healthController::check);
+        get("/metrics", (request, response) -> {
+            response.type(MetricsRegistryFactory.PROMETHEUS_CONTENT_TYPE);
+            return metricsRuntime.registry().scrape();
+        });
         get("/:id", urlController::redirect);
-        get("/*", Server::notFound);
+        get("/*", this::notFound);
     }
 
     private void configureErrorHandling() {
-        exception(ApiException.class, (exception, request, response) ->
-                ErrorWriter.write(response, (ApiException) exception)
-        );
+        exception(ApiException.class, (exception, request, response) -> {
+            ApiException apiException = (ApiException) exception;
+            instrumentation.httpRequestFailed(
+                    request.requestMethod(),
+                    HttpRoutes.normalize(request.pathInfo()),
+                    apiException.status(),
+                    apiException.code(),
+                    apiException.entity(),
+                    apiException.reason()
+            );
+            ErrorWriter.write(response, apiException);
+        });
 
         exception(Exception.class, (exception, request, response) -> {
+            ApiException apiException = ErrorUtils.internalServerError();
+            instrumentation.httpRequestFailed(
+                    request.requestMethod(),
+                    HttpRoutes.normalize(request.pathInfo()),
+                    apiException.status(),
+                    apiException.code(),
+                    apiException.entity(),
+                    apiException.reason()
+            );
             LOGGER.error("Unhandled error for {} {}", request.requestMethod(), request.pathInfo(), exception);
-            ErrorWriter.write(response, ErrorUtils.internalServerError());
+            ErrorWriter.write(response, apiException);
         });
     }
 
@@ -125,8 +172,17 @@ public final class Server implements AutoCloseable {
         });
     }
 
-    private static Object notFound(Request request, Response response) {
-        return ErrorWriter.write(response, ErrorUtils.routeNotFound());
+    private Object notFound(Request request, Response response) {
+        ApiException error = ErrorUtils.routeNotFound();
+        instrumentation.httpRequestFailed(
+                request.requestMethod(),
+                HttpRoutes.normalize(request.pathInfo()),
+                error.status(),
+                error.code(),
+                error.entity(),
+                error.reason()
+        );
+        return ErrorWriter.write(response, error);
     }
 
     @Override
@@ -139,5 +195,6 @@ public final class Server implements AutoCloseable {
         cleanupJob.close();
         cacheStore.close();
         dataSource.close();
+        metricsRuntime.close();
     }
 }

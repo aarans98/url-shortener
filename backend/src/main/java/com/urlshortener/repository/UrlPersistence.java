@@ -1,5 +1,6 @@
 package com.urlshortener.repository;
 
+import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.model.UrlRecord;
 import com.urlshortener.model.RepositoryException;
 import com.urlshortener.model.ShortCodeCollisionException;
@@ -20,9 +21,15 @@ import java.util.Optional;
 public final class UrlPersistence {
 
     private final Jdbi jdbi;
+    private final InstrumentationService instrumentation;
 
     public UrlPersistence(Jdbi jdbi) {
+        this(jdbi, InstrumentationService.noop());
+    }
+
+    public UrlPersistence(Jdbi jdbi, InstrumentationService instrumentation) {
         this.jdbi = jdbi;
+        this.instrumentation = instrumentation;
     }
 
     public void insert(String shortCode, String actualUrl, Instant createdAt, Instant expiresAt) {
@@ -30,6 +37,7 @@ public final class UrlPersistence {
             UrlRepository repository = jdbi.onDemand(UrlRepository.class);
             repository.insert(shortCode, actualUrl, createdAt, expiresAt);
         } catch (Exception exception) {
+            instrumentation.dbFailure("insert", exception);
             if (isUniqueViolation(exception)) {
                 throw new ShortCodeCollisionException(shortCode, exception);
             }
@@ -42,6 +50,7 @@ public final class UrlPersistence {
             UrlRepository repository = jdbi.onDemand(UrlRepository.class);
             return repository.findActiveByShortCode(shortCode);
         } catch (Exception exception) {
+            instrumentation.dbFailure("find_active", exception);
             throw new RepositoryException("Failed to find active short url", exception);
         }
     }
@@ -51,6 +60,7 @@ public final class UrlPersistence {
             UrlRepository repository = jdbi.onDemand(UrlRepository.class);
             return repository.deleteExpired(limit);
         } catch (Exception exception) {
+            instrumentation.dbFailure("delete_expired", exception);
             throw new RepositoryException("Failed to delete expired short urls", exception);
         }
     }
@@ -60,6 +70,7 @@ public final class UrlPersistence {
             UrlRepository repository = jdbi.onDemand(UrlRepository.class);
             return repository.ping() == 1;
         } catch (Exception exception) {
+            instrumentation.dbFailure("ping", exception);
             return false;
         }
     }

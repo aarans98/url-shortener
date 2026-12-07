@@ -1,6 +1,9 @@
 package com.urlshortener.filter;
 
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.metrics.HttpRoutes;
+import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.model.ApiException;
 import com.urlshortener.util.ErrorUtils;
 import com.urlshortener.util.ErrorWriter;
 import org.slf4j.Logger;
@@ -24,12 +27,18 @@ public final class AuthFilter implements Filter {
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthFilter.class);
 
     private final String expectedCredentials;
+    private final InstrumentationService instrumentation;
 
     public AuthFilter(AppConfig config) {
+        this(config, InstrumentationService.noop());
+    }
+
+    public AuthFilter(AppConfig config, InstrumentationService instrumentation) {
         this.expectedCredentials = Base64.getEncoder().encodeToString(
                 (config.basicAuthUsername() + ":" + config.basicAuthPassword())
                         .getBytes(StandardCharsets.UTF_8)
         );
+        this.instrumentation = instrumentation;
     }
 
     @Override
@@ -55,10 +64,19 @@ public final class AuthFilter implements Filter {
         }
     }
 
-    private static void unauthorized(Request request, Response response) {
-        LOGGER.warn("Rejected unauthenticated request from {} to {}", request.ip(), request.pathInfo());
+    private void unauthorized(Request request, Response response) {
+        LOGGER.warn("Rejected unauthenticated request route={}", HttpRoutes.normalize(request.pathInfo()));
+        ApiException error = ErrorUtils.unauthorized();
+        instrumentation.httpRequestFailed(
+                request.requestMethod(),
+                HttpRoutes.normalize(request.pathInfo()),
+                error.status(),
+                error.code(),
+                error.entity(),
+                error.reason()
+        );
         response.type("application/json");
         response.header("WWW-Authenticate", "Basic realm=\"url-shortener\"");
-        halt(401, ErrorWriter.body(ErrorUtils.unauthorized()));
+        halt(error.status(), ErrorWriter.body(error));
     }
 }

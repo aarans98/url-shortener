@@ -1,7 +1,10 @@
 package com.urlshortener.service;
 
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.repository.UrlPersistence;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,6 +92,53 @@ class ExpiredUrlCleanupJobTest {
     }
 
     @Test
+    void recordsSuccessfulRunsAndDeletedRows() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        InstrumentationService instrumentation = new InstrumentationService(registry);
+        UrlPersistence instrumented = new UrlPersistence(jdbi, instrumentation);
+
+        Instant now = Instant.now();
+        for (int index = 0; index < 3; index++) {
+            instrumented.insert(
+                    String.format("M%05d", index),
+                    "https://example.com/" + index,
+                    now.minus(2, ChronoUnit.DAYS),
+                    now.minus(1, ChronoUnit.DAYS)
+            );
+        }
+
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(
+                instrumented,
+                config(false, 10),
+                instrumentation
+        );
+        job.runCleanupNow();
+        job.close();
+
+        assertThat(cleanupRuns(registry, "success")).isEqualTo(1.0);
+        assertThat(registry.get("urlshortener.cleanup.deleted").counter().count()).isEqualTo(3.0);
+    }
+
+    @Test
+    void recordsFailedRuns() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        InstrumentationService instrumentation = new InstrumentationService(registry);
+        UrlPersistence instrumented = new UrlPersistence(jdbi, instrumentation);
+        jdbi.useHandle(handle -> handle.execute("DROP TABLE urls"));
+
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(
+                instrumented,
+                config(false, 10),
+                instrumentation
+        );
+        job.runCleanupNow();
+        job.close();
+
+        assertThat(cleanupRuns(registry, "failure")).isEqualTo(1.0);
+        assertThat(registry.find("urlshortener.cleanup.deleted").counter()).isNull();
+    }
+
+    @Test
     void schedulesCleanupWhenEnabledAndShutsTheSchedulerDown() {
         ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(true, 10));
 
@@ -110,6 +160,13 @@ class ExpiredUrlCleanupJobTest {
     private int rowCount() {
         return jdbi.withHandle(handle ->
                 handle.createQuery("SELECT COUNT(*) FROM urls").mapTo(Integer.class).one());
+    }
+
+    private static double cleanupRuns(SimpleMeterRegistry registry, String result) {
+        Counter counter = registry.find("urlshortener.cleanup.runs")
+                .tags("result", result)
+                .counter();
+        return counter == null ? 0.0 : counter.count();
     }
 
     private static AppConfig config(boolean cleanupEnabled, int batchSize) {

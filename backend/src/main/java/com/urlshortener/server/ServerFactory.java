@@ -5,8 +5,11 @@ import com.urlshortener.config.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;
+import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.repository.cache.InstrumentedCacheStore;
 import com.urlshortener.repository.cache.RedisCacheStore;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
@@ -14,6 +17,7 @@ import com.urlshortener.service.UrlService;
 import com.urlshortener.validator.UrlValidator;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.output.MigrateResult;
 import org.jdbi.v3.core.Jdbi;
@@ -36,15 +40,18 @@ public final class ServerFactory {
     }
 
     public static Server create(AppConfig config) {
-        HikariDataSource dataSource = createDataSource(config);
+        MetricsRegistryFactory.MetricsRuntime metricsRuntime = MetricsRegistryFactory.create();
+        InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
+        HikariDataSource dataSource = createDataSource(config, metricsRuntime);
         try {
             migrate(dataSource);
 
             Jdbi jdbi = Jdbi.create(dataSource)
                     .installPlugin(new SqlObjectPlugin());
 
-            CacheStore cache = new RedisCacheStore(config);
-            UrlPersistence persistence = new UrlPersistence(jdbi);
+            CacheStore redis = new RedisCacheStore(config, instrumentation);
+            CacheStore cache = new InstrumentedCacheStore(redis, instrumentation);
+            UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
 
             UrlService urlService = new UrlService(
                     persistence,
@@ -57,8 +64,8 @@ public final class ServerFactory {
 
             UrlController urlController = new UrlController(urlService);
             HealthController healthController = new HealthController(persistence, cache);
-            AuthFilter authFilter = new AuthFilter(config);
-            ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config);
+            AuthFilter authFilter = new AuthFilter(config, instrumentation);
+            ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config, instrumentation);
 
             return new Server(
                     config,
@@ -67,15 +74,21 @@ public final class ServerFactory {
                     authFilter,
                     cache,
                     dataSource,
-                    cleanupJob
+                    cleanupJob,
+                    instrumentation,
+                    metricsRuntime
             );
         } catch (RuntimeException exception) {
             dataSource.close();
+            metricsRuntime.close();
             throw exception;
         }
     }
 
-    private static HikariDataSource createDataSource(AppConfig config) {
+    private static HikariDataSource createDataSource(
+            AppConfig config,
+            MetricsRegistryFactory.MetricsRuntime metricsRuntime
+    ) {
         HikariConfig hikariConfig = new HikariConfig();
         hikariConfig.setJdbcUrl(config.databaseUrl());
         hikariConfig.setUsername(config.databaseUser());
@@ -86,6 +99,9 @@ public final class ServerFactory {
         hikariConfig.setConnectionTimeout(5_000);
         hikariConfig.setValidationTimeout(2_000);
         hikariConfig.setMaxLifetime(1_800_000);
+        hikariConfig.setMetricsTrackerFactory(
+                new MicrometerMetricsTrackerFactory(metricsRuntime.registry())
+        );
         return new HikariDataSource(hikariConfig);
     }
 

@@ -1,6 +1,7 @@
 package com.urlshortener.service;
 
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.repository.UrlPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,11 +26,21 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
 
     private final UrlPersistence persistence;
     private final int batchSize;
+    private final InstrumentationService instrumentation;
     private final ScheduledExecutorService scheduler;
 
     public ExpiredUrlCleanupJob(UrlPersistence persistence, AppConfig config) {
+        this(persistence, config, InstrumentationService.noop());
+    }
+
+    public ExpiredUrlCleanupJob(
+            UrlPersistence persistence,
+            AppConfig config,
+            InstrumentationService instrumentation
+    ) {
         this.persistence = persistence;
         this.batchSize = config.cleanupBatchSize();
+        this.instrumentation = instrumentation;
 
         if (!config.cleanupEnabled()) {
             this.scheduler = null;
@@ -69,8 +80,10 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
             if (totalDeleted > 0) {
                 LOGGER.info("Cleanup deleted {} expired urls in {} batch(es)", totalDeleted, batches);
             }
+            instrumentation.cleanupRun(totalDeleted, false);
         } catch (RuntimeException exception) {
             LOGGER.error("Expired URL cleanup failed", exception);
+            instrumentation.cleanupRun(0, true);
         }
     }
 
