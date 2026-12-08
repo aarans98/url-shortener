@@ -39,19 +39,14 @@ jobs:
 
       - name: Scan repository
         id: trivy-fs-sarif
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
         continue-on-error: true
-        with:
-          scan-type: fs
-          scan-ref: .
-          format: sarif
-          output: trivy-fs-results.sarif
-          severity: CRITICAL,HIGH,MEDIUM
-          ignore-unfixed: false
-          scanners: vuln,secret,misconfig
-          limit-severities-for-sarif: true
-          cache: 'false'
-          exit-code: "0"
+        run: |
+          docker run --rm \
+            -v "$PWD:/work" -w /work \
+            aquasec/trivy:0.65.0 fs \
+            --format sarif --output trivy-fs-results.sarif \
+            --severity CRITICAL,HIGH,MEDIUM --ignore-unfixed=false \
+            --scanners vuln,secret,misconfig --exit-code 0 .
 
       - name: Upload Trivy SARIF
         uses: github/codeql-action/upload-sarif@d198d2fabf39a7f36b5ce57ce70d4942944f006e # v3.31.0
