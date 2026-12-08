@@ -27,6 +27,22 @@ schema_config:
 limits_config:
   allow_structured_metadata: true
   volume_enabled: true
+  # Make the query-time level derivation (detected_level) explicit; it is on by
+  # default in Loki 3.4, but an upgrade or config change must not remove it
+  # silently because the Log Explorer level filter depends on it.
+  discover_log_levels: true
+  # Locally keep 7 days of logs so the volume stays bounded.
+  retention_period: 168h
+
+# Populates the Patterns tab in Logs Drilldown. Costs a little CPU/disk.
+pattern_ingester:
+  enabled: true
+
+# Required for retention_period to actually delete old chunks.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
 
 ruler:
   alertmanager_url: http://localhost:9093

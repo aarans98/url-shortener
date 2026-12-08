@@ -24,6 +24,10 @@ docker compose up --build
 | Prometheus metrics | <http://localhost:8080/metrics> |
 | Prometheus | <http://localhost:9090> |
 | Grafana | <http://localhost:3001> |
+| API dashboard | <http://localhost:3001/d/url-shortener-api/url-shortener-api-observability> |
+| Logs & traces dashboard | <http://localhost:3001/d/url-shortener-logs/url-shortener-logs-and-traces> |
+| Log Explorer dashboard | <http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer> |
+| Logs Drilldown | <http://localhost:3001/a/grafana-lokiexplore-app/explore?var-ds=loki> |
 | PostgreSQL | `localhost:5432` (`urlshortener` / `urlshortener`) |
 | Redis | `localhost:6379` |
 
@@ -91,6 +95,42 @@ The local stack now includes log and trace backends:
 - **API logs** are structured JSON (Logback + logstash encoder) and include `requestId`, `method`, normalized `route`, `status`, `latency_ms`, and (when present) `trace_id`/`span_id`.
 - **Tempo** receives traces via OTLP (`4317` gRPC / `4318` HTTP). The API runs with the OpenTelemetry Java agent (configured in the container) so HTTP/JDBC/Jedis spans are emitted with minimal code changes.
 - **Grafana** is the single UI: Prometheus (metrics) + Loki (logs) + Tempo (traces).
+
+### Log exploration
+
+The primary log UX is the bundled **Grafana Logs Drilldown** app
+(<http://localhost:3001/a/grafana-lokiexplore-app/explore?var-ds=loki>): search,
+add-filter, a searchable field list, hit counts and dynamic log columns. It is an
+app plugin, so it is not provisioned as dashboard JSON; its URL state (filters,
+fields and time range) is shareable.
+
+The provisioned **Log Explorer** dashboard
+(<http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer>)
+is a lightweight landing page: matching-log count, volume by level and service,
+and a preview stream. Its links and every Loki panel's
+**⋮ → Open in Grafana Logs Drilldown** action open Drilldown with the current time
+range. Dashboard filters (`service`, `level`, `container`, `search`) scope only the
+summary panels.
+
+Dashboard URLs remain shareable "saved searches" for the summary:
+
+```text
+# API errors, last 6 hours
+http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer?var-service=api&var-level=ERROR&from=now-6h&to=now
+
+# case-insensitive regex search
+http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer?var-search=timeout%7Crefused&from=now-24h&to=now
+```
+
+Drilldown URLs are shareable too, for example
+`http://localhost:3001/a/grafana-lokiexplore-app/explore/service/api/logs?var-ds=loki&from=now-6h&to=now`.
+The dashboard search box is a case-insensitive regex (`.*` matches everything).
+Defaults are `now-1h` and 30s refresh; the preview stream caps at 500 lines. Loki
+retains 7 days of logs and runs the pattern ingester for Drilldown.
+
+Loki calls the API service `api` (Compose service label), while Tempo uses
+`service.name=url-shortener-api`. Use `api` in Loki queries and Drilldown links;
+the Tempo trace panel uses the full name.
 
 ### Useful Grafana/LogQL queries
 
@@ -204,6 +244,10 @@ codes, URLs, and exception messages are never used as labels.
 | Cache failure panel is flat | Redis has not failed | `docker compose stop redis`, then hit a link | Expect `urlshortener_cache_failures_total` to rise and `/health` to report `DEGRADED`. |
 | DB failure counter stays zero | No database error has occurred | `docker compose stop postgres`, then hit a cache-miss redirect | DB failures should appear; restart PostgreSQL afterwards. |
 | Grafana port conflict | Host `3001` is taken | `docker compose ps`; `ss -ltnp \| grep 3001` | Stop the conflicting service or change the Compose host port. |
+| Log Explorer panels empty | Wrong time range/filter, or Loki unreachable | `curl -fsS localhost:3100/ready`; `docker compose logs loki promtail` | Widen the range, reset variables, and restart Loki/Promtail if either is down. |
+| Logs Drilldown empty | Loki volume/pattern settings missing or logs not shipped | `docker compose exec loki cat /etc/loki/loki-config.yml`; `docker compose logs promtail` | Keep `volume_enabled`, `discover_log_levels`, and `pattern_ingester` in `monitoring/loki/loki-config.yml`; restart Loki. |
+| Dashboard variable lists empty | Loki datasource unreachable or no logs in range | Grafana **Connections → Data sources → Loki → Save & test** | Start Loki and Promtail; create traffic and wait a few seconds. |
+| Disk keeps growing | Retention not applied | `docker compose logs loki \| grep -i compact` | Confirm `retention_period` and `compactor.retention_enabled` in the Loki config; restart Loki. |
 
 For production, keep `/metrics` on an internal network or protect it at the
 ingress. The local stack publishes it for convenience.

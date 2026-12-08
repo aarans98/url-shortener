@@ -7,7 +7,7 @@ A complete, locally runnable URL shortener:
 - **Spark Java API** with Basic auth, Flyway migrations, JDBI SqlObject
   repositories (no ORM), Redis cache-aside, and PostgreSQL.
 - **Local observability** with Micrometer, a Prometheus `/metrics` endpoint,
-  Prometheus scraping, and a provisioned Grafana dashboard.
+  Prometheus scraping, and provisioned Grafana dashboards.
 - **Docker Compose** for the UI, API, PostgreSQL, Redis, Prometheus, and Grafana.
 
 Short links look like `http://localhost:8080/aB12Z9` and expire 30 days after
@@ -25,7 +25,7 @@ returns `302 Found` with the original URL in `Location`.
 | Cache | Redis 7, Jedis |
 | Auth | HTTP Basic |
 | Metrics | Micrometer + Prometheus (`/metrics`) |
-| Dashboards | Grafana (provisioned JSON dashboard) |
+| Dashboards | Grafana (provisioned JSON dashboards) |
 | Local runtime | Docker Compose |
 | Live demo | GitHub Codespaces (Docker-in-Docker) |
 
@@ -74,8 +74,16 @@ Then open:
 | Prometheus metrics | <http://localhost:8080/metrics> |
 | Prometheus UI | <http://localhost:9090> |
 | Grafana | <http://localhost:3001> (default `admin` / `admin`) |
+| API dashboard | <http://localhost:3001/d/url-shortener-api/url-shortener-api-observability> |
+| Logs & traces dashboard | <http://localhost:3001/d/url-shortener-logs/url-shortener-logs-and-traces> |
+| Log Explorer (summary + Drilldown links) | <http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer> |
+| Logs Drilldown (Kibana-style explorer) | <http://localhost:3001/a/grafana-lokiexplore-app/explore?var-ds=loki> |
 | Loki (logs API) | <http://localhost:3100> |
 | Tempo (traces API) | <http://localhost:3200> |
+
+The dashboard links open the provisioned dashboards directly; Grafana asks for
+the credentials below on first visit. If you change `GRAFANA_PORT`, update the
+port in the links too.
 
 Default credentials: **admin / admin**. Change them in `.env` before exposing the
 service outside your machine, then rebuild:
@@ -233,8 +241,9 @@ for convenience; in production keep it internal or protect it at the edge.
 ## Observability
 
 The API instruments every request with Micrometer and exports Prometheus text at
-`/metrics`. Prometheus scrapes it every 15 seconds, and Grafana loads a
-provisioned dashboard on first start.
+`/metrics`. Prometheus scrapes it every 15 seconds, and Grafana loads three
+provisioned dashboards on first start: the API observability dashboard, the
+logs & traces dashboard, and the log explorer.
 
 Local URLs after `docker compose up --build`:
 
@@ -242,7 +251,14 @@ Local URLs after `docker compose up --build`:
 | --- | --- |
 | Raw metrics | <http://localhost:8080/metrics> |
 | Prometheus targets | <http://localhost:9090/targets> |
-| Grafana dashboard | <http://localhost:3001> → **URL Shortener → URL Shortener - API Observability** |
+| API dashboard | <http://localhost:3001/d/url-shortener-api/url-shortener-api-observability> |
+| Logs & traces dashboard | <http://localhost:3001/d/url-shortener-logs/url-shortener-logs-and-traces> |
+| Log Explorer (summary + Drilldown links) | <http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer> |
+| Logs Drilldown (Kibana-style explorer) | <http://localhost:3001/a/grafana-lokiexplore-app/explore?var-ds=loki> |
+| Grafana home | <http://localhost:3001> (default `admin` / `admin`) |
+
+The dashboard links bypass the Grafana home page. Grafana prompts for
+`admin` / `admin` on first visit (or whatever is set in `.env`).
 
 Metric families:
 
@@ -271,6 +287,46 @@ bash scripts/simulate-traffic.sh --check-metrics --force-cache-miss
 
 `--check-metrics` asserts the expected metric families exist. The script is a
 local demo tool and is not part of CI.
+
+### Log exploration
+
+The primary log UX is the bundled **Grafana Logs Drilldown** app
+(<http://localhost:3001/a/grafana-lokiexplore-app/explore?var-ds=loki>): free-text
+search, add-filter, a searchable field list, hit counts and dynamic log columns,
+i.e. a Kibana Discover-style view. It is an app plugin, not a provisioned
+dashboard, so it is linked rather than checked in.
+
+The provisioned **Log Explorer** dashboard
+(<http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer>)
+is a lightweight landing page: matching-log count, log volume by level and
+service, and a preview stream. Its links — and every Loki panel's
+**⋮ → Open in Grafana Logs Drilldown** action — open Drilldown with the current
+time range.
+
+Dashboard filters (`service`, `level`, `container`, `search`) scope the summary
+panels only. Use Drilldown for ad-hoc filters, field discovery and selectable
+columns. The dashboard search box is a case-insensitive **regex**, not a literal:
+`timeout|refused` works, but regex metacharacters must be escaped. It defaults to
+1 hour and the preview stream caps at 500 lines. Loki retains 7 days of logs.
+
+Filters, field selections and the time range live in Drilldown's URL, and the
+dashboard filters live in the dashboard URL, so both views are shareable "saved
+searches":
+
+```text
+# API logs in the last 6 hours (Logs Drilldown)
+http://localhost:3001/a/grafana-lokiexplore-app/explore/service/api/logs?var-ds=loki&from=now-6h&to=now
+
+# API errors in the last 6 hours (dashboard summary)
+http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer?var-service=api&var-level=ERROR&from=now-6h&to=now
+
+# case-insensitive regex search over the last day (dashboard summary)
+http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer?var-search=timeout%7Crefused&from=now-24h&to=now
+```
+
+Loki labels the API as `api` (from the Compose service label) while Tempo uses
+`service.name=url-shortener-api`; the Drilldown links and trace panel account for
+the difference.
 
 ## Project layout
 
@@ -317,7 +373,7 @@ url-shortener/
 │   ├── prometheus.yml                   # scrape config for api:8080/metrics
 │   └── grafana/
 │       ├── provisioning/                # datasource and dashboard providers
-│       └── dashboards/url-shortener.json # provisioned observability dashboard
+│       └── dashboards/                  # provisioned API and logs/traces dashboards
 ├── scripts/
 │   ├── smoke-test.sh                    # reusable API end-to-end smoke test
 │   └── simulate-traffic.sh              # local traffic generator for the dashboard
@@ -519,6 +575,9 @@ hard ceiling, not a goal.
 | Link opens the wrong host | `PUBLIC_BASE_URL` must be the address the browser can reach. |
 | Codespaces UI cannot reach the API | Both forwarded ports must be public; check the **Ports** tab and `.devcontainer/start.sh` output. |
 | Codespaces links point at `localhost` | Re-run `bash .devcontainer/start.sh` so `.env` picks up the forwarded URLs, then rebuild. |
+| Log Explorer panels are empty | No matching logs in range, filters too narrow, or Loki unreachable | Widen the time range and reset variables; `curl localhost:3100/ready`; `docker compose logs loki promtail`. |
+| Logs Drilldown is empty | Loki volume/pattern settings missing or Promtail has shipped nothing | Confirm `volume_enabled`, `discover_log_levels`, and `pattern_ingester` in `monitoring/loki/loki-config.yml`; restart Loki; check `docker compose logs promtail`. |
+| Dashboard variable lists are empty | Loki datasource unreachable or no logs yet | Grafana **Connections → Data sources → Loki → Save & test**; generate logs, then wait a few seconds. |
 
 More: [docs/operations.md](docs/operations.md).
 

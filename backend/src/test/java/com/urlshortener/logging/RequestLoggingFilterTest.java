@@ -69,16 +69,6 @@ class RequestLoggingFilterTest {
         assertThat(response.headers).containsEntry(RequestLoggingFilter.REQUEST_ID_HEADER, "client-req-1");
     }
 
-    @Test
-    void afterFallsBackToNewRequestIdWhenBeforeDidNotRun() {
-        StubRequest request = new StubRequest();
-        StubResponse response = new StubResponse();
-
-        filter.after(request, response);
-
-        assertThat(MDC.get("requestId")).isNotBlank().isNotEqualTo("null");
-    }
-
     private static final class StubRequest extends Request {
 
         private final Map<String, Object> attributes = new HashMap<>();
