@@ -26,6 +26,7 @@ returns `302 Found` with the original URL in `Location`.
 | Auth | HTTP Basic |
 | Metrics | Micrometer + Prometheus (`/metrics`) |
 | Dashboards | Grafana (provisioned JSON dashboards) |
+| Code quality | PMD (Maven, `verify`) + SonarQube/SonarCloud analysis in CI |
 | Local runtime | Docker Compose |
 | Live demo | GitHub Codespaces (Docker-in-Docker) |
 

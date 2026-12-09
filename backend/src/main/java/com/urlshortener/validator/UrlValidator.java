@@ -45,7 +45,7 @@ public final class UrlValidator {
         try {
             return new URI(candidate);
         } catch (URISyntaxException exception) {
-            throw ErrorUtils.invalidUrlFormat();
+            throw ErrorUtils.invalidUrlFormat(exception);
         }
     }
 

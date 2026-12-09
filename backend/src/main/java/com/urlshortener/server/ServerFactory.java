@@ -39,6 +39,7 @@ public final class ServerFactory {
     private ServerFactory() {
     }
 
+    @SuppressWarnings("PMD.CloseResource") // redis is closed on creation failure; Server owns it on success
     public static Server create(AppConfig config) {
         MetricsRegistryFactory.MetricsRuntime metricsRuntime = MetricsRegistryFactory.create();
         InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
@@ -49,35 +50,44 @@ public final class ServerFactory {
             Jdbi jdbi = Jdbi.create(dataSource)
                     .installPlugin(new SqlObjectPlugin());
 
-            CacheStore redis = new RedisCacheStore(config, instrumentation);
-            CacheStore cache = new InstrumentedCacheStore(redis, instrumentation);
-            UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
+            RedisCacheStore redis = new RedisCacheStore(config, instrumentation);
+            try {
+                CacheStore cache = new InstrumentedCacheStore(redis, instrumentation);
+                UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
 
-            UrlService urlService = new UrlService(
-                    persistence,
-                    cache,
-                    new Base62ShortCodeGenerator(config.shortCodeLength()),
-                    new UrlValidator(),
-                    config,
-                    Clock.systemUTC()
-            );
+                UrlService urlService = new UrlService(
+                        persistence,
+                        cache,
+                        new Base62ShortCodeGenerator(config.shortCodeLength()),
+                        new UrlValidator(),
+                        config,
+                        Clock.systemUTC()
+                );
 
-            UrlController urlController = new UrlController(urlService);
-            HealthController healthController = new HealthController(persistence, cache);
-            AuthFilter authFilter = new AuthFilter(config, instrumentation);
-            ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config, instrumentation);
+                UrlController urlController = new UrlController(urlService);
+                HealthController healthController = new HealthController(persistence, cache);
+                AuthFilter authFilter = new AuthFilter(config, instrumentation);
+                ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config, instrumentation);
 
-            return new Server(
-                    config,
-                    urlController,
-                    healthController,
-                    authFilter,
-                    cache,
-                    dataSource,
-                    cleanupJob,
-                    instrumentation,
-                    metricsRuntime
-            );
+                return new Server(
+                        config,
+                        urlController,
+                        healthController,
+                        authFilter,
+                        cache,
+                        dataSource,
+                        cleanupJob,
+                        instrumentation,
+                        metricsRuntime
+                );
+            } catch (RuntimeException exception) {
+                try {
+                    redis.close();
+                } catch (RuntimeException closeException) {
+                    exception.addSuppressed(closeException);
+                }
+                throw exception;
+            }
         } catch (RuntimeException exception) {
             dataSource.close();
             metricsRuntime.close();

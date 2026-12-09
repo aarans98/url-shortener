@@ -32,7 +32,7 @@ public final class UrlController {
         try {
             payload = Json.read(body, GenerateUrlRequest.class);
         } catch (JsonProcessingException exception) {
-            throw ErrorUtils.invalidUrlFormat();
+            throw ErrorUtils.invalidUrlFormat(exception);
         }
 
         if (payload == null || StringUtils.isBlank(payload.url())) {

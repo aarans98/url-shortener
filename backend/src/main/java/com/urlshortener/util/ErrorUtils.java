@@ -21,6 +21,10 @@ public final class ErrorUtils {
         return new ApiException(400, "900400", "url", "Invalid url format");
     }
 
+    public static ApiException invalidUrlFormat(Throwable cause) {
+        return new ApiException(400, "900400", "url", "Invalid url format", cause);
+    }
+
     public static ApiException unauthorized() {
         return new ApiException(401, "900401", "auth", "Unauthorized");
     }
