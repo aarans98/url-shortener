@@ -8,6 +8,7 @@ import spark.Request;
 import spark.Response;
 
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Adds per-request debug context to logs and responses.
@@ -21,6 +22,7 @@ public final class RequestLoggingFilter {
     public static final String REQUEST_ID_HEADER = "X-Request-Id";
     private static final String START_ATTR = RequestLoggingFilter.class.getName() + ".start";
     private static final Logger LOGGER = LoggerFactory.getLogger(RequestLoggingFilter.class);
+    private static final Pattern REQUEST_ID_PATTERN = Pattern.compile("[A-Za-z0-9._-]{1,128}");
 
     public void before(Request request, Response response) {
         String requestId = sanitizeRequestId(request.headers(REQUEST_ID_HEADER));
@@ -73,18 +75,8 @@ public final class RequestLoggingFilter {
             return null;
         }
         String trimmed = value.trim();
-        if (trimmed.isEmpty() || trimmed.length() > 128) {
+        if (trimmed.isEmpty() || !REQUEST_ID_PATTERN.matcher(trimmed).matches()) {
             return null;
-        }
-        for (int i = 0; i < trimmed.length(); i++) {
-            char c = trimmed.charAt(i);
-            boolean ok = (c >= 'a' && c <= 'z')
-                    || (c >= 'A' && c <= 'Z')
-                    || (c >= '0' && c <= '9')
-                    || c == '-' || c == '_' || c == '.';
-            if (!ok) {
-                return null;
-            }
         }
         return trimmed;
     }
