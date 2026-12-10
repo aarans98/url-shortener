@@ -1,0 +1,381 @@
+{
+  "info": {
+    "name": "URL Shortener API",
+    "_postman_id": "7c7d6f4d-6f4d-4e4d-9f0d-8d8d8d8d8d8d",
+    "description": "QA-oriented Postman collection for the URL Shortener API.\n\nCovers health, metrics, URL generation (positive/negative), redirect, and not-found cases.\n\nUsage:\n- Set `baseUrl`, `username`, and `password` collection variables.\n- Run **Generate short URL** first; it stores `shortCode` and `shortUrl` for redirect requests.\n- Redirect requests are configured with `followRedirects: false` so Postman shows the `302` response.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "username",
+      "value": "admin"
+    },
+    {
+      "key": "password",
+      "value": "admin"
+    },
+    {
+      "key": "destinationUrl",
+      "value": "https://example.com/a/very/long/path?source=postman"
+    },
+    {
+      "key": "shortCode",
+      "value": ""
+    },
+    {
+      "key": "shortUrl",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Health & Observability",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Returns service health. 200 when DB is up (`UP` or `DEGRADED`), 503 when DB is down."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200 or 503', function () {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});",
+                  "pm.test('has status field', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('status');",
+                  "  pm.expect(body).to.have.property('database');",
+                  "  pm.expect(body).to.have.property('cache');",
+                  "});",
+                  "pm.test('has X-Request-Id header', function () {",
+                  "  pm.expect(pm.response.headers.get('X-Request-Id')).to.be.ok;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prometheus metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/metrics",
+            "description": "Prometheus scrape endpoint. Public in the local stack; protect at the edge in production."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('contains http_server_requests_total', function () {",
+                  "  pm.expect(pm.response.text()).to.include('http_server_requests_total');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Generate short URL",
+      "item": [
+        {
+          "name": "Generate short URL (success)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\"\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Creates a short URL for a valid absolute HTTP(S) destination. Requires Basic auth."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('response envelope is success', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.have.property('short_url');",
+                  "});",
+                  "pm.test('short_url is under baseUrl', function () {",
+                  "  pm.expect(body.data.short_url).to.include(pm.collectionVariables.get('baseUrl'));",
+                  "});",
+                  "const shortUrl = body.data && body.data.short_url;",
+                  "if (shortUrl) {",
+                  "  pm.collectionVariables.set('shortUrl', shortUrl);",
+                  "  pm.collectionVariables.set('shortCode', shortUrl.split('/').pop());",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate short URL - missing auth (401)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\"\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Write endpoint requires Basic auth."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('900401');",
+                  "  pm.expect(body.errors[0].entity).to.eql('auth');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate short URL - invalid URL (400)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"not-a-url\"\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Malformed/non-http(s) URLs are rejected."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('900400');",
+                  "  pm.expect(body.errors[0].entity).to.eql('url');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate short URL - missing url field (400)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Missing/null/blank url field returns mandatory-field error."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('901400');",
+                  "  pm.expect(body.errors[0].entity).to.eql('url');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Redirect",
+      "item": [
+        {
+          "name": "Redirect by short code (302)",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/{{shortCode}}",
+            "description": "Public share-format redirect. Uses `shortCode` set by the Generate request. Follow-redirects is disabled so the 302 is visible."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 302', function () { pm.response.to.have.status(302); });",
+                  "pm.test('Location header points to destination', function () {",
+                  "  pm.expect(pm.response.headers.get('Location')).to.eql(pm.collectionVariables.get('destinationUrl'));",
+                  "});",
+                  "pm.test('Cache-Control is no-store', function () {",
+                  "  pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Redirect canonical route (302)",
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          },
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/short-url/{{shortCode}}",
+            "description": "Canonical redirect route; behaves the same as /{code}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 302', function () { pm.response.to.have.status(302); });",
+                  "pm.test('Location header points to destination', function () {",
+                  "  pm.expect(pm.response.headers.get('Location')).to.eql(pm.collectionVariables.get('destinationUrl'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Redirect unknown code (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/short-url/doesnotexist123",
+            "description": "Unknown or expired codes return a 404 JSON error envelope."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('900404');",
+                  "  pm.expect(body.errors[0].entity).to.eql('url');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

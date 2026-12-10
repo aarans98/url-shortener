@@ -234,10 +234,27 @@ Error envelope:
 | `900404` | 404 | Not found or expired |
 | `900500` | 500 | Internal error |
 
-Full contract: [docs/api.md](docs/api.md).
+Full contract: [docs/api.md](docs/api.md). Machine-readable spec: [docs/openapi.yml](docs/openapi.yml).
 
 `GET /metrics` exposes Prometheus text metrics. It is public in the local stack
 for convenience; in production keep it internal or protect it at the edge.
+
+### Postman collection (QA / API testing)
+
+A ready-to-run Postman collection with basic positive/negative tests is included:
+
+- Collection: [`docs/postman/url-shortener.postman_collection.json`](docs/postman/url-shortener.postman_collection.json)
+- Local environment: [`docs/postman/url-shortener.local.postman_environment.json`](docs/postman/url-shortener.local.postman_environment.json)
+
+Import both into Postman, select the **URL Shortener - Local** environment, then run the collection.  
+Recommended order: run **Generate short URL (success)** first (it stores `shortCode`/`shortUrl` variables used by redirect requests). Redirect requests disable follow-redirects so the `302`/`Location`/`Cache-Control` assertions are visible.
+
+CLI run (optional, with Newman):
+
+```bash
+npx --yes newman run docs/postman/url-shortener.postman_collection.json \
+  -e docs/postman/url-shortener.local.postman_environment.json
+```
 
 ## Observability
 

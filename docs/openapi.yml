@@ -1,0 +1,342 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: "1.0.0"
+  description: |
+    Contract for the URL Shortener service.
+
+    - `POST /v1/generate` creates a short URL (HTTP Basic auth required).
+    - `GET /{id}` and `GET /v1/short-url/{id}` redirect to the original URL (public).
+    - `GET /health` reports service health (public).
+    - `GET /metrics` exposes Prometheus metrics (public in the local stack).
+
+    Error responses use a stable envelope:
+    `{"success": false, "errors": [{"code": "...", "entity": "...", "cause": "..."}]}`.
+  contact:
+    name: URL Shortener
+servers:
+  - url: http://localhost:8080
+    description: Local Docker Compose stack
+tags:
+  - name: URLs
+    description: Create and resolve short URLs
+  - name: Operations
+    description: Health and observability endpoints
+
+paths:
+  /v1/generate:
+    post:
+      tags: [URLs]
+      summary: Create a short URL
+      description: |
+        Validates the destination URL, creates (or reuses) a short code, and returns the full short URL.
+        The destination must be an absolute `http` or `https` URL.
+      operationId: generateShortUrl
+      security:
+        - basicAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateRequest'
+            examples:
+              valid:
+                summary: Valid URL
+                value:
+                  url: https://example.com/a/very/long/path?query=value
+      responses:
+        '200':
+          description: Short URL created (or existing active mapping returned)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    data:
+                      short_url: http://localhost:8080/aB12Z9
+        '400':
+          description: Invalid request (bad URL format, malformed JSON, or missing field)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidUrl:
+                  summary: Invalid URL format
+                  value:
+                    success: false
+                    errors:
+                      - code: "900400"
+                        entity: url
+                        cause: Invalid url format
+                missingUrl:
+                  summary: Missing mandatory field
+                  value:
+                    success: false
+                    errors:
+                      - code: "901400"
+                        entity: url
+                        cause: Missing mandatory field
+        '401':
+          description: Missing or invalid Basic credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  value:
+                    success: false
+                    errors:
+                      - code: "900401"
+                        entity: auth
+                        cause: Unauthorized
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                internal:
+                  value:
+                    success: false
+                    errors:
+                      - code: "900500"
+                        entity: internal
+                        cause: Internal server error
+
+  /v1/short-url/{id}:
+    get:
+      tags: [URLs]
+      summary: Redirect to the original URL (canonical)
+      description: Resolves a short code and redirects to the original destination. Public endpoint.
+      operationId: redirectCanonical
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ShortCode'
+      responses:
+        '302':
+          description: Redirect to the original URL
+          headers:
+            Location:
+              description: Original destination URL
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              description: Redirect caching policy
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Short code not found or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notFound:
+                  value:
+                    success: false
+                    errors:
+                      - code: "900404"
+                        entity: url
+                        cause: Short url not found or expired
+
+  /{id}:
+    get:
+      tags: [URLs]
+      summary: Redirect to the original URL (share format)
+      description: Same behavior as `GET /v1/short-url/{id}`. This is the share-friendly short link format.
+      operationId: redirectShare
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ShortCode'
+      responses:
+        '302':
+          description: Redirect to the original URL
+          headers:
+            Location:
+              description: Original destination URL
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              description: Redirect caching policy
+              schema:
+                type: string
+                example: no-store
+        '404':
+          description: Short code not found or expired
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notFound:
+                  value:
+                    success: false
+                    errors:
+                      - code: "900404"
+                        entity: url
+                        cause: Short url not found or expired
+
+  /health:
+    get:
+      tags: [Operations]
+      summary: Health check
+      description: |
+        Returns service health. HTTP 200 when PostgreSQL is reachable (`UP` or `DEGRADED` when Redis is down).
+        Returns HTTP 503 when PostgreSQL is down.
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service is up or degraded (cache unavailable but DB reachable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                up:
+                  value:
+                    status: UP
+                    database: UP
+                    cache: UP
+                degraded:
+                  value:
+                    status: DEGRADED
+                    database: UP
+                    cache: DOWN
+        '503':
+          description: Service is down (database unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                down:
+                  value:
+                    status: DOWN
+                    database: DOWN
+                    cache: UP
+
+  /metrics:
+    get:
+      tags: [Operations]
+      summary: Prometheus metrics
+      description: |
+        Exposes Prometheus text-format metrics. Public in the local stack for scraping;
+        keep internal or protect at the edge in production.
+      operationId: metrics
+      security: []
+      responses:
+        '200':
+          description: Prometheus metrics payload
+          content:
+            text/plain:
+              schema:
+                type: string
+              examples:
+                sample:
+                  summary: Example excerpt
+                  value: |
+                    # HELP http_server_requests_total
+                    # TYPE http_server_requests_total counter
+                    http_server_requests_total{method="GET",route="/health",status="200",outcome="SUCCESS"} 1
+
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+      description: Basic auth for write endpoints. Default local credentials are admin/admin.
+
+  parameters:
+    ShortCode:
+      name: id
+      in: path
+      required: true
+      description: Generated short code (e.g. `aB12Z9`).
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9_-]{4,32}$'
+      example: aB12Z9
+
+  schemas:
+    GenerateRequest:
+      type: object
+      required: [url]
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 1024
+          description: Absolute destination URL. Must use `http` or `https`, include a host, and contain no user-info.
+          example: https://example.com/a/very/long/path?query=value
+
+    GenerateResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [short_url]
+          properties:
+            short_url:
+              type: string
+              format: uri
+              example: http://localhost:8080/aB12Z9
+
+    ErrorResponse:
+      type: object
+      required: [success, errors]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        errors:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ErrorItem'
+
+    ErrorItem:
+      type: object
+      required: [code, entity, cause]
+      properties:
+        code:
+          type: string
+          description: Stable application error code.
+          example: "900400"
+        entity:
+          type: string
+          description: Domain/entity the error relates to.
+          example: url
+        cause:
+          type: string
+          description: Human-readable error cause.
+          example: Invalid url format
+
+    HealthResponse:
+      type: object
+      required: [status, database, cache]
+      properties:
+        status:
+          type: string
+          enum: [UP, DEGRADED, DOWN]
+        database:
+          type: string
+          enum: [UP, DOWN]
+        cache:
+          type: string
+          enum: [UP, DOWN]
