@@ -1,6 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiBaseUrl, fetchHealth, generateShortUrl } from "./api";
 import {
+  dateLocale,
+  detectLanguage,
+  isLanguage,
+  messages,
+  type HealthState,
+  type Language,
+} from "./i18n";
+import {
   IconAlert,
   IconArrowRight,
   IconCheck,
@@ -8,8 +16,11 @@ import {
   IconClock,
   IconCopy,
   IconExternal,
+  IconGlobe,
   IconLink,
   IconLock,
+  IconMoon,
+  IconSun,
   IconTrash,
 } from "./icons";
 import type { Health, ShortLink } from "./types";
@@ -17,22 +28,16 @@ import type { Health, ShortLink } from "./types";
 const RECENT_KEY = "snip.recent.v1";
 const AUTH_USER_KEY = "snip.auth.username";
 const AUTH_PASS_KEY = "snip.auth.password";
+const THEME_KEY = "snip.theme";
+const LANGUAGE_KEY = "snip.lang";
 const DEFAULT_USERNAME = import.meta.env.VITE_DEFAULT_AUTH_USERNAME ?? "admin";
 const DEFAULT_PASSWORD = import.meta.env.VITE_DEFAULT_AUTH_PASSWORD ?? "admin";
 const URL_TTL_DAYS = (() => {
   const parsed = Number(import.meta.env.VITE_URL_TTL_DAYS);
   return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 30;
 })();
-const URL_TTL_DAYS_LABEL = `${URL_TTL_DAYS} ${URL_TTL_DAYS === 1 ? "day" : "days"}`;
 
-type HealthState = "checking" | "online" | "degraded" | "offline";
-
-const healthCopy: Record<HealthState, string> = {
-  checking: "Checking API",
-  online: "API online",
-  degraded: "Cache degraded",
-  offline: "API offline",
-};
+type Theme = "light" | "dark";
 
 function readSession(key: string): string | null {
   try {
@@ -48,6 +53,42 @@ function writeSession(key: string, value: string) {
   } catch {
     // Storage may be blocked in private browsing; the form still works.
   }
+}
+
+function readLocal(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeLocal(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Preferences are a convenience; the UI still works without storage.
+  }
+}
+
+function initialTheme(): Theme {
+  // index.html sets data-theme before paint to avoid a flash of the wrong theme.
+  const fromDocument = document.documentElement.dataset.theme;
+  if (fromDocument === "light" || fromDocument === "dark") {
+    return fromDocument;
+  }
+  const stored = readLocal(THEME_KEY);
+  if (stored === "light" || stored === "dark") {
+    return stored;
+  }
+  return window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+}
+
+function initialLanguage(): Language {
+  const stored = readLocal(LANGUAGE_KEY);
+  return isLanguage(stored) ? stored : detectLanguage();
 }
 
 function loadRecent(): ShortLink[] {
@@ -98,11 +139,11 @@ function normalizeInput(value: string): string {
   return `https://${trimmed}`;
 }
 
-function expiryDate(createdAt: string): string {
+function expiryDate(createdAt: string, locale: string): string {
   const expiresAt = new Date(
     new Date(createdAt).getTime() + URL_TTL_DAYS * 24 * 60 * 60 * 1000,
   );
-  return expiresAt.toLocaleDateString(undefined, {
+  return expiresAt.toLocaleDateString(locale, {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -110,6 +151,8 @@ function expiryDate(createdAt: string): string {
 }
 
 export default function App() {
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const [url, setUrl] = useState("");
   const [username, setUsername] = useState(
     () => readSession(AUTH_USER_KEY) ?? DEFAULT_USERNAME,
@@ -124,6 +167,36 @@ export default function App() {
   const [recent, setRecent] = useState<ShortLink[]>(loadRecent);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [healthState, setHealthState] = useState<HealthState>("checking");
+
+  const copy = messages[language];
+  const ttlLabel = copy.ttl(URL_TTL_DAYS);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    themeColor?.setAttribute(
+      "content",
+      theme === "light" ? "#f4f5fb" : "#080b14",
+    );
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = copy.meta.title;
+    const description = document.querySelector('meta[name="description"]');
+    description?.setAttribute("content", copy.meta.description);
+  }, [language, copy]);
+
+  function chooseTheme(next: Theme) {
+    setTheme(next);
+    writeLocal(THEME_KEY, next);
+  }
+
+  function chooseLanguage(next: Language) {
+    setLanguage(next);
+    writeLocal(LANGUAGE_KEY, next);
+  }
 
   useEffect(() => {
     writeSession(AUTH_USER_KEY, username);
@@ -185,7 +258,7 @@ export default function App() {
     saveRecent([]);
   }
 
-  async function copy(value: string) {
+  async function copyShortLink(value: string) {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedUrl(value);
@@ -193,7 +266,7 @@ export default function App() {
         setCopiedUrl((current) => (current === value ? null : current));
       }, 1_800);
     } catch {
-      window.prompt("Copy this link", value);
+      window.prompt(copy.errors.copy, value);
     }
   }
 
@@ -202,7 +275,7 @@ export default function App() {
     const destination = normalizeInput(url);
 
     if (!destination) {
-      setError("Paste a destination URL first.");
+      setError(copy.errors.empty);
       return;
     }
 
@@ -227,14 +300,12 @@ export default function App() {
       if (caught instanceof ApiError) {
         if (caught.status === 401) {
           setShowAuth(true);
-          setError("Unauthorized. Check the API credentials below.");
+          setError(copy.errors.unauthorized);
         } else {
           setError(caught.errors[0]?.cause ?? caught.message);
         }
       } else {
-        setError(
-          `Could not reach the API at ${apiBaseUrl()}. Is the Docker stack running?`,
-        );
+        setError(copy.errors.unreachable(apiBaseUrl()));
       }
     } finally {
       setLoading(false);
@@ -248,7 +319,7 @@ export default function App() {
       <div className="grid-overlay" aria-hidden="true" />
 
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Snip home">
+        <a className="brand" href="/" aria-label={copy.brandHome}>
           <span className="brand-mark">
             <IconLink size={18} />
           </span>
@@ -256,9 +327,51 @@ export default function App() {
             snip<span>.</span>
           </span>
         </a>
-        <div className={`status status-${healthState}`} role="status">
-          <span className="status-dot" />
-          {healthCopy[healthState]}
+        <div className="topbar-actions">
+          <div
+            className="segmented"
+            role="group"
+            aria-label={copy.controls.theme}
+          >
+            <button
+              className="segmented-button"
+              type="button"
+              aria-pressed={theme === "light"}
+              aria-label={copy.controls.light}
+              title={copy.controls.light}
+              onClick={() => chooseTheme("light")}
+            >
+              <IconSun size={16} />
+            </button>
+            <button
+              className="segmented-button"
+              type="button"
+              aria-pressed={theme === "dark"}
+              aria-label={copy.controls.dark}
+              title={copy.controls.dark}
+              onClick={() => chooseTheme("dark")}
+            >
+              <IconMoon size={16} />
+            </button>
+          </div>
+          <label className="language-control">
+            <IconGlobe size={15} />
+            <span className="visually-hidden">{copy.controls.language}</span>
+            <select
+              value={language}
+              onChange={(event) =>
+                chooseLanguage(event.target.value === "id" ? "id" : "en")
+              }
+            >
+              <option value="en">English</option>
+              <option value="id">Bahasa Indonesia</option>
+            </select>
+            <IconChevron size={14} className="language-chevron" />
+          </label>
+          <div className={`status status-${healthState}`} role="status">
+            <span className="status-dot" />
+            {copy.health[healthState]}
+          </div>
         </div>
       </header>
 
@@ -266,24 +379,21 @@ export default function App() {
         <section className="hero">
           <p className="eyebrow">
             <span className="eyebrow-dot" />
-            Local-first URL shortener
+            {copy.hero.eyebrow}
           </p>
           <h1>
-            Long links,
+            {copy.hero.line1}
             <br />
-            <span>beautifully short.</span>
+            <span>{copy.hero.highlight}</span>
           </h1>
-          <p className="lede">
-            Turn any public URL into a tidy six-character link. Every link
-            expires after {URL_TTL_DAYS_LABEL}, automatically.
-          </p>
+          <p className="lede">{copy.hero.lede(ttlLabel)}</p>
         </section>
 
         <section className="panel">
           <form className="shorten-form" onSubmit={handleSubmit}>
             <div className="field-head">
-              <label htmlFor="destination">Destination URL</label>
-              <span className="field-meta">HTTP / HTTPS</span>
+              <label htmlFor="destination">{copy.form.destination}</label>
+              <span className="field-meta">{copy.form.meta}</span>
             </div>
             <div className={`input-row ${error ? "input-row-error" : ""}`}>
               <span className="input-icon">
@@ -311,19 +421,18 @@ export default function App() {
                 {loading ? (
                   <>
                     <span className="spinner" aria-hidden="true" />
-                    Shortening
+                    {copy.form.shortening}
                   </>
                 ) : (
                   <>
-                    Shorten
+                    {copy.form.submit}
                     <IconArrowRight size={18} />
                   </>
                 )}
               </button>
             </div>
             <p id="url-hint" className="hint">
-              Public links only. The destination is validated and the short link
-              expires in {URL_TTL_DAYS_LABEL}.
+              {copy.form.hint(ttlLabel)}
             </p>
           </form>
 
@@ -339,11 +448,13 @@ export default function App() {
               <div className="result-top">
                 <span className="result-badge">
                   <IconCheck size={14} />
-                  Link ready
+                  {copy.result.ready}
                 </span>
                 <span className="result-expiry">
                   <IconClock size={14} />
-                  Expires {expiryDate(result.createdAt)}
+                  {copy.result.expires(
+                    expiryDate(result.createdAt, dateLocale(language)),
+                  )}
                 </span>
               </div>
 
@@ -363,14 +474,16 @@ export default function App() {
                 <button
                   className="secondary-button"
                   type="button"
-                  onClick={() => void copy(result.shortUrl)}
+                  onClick={() => void copyShortLink(result.shortUrl)}
                 >
                   {copiedUrl === result.shortUrl ? (
                     <IconCheck size={17} />
                   ) : (
                     <IconCopy size={17} />
                   )}
-                  {copiedUrl === result.shortUrl ? "Copied" : "Copy link"}
+                  {copiedUrl === result.shortUrl
+                    ? copy.result.copied
+                    : copy.result.copy}
                 </button>
                 <a
                   className="ghost-button"
@@ -378,7 +491,7 @@ export default function App() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open link
+                  {copy.result.open}
                   <IconExternal size={16} />
                 </a>
               </div>
@@ -396,10 +509,10 @@ export default function App() {
                 <IconLock size={17} />
               </span>
               <span className="auth-copy">
-                <span>API credentials</span>
-                <span className="auth-sub">Basic auth for POST /v1/generate</span>
+                <span>{copy.auth.title}</span>
+                <span className="auth-sub">{copy.auth.sub}</span>
               </span>
-              <span className="auth-user">{username || "not set"}</span>
+              <span className="auth-user">{username || copy.auth.notSet}</span>
               <IconChevron
                 size={17}
                 className={`chevron ${showAuth ? "chevron-open" : ""}`}
@@ -410,7 +523,7 @@ export default function App() {
               <div className="auth-panel">
                 <div className="auth-fields">
                   <div className="field">
-                    <label htmlFor="username">Username</label>
+                    <label htmlFor="username">{copy.auth.username}</label>
                     <input
                       id="username"
                       value={username}
@@ -419,7 +532,7 @@ export default function App() {
                     />
                   </div>
                   <div className="field">
-                    <label htmlFor="password">Password</label>
+                    <label htmlFor="password">{copy.auth.password}</label>
                     <input
                       id="password"
                       type="password"
@@ -430,7 +543,7 @@ export default function App() {
                   </div>
                 </div>
                 <p className="auth-note">
-                  Kept in this browser session only. API:{" "}
+                  {copy.auth.note}
                   <code>{apiBaseUrl()}</code>
                 </p>
               </div>
@@ -442,11 +555,11 @@ export default function App() {
           <section className="recent">
             <div className="recent-head">
               <div>
-                <p className="section-kicker">This browser</p>
-                <h2>Recent links</h2>
+                <p className="section-kicker">{copy.recent.kicker}</p>
+                <h2>{copy.recent.title}</h2>
               </div>
               <button className="text-button" type="button" onClick={clearRecent}>
-                Clear all
+                {copy.recent.clear}
               </button>
             </div>
 
@@ -469,8 +582,8 @@ export default function App() {
                   <div className="recent-actions">
                     <button
                       type="button"
-                      onClick={() => void copy(link.shortUrl)}
-                      aria-label={`Copy ${link.shortUrl}`}
+                      onClick={() => void copyShortLink(link.shortUrl)}
+                      aria-label={copy.aria.copy(link.shortUrl)}
                     >
                       {copiedUrl === link.shortUrl ? (
                         <IconCheck size={16} />
@@ -482,14 +595,14 @@ export default function App() {
                       href={link.shortUrl}
                       target="_blank"
                       rel="noreferrer"
-                      aria-label={`Open ${link.shortUrl}`}
+                      aria-label={copy.aria.open(link.shortUrl)}
                     >
                       <IconExternal size={16} />
                     </a>
                     <button
                       type="button"
                       onClick={() => removeRecent(link.shortUrl)}
-                      aria-label={`Remove ${link.shortUrl}`}
+                      aria-label={copy.aria.remove(link.shortUrl)}
                     >
                       <IconTrash size={16} />
                     </button>
@@ -502,9 +615,9 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        <span>Snip runs locally with Spark, PostgreSQL and Redis.</span>
+        <span>{copy.footer.local}</span>
         <span className="footer-dot" />
-        <span>302 redirects · {URL_TTL_DAYS}-day retention</span>
+        <span>{copy.footer.retention(URL_TTL_DAYS)}</span>
       </footer>
     </div>
   );

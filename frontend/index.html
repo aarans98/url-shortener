@@ -4,6 +4,43 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#080b14" />
+    <script>
+      // Apply the saved theme/language before paint to avoid a flash.
+      (function () {
+        var root = document.documentElement;
+        var theme;
+        var language;
+        try {
+          var storedTheme = localStorage.getItem("snip.theme");
+          theme =
+            storedTheme === "light" || storedTheme === "dark"
+              ? storedTheme
+              : window.matchMedia("(prefers-color-scheme: light)").matches
+                ? "light"
+                : "dark";
+          var storedLanguage = localStorage.getItem("snip.lang");
+          language =
+            storedLanguage === "en" || storedLanguage === "id"
+              ? storedLanguage
+              : (navigator.language || "en").toLowerCase().indexOf("id") === 0
+                ? "id"
+                : "en";
+        } catch (error) {
+          theme = "dark";
+          language = "en";
+        }
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        root.lang = language;
+        var themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) {
+          themeColor.setAttribute(
+            "content",
+            theme === "light" ? "#f4f5fb" : "#080b14",
+          );
+        }
+      })();
+    </script>
     <meta
       name="description"
       content="Snip is a local-first URL shortener with six-character links that expire after 30 days."

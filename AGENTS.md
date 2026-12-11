@@ -2,7 +2,7 @@
 
 ## Project map
 - `backend/`: Java 17 / Maven API (Spark Java 2.9.4, JDBI SqlObject, Flyway, PostgreSQL, Redis/Jedis, Micrometer). Entry point `com.urlshortener.App`; flow is `App -> ServerFactory` (dependency wiring) `-> Server` (routes/filters). Metrics live in `com.urlshortener.metrics`; shaded jar: `backend/target/url-shortener-api.jar`.
-- `frontend/`: React 18 + TypeScript + Vite UI; production image builds static assets then serves them via nginx. Main files: `frontend/src/App.tsx`, `api.ts`, `styles.css`.
+- `frontend/`: React 18 + TypeScript + Vite UI; production image builds static assets then serves them via nginx. Main files: `frontend/src/App.tsx`, `api.ts`, `i18n.ts` (EN/ID copy), `styles.css` (light/dark CSS variables).
 - `docker-compose.yml`: local stack (`postgres`, `redis`, `api`, `web`, `prometheus`, `loki`, `tempo`, `promtail`, `grafana`). `monitoring/`: Prometheus scrape config, Loki/Promtail/Tempo config, and Grafana provisioning/dashboard JSON. `scripts/smoke-test.sh`: end-to-end API smoke test; `scripts/simulate-traffic.sh`: local dashboard traffic generator.
 - Dashboards (host port `3001`): API `http://localhost:3001/d/url-shortener-api/url-shortener-api-observability`, logs & traces `http://localhost:3001/d/url-shortener-logs/url-shortener-logs-and-traces`, log explorer `http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer`. The log explorer dashboard is a summary/landing that deep-links into Grafana Logs Drilldown at `/a/grafana-lokiexplore-app/explore?var-ds=loki`, the bundled Kibana-style search/filter/field explorer (an app plugin, not provisionable).
 - `docs/`: API contract (`api.md`), runbook (`operations.md`), design (`system-design.md`), static UI preview (`preview/index.html`).
