@@ -4,6 +4,7 @@ import com.urlshortener.config.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;
+import com.urlshortener.filter.RateLimitFilter;
 import com.urlshortener.logging.RequestLoggingFilter;
 import com.urlshortener.metrics.HttpMetricsFilter;
 import com.urlshortener.metrics.HttpRoutes;
@@ -48,6 +49,7 @@ public final class Server implements AutoCloseable {
     private final UrlController urlController;
     private final HealthController healthController;
     private final AuthFilter authFilter;
+    private final RateLimitFilter rateLimitFilter;
     private final CacheStore cacheStore;
     private final HikariDataSource dataSource;
     private final ExpiredUrlCleanupJob cleanupJob;
@@ -60,6 +62,7 @@ public final class Server implements AutoCloseable {
             UrlController urlController,
             HealthController healthController,
             AuthFilter authFilter,
+            RateLimitFilter rateLimitFilter,
             CacheStore cacheStore,
             HikariDataSource dataSource,
             ExpiredUrlCleanupJob cleanupJob,
@@ -70,11 +73,29 @@ public final class Server implements AutoCloseable {
         this.urlController = urlController;
         this.healthController = healthController;
         this.authFilter = authFilter;
+        this.rateLimitFilter = rateLimitFilter;
         this.cacheStore = cacheStore;
         this.dataSource = dataSource;
         this.cleanupJob = cleanupJob;
         this.instrumentation = instrumentation;
         this.metricsRuntime = metricsRuntime;
+    }
+
+    // Backward-compatible constructor (no rate limit filter).
+    public Server(
+            AppConfig config,
+            UrlController urlController,
+            HealthController healthController,
+            AuthFilter authFilter,
+            CacheStore cacheStore,
+            HikariDataSource dataSource,
+            ExpiredUrlCleanupJob cleanupJob,
+            InstrumentationService instrumentation,
+            MetricsRegistryFactory.MetricsRuntime metricsRuntime
+    ) {
+        this(config, urlController, healthController, authFilter,
+                new RateLimitFilter(config, instrumentation),
+                cacheStore, dataSource, cleanupJob, instrumentation, metricsRuntime);
     }
 
     public void start() {
@@ -109,8 +130,8 @@ public final class Server implements AutoCloseable {
 
     private void configureRoutes() {
         path("/v1", () -> {
-            // Authentication applies to writes only. Redirects stay public so
-            // a browser click works without custom headers.
+            // Rate limit then authenticate writes. Redirects stay public.
+            before("/generate", rateLimitFilter);
             before("/generate", authFilter);
             post("/generate", urlController::generate);
 

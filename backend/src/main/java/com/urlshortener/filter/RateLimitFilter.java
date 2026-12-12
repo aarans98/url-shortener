@@ -1,0 +1,131 @@
+package com.urlshortener.filter;
+
+import com.urlshortener.config.AppConfig;
+import com.urlshortener.metrics.HttpRoutes;
+import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.model.ApiException;
+import com.urlshortener.util.ErrorUtils;
+import com.urlshortener.util.ErrorWriter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import spark.Filter;
+import spark.Request;
+import spark.Response;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static spark.Spark.halt;
+
+/**
+ * Simple per-instance fixed-window rate limiter for write endpoints.
+ *
+ * <p>Configured by environment variables (no dashboard). This protects a single API
+ * instance; multi-replica deployments should use a shared limiter (for example Redis).</p>
+ */
+public final class RateLimitFilter implements Filter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(RateLimitFilter.class);
+
+    private final boolean enabled;
+    private final int maxRequests;
+    private final long windowMillis;
+    private final InstrumentationService instrumentation;
+    private final Clock clock;
+    private final Map<String, Window> windows = new ConcurrentHashMap<>();
+
+    public RateLimitFilter(AppConfig config, InstrumentationService instrumentation) {
+        this(config.rateLimitEnabled(), config.rateLimitGenerateRequests(), config.rateLimitWindowSeconds(), instrumentation, Clock.systemUTC());
+    }
+
+    RateLimitFilter(boolean enabled, int maxRequests, int windowSeconds, InstrumentationService instrumentation, Clock clock) {
+        this.enabled = enabled;
+        this.maxRequests = maxRequests;
+        this.windowMillis = windowSeconds * 1000L;
+        this.instrumentation = instrumentation;
+        this.clock = clock;
+    }
+
+    @Override
+    public void handle(Request request, Response response) {
+        if (!enabled || "OPTIONS".equalsIgnoreCase(request.requestMethod())) {
+            return;
+        }
+
+        long now = clock.millis();
+        String key = key(request);
+        Window window = windows.compute(key, (k, existing) -> {
+            if (existing == null || now - existing.windowStartMs >= windowMillis) {
+                return new Window(now);
+            }
+            return existing;
+        });
+        int count = window.count.incrementAndGet();
+
+        long resetInSeconds = Math.max(1, ((window.windowStartMs + windowMillis) - now + 999) / 1000);
+        response.header("X-RateLimit-Limit", String.valueOf(maxRequests));
+        response.header("X-RateLimit-Remaining", String.valueOf(Math.max(0, maxRequests - count)));
+        response.header("X-RateLimit-Reset", String.valueOf(resetInSeconds));
+
+        if (count > maxRequests) {
+            ApiException error = ErrorUtils.rateLimitExceeded();
+            LOGGER.warn("Rate limit exceeded route={} key={}", HttpRoutes.normalize(request.pathInfo()), safeKey(key));
+            instrumentation.httpRequestFailed(
+                    request.requestMethod(),
+                    HttpRoutes.normalize(request.pathInfo()),
+                    error.status(),
+                    error.code(),
+                    error.entity(),
+                    error.reason()
+            );
+            response.type("application/json");
+            response.header("Retry-After", String.valueOf(resetInSeconds));
+            halt(error.status(), ErrorWriter.body(error));
+        }
+    }
+
+    // Visible for tests/maintenance; keeps map bounded for long-running instances.
+    void cleanupExpired() {
+        long now = clock.millis();
+        windows.entrySet().removeIf(entry -> now - entry.getValue().windowStartMs >= windowMillis * 2);
+    }
+
+    private String key(Request request) {
+        String user = username(request.headers("Authorization"));
+        String ip = request.ip() == null ? "unknown" : request.ip();
+        return user + "|" + ip;
+    }
+
+    private static String username(String authorization) {
+        if (authorization == null || !authorization.regionMatches(true, 0, "Basic ", 0, 6)) {
+            return "anonymous";
+        }
+        try {
+            String decoded = new String(Base64.getDecoder().decode(authorization.substring(6).trim()), StandardCharsets.UTF_8);
+            int idx = decoded.indexOf(':');
+            return idx >= 0 ? decoded.substring(0, idx) : "anonymous";
+        } catch (IllegalArgumentException e) {
+            return "anonymous";
+        }
+    }
+
+    private static String safeKey(String key) {
+        // avoid logging raw ip+username in a noisy way; keep it coarse
+        int sep = key.indexOf('|');
+        String user = sep >= 0 ? key.substring(0, sep) : "anonymous";
+        return "user=" + (user.isBlank() ? "anonymous" : user);
+    }
+
+    private static final class Window {
+        private final long windowStartMs;
+        private final AtomicInteger count = new AtomicInteger(0);
+
+        private Window(long windowStartMs) {
+            this.windowStartMs = windowStartMs;
+        }
+    }
+}

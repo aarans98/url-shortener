@@ -41,6 +41,7 @@ class UrlServiceTest {
         ).installPlugin(new SqlObjectPlugin());
 
         jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE IF EXISTS url_generation_idempotency");
             handle.execute("DROP TABLE IF EXISTS urls");
             handle.execute("""
                     CREATE TABLE urls (
@@ -49,6 +50,16 @@ class UrlServiceTest {
                         actual_url VARCHAR(1024) NOT NULL,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
                         expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    )
+                    """);
+            handle.execute("""
+                    CREATE TABLE url_generation_idempotency (
+                        principal VARCHAR(128) NOT NULL,
+                        idempotency_key VARCHAR(128) NOT NULL,
+                        request_hash VARCHAR(64) NOT NULL,
+                        short_code VARCHAR(6) NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        CONSTRAINT pk_url_generation_idempotency PRIMARY KEY (principal, idempotency_key)
                     )
                     """);
         });
@@ -79,6 +90,35 @@ class UrlServiceTest {
         assertThat(cache.values).containsEntry(CacheKey.forShortCode("C00001"), "https://example.com/a/long/path");
         assertThat(cache.lastTtl).isEqualTo(Duration.ofDays(30));
         assertThat(persistence.findActiveByShortCode("C00001")).isPresent();
+    }
+
+    @Test
+    void reusesTheSameCodeForTheSameIdempotencyKeyAndRequest() {
+        UrlService service = service(new ShortCodeGenerator() {
+            private final AtomicInteger counter = new AtomicInteger();
+            @Override public String nextCode() { return String.format("I%05d", counter.incrementAndGet()); }
+        });
+
+        String first = service.generate("https://example.com/same", "admin", "idem-1");
+        String second = service.generate("https://example.com/same", "admin", "idem-1");
+
+        assertThat(first).isEqualTo(second).isEqualTo(BASE_URL + "/I00001");
+        assertThat(persistence.findActiveByShortCode("I00001")).isPresent();
+        assertThat(persistence.findActiveByShortCode("I00002")).isEmpty();
+    }
+
+    @Test
+    void rejectsIdempotencyKeyReuseWithDifferentRequest() {
+        UrlService service = service(new ShortCodeGenerator() {
+            private final AtomicInteger counter = new AtomicInteger();
+            @Override public String nextCode() { return String.format("J%05d", counter.incrementAndGet()); }
+        });
+
+        service.generate("https://example.com/one", "admin", "idem-2");
+
+        assertThatThrownBy(() -> service.generate("https://example.com/two", "admin", "idem-2"))
+                .isInstanceOf(com.urlshortener.model.ApiException.class)
+                .satisfies(e -> assertThat(((com.urlshortener.model.ApiException) e).status()).isEqualTo(409));
     }
 
     @Test

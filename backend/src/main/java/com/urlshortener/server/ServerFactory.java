@@ -64,9 +64,10 @@ public final class ServerFactory {
                         Clock.systemUTC()
                 );
 
-                UrlController urlController = new UrlController(urlService);
+                UrlController urlController = new UrlController(urlService, config);
                 HealthController healthController = new HealthController(persistence, cache);
                 AuthFilter authFilter = new AuthFilter(config, instrumentation);
+                com.urlshortener.filter.RateLimitFilter rateLimitFilter = new com.urlshortener.filter.RateLimitFilter(config, instrumentation);
                 ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config, instrumentation);
 
                 return new Server(
@@ -74,6 +75,7 @@ public final class ServerFactory {
                         urlController,
                         healthController,
                         authFilter,
+                        rateLimitFilter,
                         cache,
                         dataSource,
                         cleanupJob,

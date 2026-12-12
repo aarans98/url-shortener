@@ -37,6 +37,22 @@ public final class ErrorUtils {
         return new ApiException(404, "900404", "route", "Route not found");
     }
 
+    public static ApiException rateLimitExceeded() {
+        return new ApiException(429, "900429", "rate_limit", "Too many requests");
+    }
+
+    public static ApiException payloadTooLarge() {
+        return new ApiException(413, "900413", "request", "Request body too large");
+    }
+
+    public static ApiException invalidIdempotencyKey() {
+        return new ApiException(400, "902400", "idempotency_key", "Invalid Idempotency-Key");
+    }
+
+    public static ApiException idempotencyConflict() {
+        return new ApiException(409, "900409", "idempotency_key", "Idempotency-Key reuse with different request");
+    }
+
     public static ApiException internalServerError() {
         return new ApiException(500, "900500", "internal", "Internal server error");
     }

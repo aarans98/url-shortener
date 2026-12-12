@@ -30,6 +30,7 @@ class ExpiredUrlCleanupJobTest {
         ).installPlugin(new SqlObjectPlugin());
 
         jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE IF EXISTS url_generation_idempotency");
             handle.execute("DROP TABLE IF EXISTS urls");
             handle.execute("""
                     CREATE TABLE urls (
@@ -38,6 +39,16 @@ class ExpiredUrlCleanupJobTest {
                         actual_url VARCHAR(1024) NOT NULL,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
                         expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    )
+                    """);
+            handle.execute("""
+                    CREATE TABLE url_generation_idempotency (
+                        principal VARCHAR(128) NOT NULL,
+                        idempotency_key VARCHAR(128) NOT NULL,
+                        request_hash VARCHAR(64) NOT NULL,
+                        short_code VARCHAR(6) NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        CONSTRAINT pk_url_generation_idempotency PRIMARY KEY (principal, idempotency_key)
                     )
                     """);
         });
@@ -70,6 +81,24 @@ class ExpiredUrlCleanupJobTest {
 
         // 100 batches of one row each, leaving one row for the next run.
         assertThat(rowCount()).isEqualTo(1);
+    }
+
+    @Test
+    void deletesIdempotencyKeysPastTheRetentionWindow() {
+        Instant old = Instant.now().minus(31, ChronoUnit.DAYS);
+        Instant current = Instant.now();
+        persistence.insertIdempotent(
+                "admin", "old-key", "hash-old", "OldId1", "https://example.com/old",
+                old, old.plus(30, ChronoUnit.DAYS));
+        persistence.insertIdempotent(
+                "admin", "new-key", "hash-new", "NewId1", "https://example.com/new",
+                current, current.plus(30, ChronoUnit.DAYS));
+
+        ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(persistence, config(false, 10));
+        job.runCleanupNow();
+        job.close();
+
+        assertThat(idempotencyCount()).isEqualTo(1);
     }
 
     @Test
@@ -160,6 +189,13 @@ class ExpiredUrlCleanupJobTest {
     private int rowCount() {
         return jdbi.withHandle(handle ->
                 handle.createQuery("SELECT COUNT(*) FROM urls").mapTo(Integer.class).one());
+    }
+
+    private int idempotencyCount() {
+        return jdbi.withHandle(handle ->
+                handle.createQuery("SELECT COUNT(*) FROM url_generation_idempotency")
+                        .mapTo(Integer.class)
+                        .one());
     }
 
     private static double cleanupRuns(SimpleMeterRegistry registry, String result) {

@@ -6,6 +6,8 @@ import com.urlshortener.repository.UrlPersistence;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +28,7 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
 
     private final UrlPersistence persistence;
     private final int batchSize;
+    private final int urlTtlDays;
     private final InstrumentationService instrumentation;
     private final ScheduledExecutorService scheduler;
 
@@ -40,6 +43,7 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
     ) {
         this.persistence = persistence;
         this.batchSize = config.cleanupBatchSize();
+        this.urlTtlDays = config.urlTtlDays();
         this.instrumentation = instrumentation;
 
         if (!config.cleanupEnabled()) {
@@ -80,6 +84,15 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
             if (totalDeleted > 0) {
                 LOGGER.info("Cleanup deleted {} expired urls in {} batch(es)", totalDeleted, batches);
             }
+
+            // Idempotency keys are only useful while their URL is alive; after
+            // the retention window a replay would return a dead short code.
+            Instant cutoff = Instant.now().minus(urlTtlDays, ChronoUnit.DAYS);
+            int deletedIdempotency = persistence.deleteExpiredIdempotency(cutoff);
+            if (deletedIdempotency > 0) {
+                LOGGER.info("Cleanup deleted {} expired idempotency keys", deletedIdempotency);
+            }
+
             instrumentation.cleanupRun(totalDeleted, false);
         } catch (RuntimeException exception) {
             LOGGER.error("Expired URL cleanup failed", exception);

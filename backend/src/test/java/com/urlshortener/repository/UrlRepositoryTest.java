@@ -29,6 +29,7 @@ class UrlRepositoryTest {
         ).installPlugin(new SqlObjectPlugin());
 
         jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE IF EXISTS url_generation_idempotency");
             handle.execute("DROP TABLE IF EXISTS urls");
             handle.execute("""
                     CREATE TABLE urls (
@@ -37,6 +38,16 @@ class UrlRepositoryTest {
                         actual_url VARCHAR(1024) NOT NULL,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
                         expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+                    )
+                    """);
+            handle.execute("""
+                    CREATE TABLE url_generation_idempotency (
+                        principal VARCHAR(128) NOT NULL,
+                        idempotency_key VARCHAR(128) NOT NULL,
+                        request_hash VARCHAR(64) NOT NULL,
+                        short_code VARCHAR(6) NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+                        CONSTRAINT pk_url_generation_idempotency PRIMARY KEY (principal, idempotency_key)
                     )
                     """);
         });

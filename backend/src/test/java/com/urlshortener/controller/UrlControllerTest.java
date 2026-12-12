@@ -1,16 +1,19 @@
 package com.urlshortener.controller;
 
+import com.urlshortener.config.AppConfig;
 import com.urlshortener.model.ApiException;
 import org.junit.jupiter.api.Test;
 import spark.Request;
 import spark.Response;
+
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UrlControllerTest {
 
-    private final UrlController controller = new UrlController(null);
+    private final UrlController controller = new UrlController(null, AppConfig.fromMap(Map.of()));
 
     @Test
     void rejectsNullAndBlankBodiesBeforeCallingTheService() {

@@ -33,6 +33,10 @@ class AppConfigTest {
         assertThat(config.cleanupBatchSize()).isEqualTo(1_000);
         assertThat(config.shortCodeLength()).isEqualTo(6);
         assertThat(config.shortCodeMaxAttempts()).isEqualTo(5);
+        assertThat(config.rateLimitEnabled()).isTrue();
+        assertThat(config.rateLimitGenerateRequests()).isEqualTo(30);
+        assertThat(config.rateLimitWindowSeconds()).isEqualTo(60);
+        assertThat(config.maxRequestBodyBytes()).isEqualTo(8_192);
     }
 
     @Test

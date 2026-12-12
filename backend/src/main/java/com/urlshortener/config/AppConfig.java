@@ -27,7 +27,11 @@ public record AppConfig(
         int cleanupIntervalMinutes,
         int cleanupBatchSize,
         int shortCodeLength,
-        int shortCodeMaxAttempts
+        int shortCodeMaxAttempts,
+        boolean rateLimitEnabled,
+        int rateLimitGenerateRequests,
+        int rateLimitWindowSeconds,
+        int maxRequestBodyBytes
 ) {
 
     public AppConfig {
@@ -47,8 +51,41 @@ public record AppConfig(
         requireRange("CLEANUP_BATCH_SIZE", cleanupBatchSize, 1, 100_000);
         requireRange("SHORT_CODE_LENGTH", shortCodeLength, 4, 6);
         requireRange("SHORT_CODE_MAX_ATTEMPTS", shortCodeMaxAttempts, 1, 20);
+        requireRange("RATE_LIMIT_GENERATE_REQUESTS", rateLimitGenerateRequests, 1, 10_000);
+        requireRange("RATE_LIMIT_WINDOW_SECONDS", rateLimitWindowSeconds, 1, 86_400);
+        requireRange("MAX_REQUEST_BODY_BYTES", maxRequestBodyBytes, 256, 1_048_576);
         publicBaseUrl = stripTrailingSlash(publicBaseUrl);
         corsAllowedOrigin = stripTrailingSlash(corsAllowedOrigin);
+    }
+
+    /**
+     * Backward-compatible constructor for existing call sites/tests before rate limiting/body limit fields existed.
+     */
+    public AppConfig(
+            int port,
+            String databaseUrl,
+            String databaseUser,
+            String databasePassword,
+            int databasePoolSize,
+            String redisHost,
+            int redisPort,
+            String redisPassword,
+            int redisTimeoutMs,
+            String basicAuthUsername,
+            String basicAuthPassword,
+            String publicBaseUrl,
+            int urlTtlDays,
+            String corsAllowedOrigin,
+            boolean cleanupEnabled,
+            int cleanupIntervalMinutes,
+            int cleanupBatchSize,
+            int shortCodeLength,
+            int shortCodeMaxAttempts
+    ) {
+        this(port, databaseUrl, databaseUser, databasePassword, databasePoolSize, redisHost, redisPort, redisPassword,
+                redisTimeoutMs, basicAuthUsername, basicAuthPassword, publicBaseUrl, urlTtlDays, corsAllowedOrigin,
+                cleanupEnabled, cleanupIntervalMinutes, cleanupBatchSize, shortCodeLength, shortCodeMaxAttempts,
+                true, 30, 60, 8_192);
     }
 
     public static AppConfig fromEnvironment() {
@@ -81,7 +118,11 @@ public record AppConfig(
                 envInt(environment, "CLEANUP_INTERVAL_MINUTES", 60),
                 envInt(environment, "CLEANUP_BATCH_SIZE", 1_000),
                 envInt(environment, "SHORT_CODE_LENGTH", 6),
-                envInt(environment, "SHORT_CODE_MAX_ATTEMPTS", 5)
+                envInt(environment, "SHORT_CODE_MAX_ATTEMPTS", 5),
+                envBoolean(environment, "RATE_LIMIT_ENABLED", true),
+                envInt(environment, "RATE_LIMIT_GENERATE_REQUESTS", 30),
+                envInt(environment, "RATE_LIMIT_WINDOW_SECONDS", 60),
+                envInt(environment, "MAX_REQUEST_BODY_BYTES", 8_192)
         );
     }
 

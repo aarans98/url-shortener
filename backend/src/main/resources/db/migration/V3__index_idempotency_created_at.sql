@@ -1,0 +1,1 @@
+CREATE INDEX idx_url_generation_idempotency_created_at ON url_generation_idempotency (created_at);
