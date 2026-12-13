@@ -1,6 +1,7 @@
 package com.urlshortener.repository;
 
 import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.model.IdempotencyConflictException;
 import com.urlshortener.model.RepositoryException;
 import com.urlshortener.model.ShortCodeCollisionException;
 import com.urlshortener.model.UrlRecord;
@@ -166,6 +167,91 @@ class UrlPersistenceTest {
                 "Dup002", "https://example.com/two", now, now.plus(1, ChronoUnit.DAYS)))
                 .isInstanceOf(ShortCodeCollisionException.class);
         assertThat(failureCount(registry, "insert")).isEqualTo(2.0);
+    }
+
+    @Test
+    void reservesIdempotencyKeysAndReturnsTheWinnerForReplays() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        Instant expiresAt = now.plus(1, ChronoUnit.DAYS);
+
+        Optional<String> first = persistence.insertIdempotent(
+                "admin", "key-1", "hash-a", "Idem01", "https://example.com/one", now, expiresAt);
+        assertThat(first).isEmpty();
+        assertThat(persistence.findActiveByShortCode("Idem01")).isPresent();
+
+        Optional<String> replay = persistence.insertIdempotent(
+                "admin", "key-1", "hash-a", "Idem02", "https://example.com/one", now, expiresAt);
+        assertThat(replay).contains("Idem01");
+        assertThat(persistence.findActiveByShortCode("Idem02")).isEmpty();
+
+        assertThat(persistence.findIdempotency("admin", "key-1"))
+                .hasValueSatisfying(record -> {
+                    assertThat(record.shortCode()).isEqualTo("Idem01");
+                    assertThat(record.requestHash()).isEqualTo("hash-a");
+                });
+    }
+
+    @Test
+    void rejectsIdempotencyKeyReuseForADifferentRequest() {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(1, ChronoUnit.DAYS);
+        persistence.insertIdempotent(
+                "admin", "key-2", "hash-a", "Idem03", "https://example.com/one", now, expiresAt);
+
+        assertThatThrownBy(() -> persistence.insertIdempotent(
+                "admin", "key-2", "hash-b", "Idem04", "https://example.com/two", now, expiresAt))
+                .isInstanceOf(IdempotencyConflictException.class)
+                .hasMessageContaining("Idempotency-Key reuse");
+
+        assertThat(persistence.findActiveByShortCode("Idem04")).isEmpty();
+    }
+
+    @Test
+    void translatesShortCodeCollisionsDuringIdempotentInsertsAndRollsBack() {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(1, ChronoUnit.DAYS);
+        persistence.insert("Clash1", "https://example.com/existing", now, expiresAt);
+
+        assertThatThrownBy(() -> persistence.insertIdempotent(
+                "admin", "key-3", "hash-c", "Clash1", "https://example.com/new", now, expiresAt))
+                .isInstanceOf(ShortCodeCollisionException.class);
+
+        assertThat(persistence.findIdempotency("admin", "key-3")).isEmpty();
+    }
+
+    @Test
+    void deletesExpiredIdempotencyKeysAndReportsHowManyWereRemoved() {
+        Instant now = Instant.now();
+        persistence.insertIdempotent(
+                "admin", "old-key", "hash-old", "Old001", "https://example.com/old",
+                now.minus(40, ChronoUnit.DAYS), now.minus(10, ChronoUnit.DAYS));
+        persistence.insertIdempotent(
+                "admin", "live-key", "hash-live", "Live01", "https://example.com/live",
+                now, now.plus(1, ChronoUnit.DAYS));
+
+        assertThat(persistence.deleteExpiredIdempotency(now.minus(30, ChronoUnit.DAYS))).isEqualTo(1);
+        assertThat(persistence.findIdempotency("admin", "old-key")).isEmpty();
+        assertThat(persistence.findIdempotency("admin", "live-key")).isPresent();
+    }
+
+    @Test
+    void wrapsInfrastructureFailuresForIdempotencyOperations() {
+        jdbi.useHandle(handle -> {
+            handle.execute("DROP TABLE urls");
+            handle.execute("DROP TABLE url_generation_idempotency");
+        });
+        Instant now = Instant.now();
+
+        assertThatThrownBy(() -> persistence.findIdempotency("admin", "key-4"))
+                .isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("idempotency");
+        assertThatThrownBy(() -> persistence.insertIdempotent(
+                "admin", "key-4", "hash-d", "Fail04", "https://example.com", now, now.plus(1, ChronoUnit.DAYS)))
+                .isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("insert");
+        assertThatThrownBy(() -> persistence.deleteExpiredIdempotency(now))
+                .isInstanceOf(RepositoryException.class)
+                .hasMessageContaining("expired idempotency keys");
     }
 
     private static double failureCount(SimpleMeterRegistry registry, String operation) {

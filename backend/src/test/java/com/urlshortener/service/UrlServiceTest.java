@@ -146,6 +146,15 @@ class UrlServiceTest {
     }
 
     @Test
+    void treatsNullPrincipalsAsAnonymousForIdempotency() {
+        UrlService service = service(() -> "Null01");
+
+        service.generate("https://example.com/null", null, "idem-null");
+
+        assertThat(persistence.findIdempotency("anonymous", "idem-null")).isPresent();
+    }
+
+    @Test
     void retriesAfterAShortCodeCollision() {
         Instant now = Instant.now();
         persistence.insert("AAAAAA", "https://example.com/old", now, now.plus(Duration.ofDays(1)));

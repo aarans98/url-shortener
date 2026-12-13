@@ -177,6 +177,19 @@ class AppConfigTest {
     }
 
     @Test
+    void rejectsNullRequiredText() {
+        assertThatThrownBy(() -> new AppConfig(
+                8080, null, "user", "pass", 10,
+                "localhost", 6379, "", 250,
+                "admin", "admin", "http://localhost:8080",
+                30, "http://localhost:3000", false, 60, 1_000, 6, 5
+        ))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("DB_URL")
+                .hasMessageContaining("blank");
+    }
+
+    @Test
     void rejectsNullEnvironmentMaps() {
         assertThatThrownBy(() -> AppConfig.fromMap(null))
                 .isInstanceOf(NullPointerException.class);

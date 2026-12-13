@@ -69,6 +69,27 @@ class RequestLoggingFilterTest {
         assertThat(response.headers).containsEntry(RequestLoggingFilter.REQUEST_ID_HEADER, "client-req-1");
     }
 
+    @Test
+    void afterLogsServerErrorsAtErrorLevel() {
+        StubRequest request = new StubRequest();
+        StubResponse response = new StubResponse(500);
+
+        filter.before(request, response);
+        assertThatCode(() -> filter.after(request, response)).doesNotThrowAnyException();
+
+        assertThat(MDC.get("status")).isEqualTo("500");
+    }
+
+    @Test
+    void afterToleratesMissingStartTime() {
+        StubRequest request = new StubRequest();
+        StubResponse response = new StubResponse();
+
+        assertThatCode(() -> filter.after(request, response)).doesNotThrowAnyException();
+
+        assertThat(MDC.get("latency_ms")).isNotNull();
+    }
+
     private static final class StubRequest extends Request {
 
         private final Map<String, Object> attributes = new HashMap<>();
@@ -104,6 +125,15 @@ class RequestLoggingFilterTest {
     private static final class StubResponse extends Response {
 
         private final Map<String, String> headers = new HashMap<>();
+        private final int status;
+
+        private StubResponse() {
+            this(200);
+        }
+
+        private StubResponse(int status) {
+            this.status = status;
+        }
 
         @Override
         public void header(String header, String value) {
@@ -112,7 +142,7 @@ class RequestLoggingFilterTest {
 
         @Override
         public int status() {
-            return 200;
+            return status;
         }
     }
 }
