@@ -122,6 +122,30 @@ class UrlServiceTest {
     }
 
     @Test
+    void mapsAnIdempotencyConflictRaisedDuringInsertToA409AndKeepsTheCause() {
+        // Simulate the race window between the pre-check and the insert: the key
+        // is claimed for a different request while the code is being generated.
+        ShortCodeGenerator racingGenerator = () -> {
+            persistence.insertIdempotent(
+                    "admin",
+                    "idem-race",
+                    "different-request-hash",
+                    "RACE01",
+                    "https://example.com/other",
+                    Instant.now(),
+                    Instant.now().plus(Duration.ofDays(1))
+            );
+            return "RACE02";
+        };
+        UrlService service = service(racingGenerator);
+
+        assertThatThrownBy(() -> service.generate("https://example.com/one", "admin", "idem-race"))
+                .isInstanceOf(com.urlshortener.model.ApiException.class)
+                .hasCauseInstanceOf(com.urlshortener.model.IdempotencyConflictException.class)
+                .satisfies(e -> assertThat(((com.urlshortener.model.ApiException) e).status()).isEqualTo(409));
+    }
+
+    @Test
     void retriesAfterAShortCodeCollision() {
         Instant now = Instant.now();
         persistence.insert("AAAAAA", "https://example.com/old", now, now.plus(Duration.ofDays(1)));

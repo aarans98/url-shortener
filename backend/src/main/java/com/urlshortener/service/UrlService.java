@@ -106,7 +106,8 @@ public final class UrlService {
                 LOGGER.warn("Short code collision on attempt {}/{} for {}; retrying",
                         attempt, config.shortCodeMaxAttempts(), shortCode);
             } catch (IdempotencyConflictException exception) {
-                throw ErrorUtils.idempotencyConflict();
+                LOGGER.warn("Idempotency conflict", exception);
+                throw ErrorUtils.idempotencyConflict(exception);
             }
         }
 

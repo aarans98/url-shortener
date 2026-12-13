@@ -53,6 +53,11 @@ public final class ErrorUtils {
         return new ApiException(409, "900409", "idempotency_key", "Idempotency-Key reuse with different request");
     }
 
+    public static ApiException idempotencyConflict(Throwable cause) {
+        return new ApiException(409, "900409", "idempotency_key",
+                "Idempotency-Key reuse with different request", cause);
+    }
+
     public static ApiException internalServerError() {
         return new ApiException(500, "900500", "internal", "Internal server error");
     }

@@ -31,7 +31,7 @@
         <coverage.minimum>0.95</coverage.minimum>
 
         <!-- Static analysis / Sonar -->
-        <pmd.version>3.26.0</pmd.version>
+        <pmd.version>3.28.0</pmd.version>
         <sonar.maven.plugin.version>5.1.0.4751</sonar.maven.plugin.version>
         <sonar.projectKey>url-shortener</sonar.projectKey>
         <sonar.projectName>url-shortener</sonar.projectName>
