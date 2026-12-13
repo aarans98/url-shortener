@@ -21,7 +21,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Optional;
 
@@ -64,8 +63,9 @@ public final class UrlService {
 
     public String generate(String rawUrl, String principal, String idempotencyKey) {
         String actualUrl = validator.validateAndNormalize(rawUrl);
+        Duration ttl = Duration.ofDays(config.urlTtlDays());
         Instant createdAt = clock.instant();
-        Instant expiresAt = createdAt.plus(config.urlTtlDays(), ChronoUnit.DAYS);
+        Instant expiresAt = createdAt.plus(ttl);
         String normalizedPrincipal = (principal == null || principal.isBlank()) ? "anonymous" : principal;
         String requestHash = hashRequest(actualUrl);
 
@@ -76,35 +76,28 @@ public final class UrlService {
             }
         }
 
-        for (int attempt = 1; attempt <= config.shortCodeMaxAttempts(); attempt++) {
+        int maxAttempts = config.shortCodeMaxAttempts();
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             String shortCode = codeGenerator.nextCode();
             try {
-                if (idempotencyKey == null) {
-                    persistence.insert(shortCode, actualUrl, createdAt, expiresAt);
-                } else {
-                    Optional<String> existing = persistence.insertIdempotent(
-                            normalizedPrincipal,
-                            idempotencyKey,
-                            requestHash,
-                            shortCode,
-                            actualUrl,
-                            createdAt,
-                            expiresAt
-                    );
-                    if (existing.isPresent()) {
-                        return config.publicBaseUrl() + "/" + existing.get();
-                    }
-                }
-                cache.put(
-                        CacheKey.forShortCode(shortCode),
+                Optional<String> existing = persist(
+                        normalizedPrincipal,
+                        idempotencyKey,
+                        requestHash,
+                        shortCode,
                         actualUrl,
-                        Duration.between(createdAt, expiresAt)
+                        createdAt,
+                        expiresAt
                 );
+                if (existing.isPresent()) {
+                    return shortUrl(existing.get());
+                }
+                cache.put(CacheKey.forShortCode(shortCode), actualUrl, ttl);
                 LOGGER.info("Created short code {} expiring at {}", shortCode, expiresAt);
-                return config.publicBaseUrl() + "/" + shortCode;
+                return shortUrl(shortCode);
             } catch (ShortCodeCollisionException exception) {
                 LOGGER.warn("Short code collision on attempt {}/{} for {}; retrying",
-                        attempt, config.shortCodeMaxAttempts(), shortCode);
+                        attempt, maxAttempts, shortCode);
             } catch (IdempotencyConflictException exception) {
                 LOGGER.warn("Idempotency conflict", exception);
                 throw ErrorUtils.idempotencyConflict(exception);
@@ -112,7 +105,32 @@ public final class UrlService {
         }
 
         throw new ShortCodeGenerationException(
-                "Unable to allocate a unique short code after " + config.shortCodeMaxAttempts() + " attempts"
+                "Unable to allocate a unique short code after " + maxAttempts + " attempts"
+        );
+    }
+
+    /** Inserts a new code; returns the existing code when the idempotency key was already used. */
+    private Optional<String> persist(
+            String principal,
+            String idempotencyKey,
+            String requestHash,
+            String shortCode,
+            String actualUrl,
+            Instant createdAt,
+            Instant expiresAt
+    ) {
+        if (idempotencyKey == null) {
+            persistence.insert(shortCode, actualUrl, createdAt, expiresAt);
+            return Optional.empty();
+        }
+        return persistence.insertIdempotent(
+                principal,
+                idempotencyKey,
+                requestHash,
+                shortCode,
+                actualUrl,
+                createdAt,
+                expiresAt
         );
     }
 
@@ -120,7 +138,11 @@ public final class UrlService {
         if (!record.requestHash().equals(requestHash)) {
             throw ErrorUtils.idempotencyConflict();
         }
-        return config.publicBaseUrl() + "/" + record.shortCode();
+        return shortUrl(record.shortCode());
+    }
+
+    private String shortUrl(String shortCode) {
+        return config.publicBaseUrl() + "/" + shortCode;
     }
 
     private static String hashRequest(String actualUrl) {

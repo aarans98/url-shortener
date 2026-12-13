@@ -58,15 +58,10 @@ public final class RateLimitFilter implements Filter {
 
         long now = clock.millis();
         String key = key(request);
-        Window window = windows.compute(key, (k, existing) -> {
-            if (existing == null || now - existing.windowStartMs >= windowMillis) {
-                return new Window(now);
-            }
-            return existing;
-        });
+        Window window = currentWindow(key, now);
         int count = window.count.incrementAndGet();
+        long resetInSeconds = secondsUntilReset(window, now);
 
-        long resetInSeconds = Math.max(1, ((window.windowStartMs + windowMillis) - now + 999) / 1000);
         response.header("X-RateLimit-Limit", String.valueOf(maxRequests));
         response.header("X-RateLimit-Remaining", String.valueOf(Math.max(0, maxRequests - count)));
         response.header("X-RateLimit-Reset", String.valueOf(resetInSeconds));
@@ -91,7 +86,19 @@ public final class RateLimitFilter implements Filter {
     // Visible for tests/maintenance; keeps map bounded for long-running instances.
     void cleanupExpired() {
         long now = clock.millis();
-        windows.entrySet().removeIf(entry -> now - entry.getValue().windowStartMs >= windowMillis * 2);
+        windows.entrySet().removeIf(entry -> entry.getValue().hasExpired(now, windowMillis * 2));
+    }
+
+    /** Returns this key's live window, starting a fresh one when the previous window has elapsed. */
+    private Window currentWindow(String key, long now) {
+        return windows.compute(key, (k, existing) ->
+                existing == null || existing.hasExpired(now, windowMillis) ? new Window(now) : existing);
+    }
+
+    /** Whole seconds until the window resets, rounded up so clients never receive 0. */
+    private long secondsUntilReset(Window window, long now) {
+        long remainingMillis = window.windowStartMs + windowMillis - now;
+        return Math.max(1, (remainingMillis + 999) / 1000);
     }
 
     private String key(Request request) {
@@ -126,6 +133,10 @@ public final class RateLimitFilter implements Filter {
 
         private Window(long windowStartMs) {
             this.windowStartMs = windowStartMs;
+        }
+
+        private boolean hasExpired(long now, long ttlMillis) {
+            return now - windowStartMs >= ttlMillis;
         }
     }
 }
