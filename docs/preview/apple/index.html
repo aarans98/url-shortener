@@ -2159,9 +2159,9 @@
         <div class="code-card">
           <div class="code-head">
             <span>POST /v1/generate</span>
-            <button class="code-copy" type="button" aria-label="Copy the curl command" data-copy="curl -u admin:admin -H 'Content-Type: application/json' -d '{&quot;url&quot;:&quot;https://example.com/a/very/long/path&quot;}' http://localhost:8080/v1/generate">Copy</button>
+            <button class="code-copy" type="button" aria-label="Copy the curl command" data-copy="curl -u <username>:<password> -H 'Content-Type: application/json' -d '{&quot;url&quot;:&quot;https://example.com/a/very/long/path&quot;}' http://localhost:8080/v1/generate">Copy</button>
           </div>
-          <pre><code><span class="c-mut">$</span> curl -u admin:admin \
+          <pre><code><span class="c-mut">$</span> curl -u &lt;username&gt;:&lt;password&gt; \
   -H <span class="c-str">"Content-Type: application/json"</span> \
   -d <span class="c-str">'{"url":"https://example.com/a/very/long/path"}'</span> \
   http://localhost:8080/v1/generate</code></pre>

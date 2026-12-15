@@ -310,7 +310,7 @@ curl -i -H 'Content-Type: application/json' \
   http://localhost:8080/v1/generate
 
 # 200 + short URL
-curl -s -u admin:admin -H 'Content-Type: application/json' \
+curl -s -u <username>:<password> -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com"}' \
   http://localhost:8080/v1/generate | jq
 

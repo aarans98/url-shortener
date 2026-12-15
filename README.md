@@ -175,7 +175,7 @@ public repositories and uses no Codespaces quota. See
 Generate with cURL:
 
 ```bash
-curl -s -u admin:admin \
+curl -s -u <username>:<password> \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com/a/very/long/path"}' \
   http://localhost:8080/v1/generate | jq

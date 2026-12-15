@@ -251,7 +251,7 @@ Preflight `OPTIONS` requests are answered with `204` and do not require auth.
 Generate:
 
 ```bash
-curl -i -u admin:admin \
+curl -i -u <username>:<password> \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com/a/very/long/path"}' \
   http://localhost:8080/v1/generate

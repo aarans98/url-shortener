@@ -9,6 +9,7 @@ import com.urlshortener.util.ErrorWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import spark.Filter;
+import spark.HaltException;
 import spark.Request;
 import spark.Response;
 
@@ -50,8 +51,7 @@ public final class AuthFilter implements Filter {
         String authorization = request.headers("Authorization");
         if (authorization == null
                 || !authorization.regionMatches(true, 0, "Basic ", 0, 6)) {
-            unauthorized(request, response);
-            return;
+            throw unauthorized(request, response);
         }
 
         String provided = authorization.substring(6).trim();
@@ -60,11 +60,11 @@ public final class AuthFilter implements Filter {
                 expectedCredentials.getBytes(StandardCharsets.UTF_8)
         );
         if (!matches) {
-            unauthorized(request, response);
+            throw unauthorized(request, response);
         }
     }
 
-    private void unauthorized(Request request, Response response) {
+    private HaltException unauthorized(Request request, Response response) {
         LOGGER.warn("Rejected unauthenticated request route={}", HttpRoutes.normalize(request.pathInfo()));
         ApiException error = ErrorUtils.unauthorized();
         instrumentation.httpRequestFailed(
@@ -77,6 +77,6 @@ public final class AuthFilter implements Filter {
         );
         response.type("application/json");
         response.header("WWW-Authenticate", "Basic realm=\"url-shortener\"");
-        halt(error.status(), ErrorWriter.body(error));
+        return halt(error.status(), ErrorWriter.body(error));
     }
 }
