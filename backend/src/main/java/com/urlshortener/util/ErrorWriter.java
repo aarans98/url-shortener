@@ -4,6 +4,8 @@ import com.urlshortener.api.dto.ErrorResponse;
 import com.urlshortener.model.ApiException;
 import spark.Response;
 
+import static com.urlshortener.constants.CommonConstant.CONTENT_TYPE_JSON;
+
 /**
  * Converts an {@link ApiException} into the standard HTTP error envelope.
  */
@@ -14,7 +16,7 @@ public final class ErrorWriter {
 
     public static String write(Response response, ApiException exception) {
         response.status(exception.status());
-        response.type("application/json");
+        response.type(CONTENT_TYPE_JSON);
         return body(response, exception);
     }
 
