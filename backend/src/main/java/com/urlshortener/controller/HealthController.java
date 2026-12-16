@@ -9,6 +9,10 @@ import spark.Response;
 
 public final class HealthController {
 
+    private static final String STATUS_UP = "UP";
+    private static final String STATUS_DEGRADED = "DEGRADED";
+    private static final String STATUS_DOWN = "DOWN";
+
     private final UrlPersistence persistence;
     private final CacheStore cache;
 
@@ -22,15 +26,15 @@ public final class HealthController {
         boolean cacheUp = cache.ping();
 
         String status = databaseUp
-                ? (cacheUp ? "UP" : "DEGRADED")
-                : "DOWN";
+                ? (cacheUp ? STATUS_UP : STATUS_DEGRADED)
+                : STATUS_DOWN;
 
         response.type("application/json");
         response.status(databaseUp ? 200 : 503);
         return Json.write(new HealthResponse(
                 status,
-                databaseUp ? "UP" : "DOWN",
-                cacheUp ? "UP" : "DOWN"
+                databaseUp ? STATUS_UP : STATUS_DOWN,
+                cacheUp ? STATUS_UP : STATUS_DOWN
         ));
     }
 }
