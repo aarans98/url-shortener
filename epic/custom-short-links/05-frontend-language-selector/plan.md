@@ -1,6 +1,6 @@
 # Plan 05: Polish the Language Selector
 
-Status: Not started
+Status: In progress (code done; mouse, keyboard, and narrow-screen check pending)
 Depends on: none
 Blocks: 06
 
@@ -24,14 +24,15 @@ matches the theme toggle and still works for keyboard and screen-reader users.
 
 ## Steps
 
-- [ ] Add a small `LanguageMenu` component or local block in
+- [x] Add a small `LanguageMenu` component or local block in
   `frontend/src/App.tsx`.
-- [ ] Add menu styles in `frontend/src/styles.css`, including focus rings and
+- [x] Add menu styles in `frontend/src/styles.css`, including focus rings and
   open state.
-- [ ] Add any needed aria copy in `frontend/src/i18n.ts`.
-- [ ] Remove the old `<select>` and chevron styling if unused.
+- [x] Add any needed aria copy in `frontend/src/i18n.ts`. None needed; the
+  existing `controls.language` label is reused.
+- [x] Remove the old `<select>` styling. The chevron stays, used by the menu trigger.
 - [ ] Test mouse, keyboard, and narrow-screen layout.
-- [ ] Run `cd frontend && npm run build`.
+- [x] Run `cd frontend && npm run build`.
 
 ## Done when
 

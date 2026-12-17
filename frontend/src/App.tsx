@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { ApiError, apiBaseUrl, fetchHealth, generateShortUrl } from "./api";
 import {
   dateLocale,
@@ -245,6 +251,156 @@ function fieldForEntity(entity: string | undefined): keyof FieldErrors | undefin
     return "expiry";
   }
   return undefined;
+}
+
+const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
+  { value: "en", label: "English" },
+  { value: "id", label: "Bahasa Indonesia" },
+];
+
+function LanguageMenu({
+  language,
+  label,
+  onChoose,
+}: {
+  language: Language;
+  label: string;
+  onChoose: (next: Language) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const focusOnOpen = useRef<number | null>(null);
+  const activeIndex = Math.max(
+    0,
+    LANGUAGE_OPTIONS.findIndex((option) => option.value === language),
+  );
+  const current = LANGUAGE_OPTIONS[activeIndex];
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    function handlePointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && focusOnOpen.current !== null) {
+      optionRefs.current[focusOnOpen.current]?.focus();
+      focusOnOpen.current = null;
+    }
+  }, [open]);
+
+  function close(returnFocus: boolean) {
+    setOpen(false);
+    if (returnFocus) {
+      triggerRef.current?.focus();
+    }
+  }
+
+  function choose(next: Language) {
+    onChoose(next);
+    close(true);
+  }
+
+  function handleTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      close(false);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (open) {
+        optionRefs.current[activeIndex]?.focus();
+      } else {
+        focusOnOpen.current = activeIndex;
+        setOpen(true);
+      }
+    }
+  }
+
+  function handleOptionKeyDown(
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const count = LANGUAGE_OPTIONS.length;
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        optionRefs.current[(index + 1) % count]?.focus();
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        optionRefs.current[(index - 1 + count) % count]?.focus();
+        break;
+      case "Home":
+        event.preventDefault();
+        optionRefs.current[0]?.focus();
+        break;
+      case "End":
+        event.preventDefault();
+        optionRefs.current[count - 1]?.focus();
+        break;
+      case "Escape":
+        event.preventDefault();
+        close(true);
+        break;
+      case "Tab":
+        setOpen(false);
+        break;
+    }
+  }
+
+  return (
+    <div className="language-menu" ref={rootRef}>
+      <button
+        ref={triggerRef}
+        className="language-trigger"
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls="language-listbox"
+        onClick={() => setOpen((isOpen) => !isOpen)}
+        onKeyDown={handleTriggerKeyDown}
+      >
+        <IconGlobe size={15} />
+        <span className="visually-hidden">{label}</span>
+        <span className="language-current">{current.label}</span>
+        <IconChevron size={14} className={`chevron ${open ? "chevron-open" : ""}`} />
+      </button>
+      <div
+        id="language-listbox"
+        className="language-list"
+        role="listbox"
+        aria-label={label}
+        hidden={!open}
+      >
+        {LANGUAGE_OPTIONS.map((option, index) => (
+          <button
+            key={option.value}
+            ref={(element) => {
+              optionRefs.current[index] = element;
+            }}
+            className="language-option"
+            type="button"
+            role="option"
+            aria-selected={option.value === language}
+            onClick={() => choose(option.value)}
+            onKeyDown={(event) => handleOptionKeyDown(event, index)}
+          >
+            <span>{option.label}</span>
+            {option.value === language && <IconCheck size={14} />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function App() {
@@ -503,20 +659,11 @@ export default function App() {
               <IconMoon size={16} />
             </button>
           </div>
-          <label className="language-control">
-            <IconGlobe size={15} />
-            <span className="visually-hidden">{copy.controls.language}</span>
-            <select
-              value={language}
-              onChange={(event) =>
-                chooseLanguage(event.target.value === "id" ? "id" : "en")
-              }
-            >
-              <option value="en">English</option>
-              <option value="id">Bahasa Indonesia</option>
-            </select>
-            <IconChevron size={14} className="language-chevron" />
-          </label>
+          <LanguageMenu
+            language={language}
+            label={copy.controls.language}
+            onChoose={chooseLanguage}
+          />
           <div className={`status status-${healthState}`} role="status">
             <span className="status-dot" />
             {copy.health[healthState]}

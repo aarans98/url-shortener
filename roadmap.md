@@ -27,7 +27,7 @@ plan stays under 50 lines and has its own checkboxes.
 | 02 | [Backend validation and schema](epic/custom-short-links/02-backend-validation-and-schema/plan.md) | Migration, validators, error codes, reserved codes | 01 | Done |
 | 03 | [Backend service and cache](epic/custom-short-links/03-backend-service-and-cache/plan.md) | Custom expiry/code wiring, collisions, idempotency, cache TTL | 01, 02 | Done |
 | 04 | [Frontend form UX](epic/custom-short-links/04-frontend-form-ux/plan.md) | Custom code + expiry controls, inline validation, i18n | 01 | In progress |
-| 05 | [Frontend language selector](epic/custom-short-links/05-frontend-language-selector/plan.md) | Polished accessible language dropdown | — | Not started |
+| 05 | [Frontend language selector](epic/custom-short-links/05-frontend-language-selector/plan.md) | Polished accessible language dropdown | — | In progress |
 | 06 | [Tests, docs, and preview](epic/custom-short-links/06-tests-docs-and-preview/plan.md) | Coverage, smoke tests, API docs, preview sync | 01–05 | Not started |
 
 ## Tracking board
