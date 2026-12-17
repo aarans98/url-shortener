@@ -1,6 +1,7 @@
 package com.urlshortener.validator;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.util.ErrorUtils;
 import com.urlshortener.util.Json;
@@ -8,6 +9,8 @@ import spark.Request;
 import spark.utils.StringUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 
 /**
  * Validates the transport-level and payload-level requirements of
@@ -16,17 +19,29 @@ import java.nio.charset.StandardCharsets;
  */
 public final class GenerateUrlRequestValidator {
 
+    private static final long MAX_EXPIRY_DAYS = 30L;
+
     private final int maxRequestBodyBytes;
+    private final Clock clock;
 
     public GenerateUrlRequestValidator(int maxRequestBodyBytes) {
+        this(maxRequestBodyBytes, Clock.systemUTC());
+    }
+
+    public GenerateUrlRequestValidator(int maxRequestBodyBytes, Clock clock) {
         this.maxRequestBodyBytes = maxRequestBodyBytes;
+        this.clock = clock;
     }
 
     public GenerateUrlRequest validate(Request request) {
         String body = requireBodyWithinLimit(request);
-        GenerateUrlRequest payload = parse(body);
-        requireUrl(payload);
-        return payload;
+        JsonNode node = parseNode(body);
+        String url = requireUrl(node);
+        Long expiresAt = parseExpiresAt(node);
+        String customCode = parseCustomCode(node);
+        validateExpiry(expiresAt);
+        validateCustomCode(customCode);
+        return new GenerateUrlRequest(url, customCode, expiresAt);
     }
 
     private String requireBodyWithinLimit(Request request) {
@@ -41,17 +56,87 @@ public final class GenerateUrlRequestValidator {
         return body;
     }
 
-    private static GenerateUrlRequest parse(String body) {
+    private static JsonNode parseNode(String body) {
         try {
-            return Json.read(body, GenerateUrlRequest.class);
+            return Json.readTree(body);
         } catch (JsonProcessingException exception) {
             throw ErrorUtils.invalidUrlFormat(exception);
         }
     }
 
-    private static void requireUrl(GenerateUrlRequest payload) {
-        if (payload == null || StringUtils.isBlank(payload.url())) {
+    private static String requireUrl(JsonNode node) {
+        if (node == null || node.isNull()) {
             throw ErrorUtils.missingMandatoryField();
+        }
+        if (!node.isObject()) {
+            throw ErrorUtils.invalidUrlFormat();
+        }
+        JsonNode urlNode = node.get("url");
+        if (urlNode == null || urlNode.isNull()) {
+            throw ErrorUtils.missingMandatoryField();
+        }
+        if (!urlNode.isTextual() || StringUtils.isBlank(urlNode.asText())) {
+            // Blank string is treated as missing; non-string is invalid format.
+            if (urlNode.isTextual()) {
+                throw ErrorUtils.missingMandatoryField();
+            }
+            throw ErrorUtils.invalidUrlFormat();
+        }
+        return urlNode.asText();
+    }
+
+    private static Long parseExpiresAt(JsonNode node) {
+        JsonNode value = node.get("expires_at");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isIntegralNumber()) {
+            throw ErrorUtils.invalidExpiryTime();
+        }
+        return value.longValue();
+    }
+
+    private static String parseCustomCode(JsonNode node) {
+        JsonNode value = node.get("custom_code");
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (!value.isTextual()) {
+            throw ErrorUtils.invalidCustomShortCode();
+        }
+        String trimmed = value.asText().trim();
+        if (trimmed.isEmpty()) {
+            throw ErrorUtils.invalidCustomShortCode();
+        }
+        return trimmed;
+    }
+
+    private void validateExpiry(Long expiresAt) {
+        if (expiresAt == null) {
+            return;
+        }
+        Instant now = clock.instant();
+        Instant requested;
+        try {
+            requested = Instant.ofEpochSecond(expiresAt);
+        } catch (RuntimeException e) {
+            throw ErrorUtils.invalidExpiryTime();
+        }
+        if (!requested.isAfter(now)) {
+            throw ErrorUtils.expiryMustBeInFuture();
+        }
+        Instant max = now.plusSeconds(MAX_EXPIRY_DAYS * 24 * 60 * 60);
+        if (requested.isAfter(max)) {
+            throw ErrorUtils.expiryTooFar();
+        }
+    }
+
+    private static void validateCustomCode(String customCode) {
+        if (customCode == null) {
+            return;
+        }
+        if (!CustomCodeValidator.isValid(customCode)) {
+            throw ErrorUtils.invalidCustomShortCode();
         }
     }
 }

@@ -17,6 +17,22 @@ class ErrorUtilsTest {
         assertError(ErrorUtils.internalServerError(), 500, "900500", "internal");
     }
 
+    @Test
+    void exposesCustomExpiryAndCodeErrorContract() {
+        assertError(ErrorUtils.invalidExpiryTime(), 400, "900400", "expires_at");
+        assertThat(ErrorUtils.invalidExpiryTime().reason()).isEqualTo("Invalid expiry time");
+        assertError(ErrorUtils.expiryMustBeInFuture(), 400, "900400", "expires_at");
+        assertThat(ErrorUtils.expiryMustBeInFuture().reason()).isEqualTo("Expiry time must be in the future");
+        assertError(ErrorUtils.expiryTooFar(), 400, "900400", "expires_at");
+        assertThat(ErrorUtils.expiryTooFar().reason()).isEqualTo("Expiry time cannot exceed 30 days");
+
+        assertError(ErrorUtils.invalidCustomShortCode(), 400, "900400", "short_code");
+        assertThat(ErrorUtils.invalidCustomShortCode().reason()).isEqualTo("Invalid custom short code");
+        assertError(ErrorUtils.customShortCodeTaken(), 409, "900409", "short_code");
+        assertThat(ErrorUtils.customShortCodeTaken().reason()).isEqualTo("Custom short code already in use");
+        assertError(ErrorUtils.customShortCodeTaken(new RuntimeException("boom")), 409, "900409", "short_code");
+    }
+
     private static void assertError(ApiException exception, int status, String code, String entity) {
         assertThat(exception.status()).isEqualTo(status);
         assertThat(exception.code()).isEqualTo(code);

@@ -46,7 +46,7 @@ class UrlServiceTest {
             handle.execute("""
                     CREATE TABLE urls (
                         id BIGSERIAL PRIMARY KEY,
-                        short_code VARCHAR(6) NOT NULL UNIQUE,
+                        short_code VARCHAR(64) NOT NULL UNIQUE,
                         actual_url VARCHAR(1024) NOT NULL,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
                         expires_at TIMESTAMP WITH TIME ZONE NOT NULL
@@ -57,7 +57,7 @@ class UrlServiceTest {
                         principal VARCHAR(128) NOT NULL,
                         idempotency_key VARCHAR(128) NOT NULL,
                         request_hash VARCHAR(64) NOT NULL,
-                        short_code VARCHAR(6) NOT NULL,
+                        short_code VARCHAR(64) NOT NULL,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
                         CONSTRAINT pk_url_generation_idempotency PRIMARY KEY (principal, idempotency_key)
                     )
@@ -243,7 +243,7 @@ class UrlServiceTest {
 
         assertThat(service.resolve(null)).isEmpty();
         assertThat(service.resolve("abc")).isEmpty();
-        assertThat(service.resolve("Unknown")).isEmpty();
+        assertThat(service.resolve("Unknown!")).isEmpty();
         assertThat(cache.gets).isZero();
     }
 

@@ -11,6 +11,7 @@ import spark.Request;
 import spark.Response;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.Base64;
 import java.util.Optional;
 
@@ -22,8 +23,12 @@ public final class UrlController {
     private final GenerateUrlRequestValidator requestValidator;
 
     public UrlController(UrlService urlService, AppConfig config) {
+        this(urlService, config, Clock.systemUTC());
+    }
+
+    public UrlController(UrlService urlService, AppConfig config, Clock clock) {
         this.urlService = urlService;
-        this.requestValidator = new GenerateUrlRequestValidator(config.maxRequestBodyBytes());
+        this.requestValidator = new GenerateUrlRequestValidator(config.maxRequestBodyBytes(), clock);
     }
 
     public Object generate(Request request, Response response) {
@@ -32,6 +37,7 @@ public final class UrlController {
         GenerateUrlRequest payload = requestValidator.validate(request);
         String idempotencyKey = normalizeIdempotencyKey(request.headers("Idempotency-Key"));
         String principal = resolvePrincipal(request.headers("Authorization"));
+        // custom_code and expires_at are validated (plan 02); service wiring is plan 03.
         String shortUrl = urlService.generate(payload.url(), principal, idempotencyKey);
         return Json.write(GenerateUrlResponse.of(shortUrl));
     }

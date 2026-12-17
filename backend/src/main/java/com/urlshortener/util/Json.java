@@ -33,4 +33,8 @@ public final class Json {
     public static <T> T read(String json, Class<T> type) throws JsonProcessingException {
         return MAPPER.readValue(json, type);
     }
+
+    public static com.fasterxml.jackson.databind.JsonNode readTree(String json) throws JsonProcessingException {
+        return MAPPER.readTree(json);
+    }
 }

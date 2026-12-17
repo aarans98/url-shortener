@@ -68,6 +68,30 @@ public final class ErrorUtils {
                 "Idempotency-Key reuse with different request", cause);
     }
 
+    public static ApiException invalidExpiryTime() {
+        return new ApiException(400, "900400", "expires_at", "Invalid expiry time");
+    }
+
+    public static ApiException expiryMustBeInFuture() {
+        return new ApiException(400, "900400", "expires_at", "Expiry time must be in the future");
+    }
+
+    public static ApiException expiryTooFar() {
+        return new ApiException(400, "900400", "expires_at", "Expiry time cannot exceed 30 days");
+    }
+
+    public static ApiException invalidCustomShortCode() {
+        return new ApiException(400, "900400", "short_code", "Invalid custom short code");
+    }
+
+    public static ApiException customShortCodeTaken() {
+        return new ApiException(409, "900409", "short_code", "Custom short code already in use");
+    }
+
+    public static ApiException customShortCodeTaken(Throwable cause) {
+        return new ApiException(409, "900409", "short_code", "Custom short code already in use", cause);
+    }
+
     public static ApiException internalServerError() {
         return new ApiException(500, INTERNAL_SERVER_ERROR_CODE, "internal", "Internal server error");
     }

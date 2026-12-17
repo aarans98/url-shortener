@@ -33,7 +33,7 @@ class HealthControllerTest {
             handle.execute("""
                     CREATE TABLE urls (
                         id BIGSERIAL PRIMARY KEY,
-                        short_code VARCHAR(6) NOT NULL UNIQUE,
+                        short_code VARCHAR(64) NOT NULL UNIQUE,
                         actual_url VARCHAR(1024) NOT NULL,
                         created_at TIMESTAMP WITH TIME ZONE NOT NULL,
                         expires_at TIMESTAMP WITH TIME ZONE NOT NULL

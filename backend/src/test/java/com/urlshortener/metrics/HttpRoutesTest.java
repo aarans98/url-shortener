@@ -17,12 +17,15 @@ class HttpRoutesTest {
     void normalizesCanonicalShortUrlRoutes() {
         assertThat(HttpRoutes.normalize("/v1/short-url/abc123")).isEqualTo("/v1/short-url/:id");
         assertThat(HttpRoutes.normalize("/v1/short-url/aB12Z9/")).isEqualTo("/v1/short-url/:id");
+        assertThat(HttpRoutes.normalize("/v1/short-url/launch-2027")).isEqualTo("/v1/short-url/:id");
     }
 
     @Test
     void normalizesRootShortUrlRoutes() {
         assertThat(HttpRoutes.normalize("/abc123")).isEqualTo("/:id");
         assertThat(HttpRoutes.normalize("/aB1Z/")).isEqualTo("/:id");
+        assertThat(HttpRoutes.normalize("/launch-2027")).isEqualTo("/:id");
+        assertThat(HttpRoutes.normalize("/my_link_1")).isEqualTo("/:id");
     }
 
     @Test
@@ -30,8 +33,8 @@ class HttpRoutesTest {
         assertThat(HttpRoutes.normalize("/v1/does-not-exist")).isEqualTo("unmatched");
         assertThat(HttpRoutes.normalize("/")).isEqualTo("unmatched");
         assertThat(HttpRoutes.normalize("/abc")).isEqualTo("unmatched");
-        assertThat(HttpRoutes.normalize("/abc-123")).isEqualTo("unmatched");
-        assertThat(HttpRoutes.normalize("/v1/short-url/abc-123")).isEqualTo("unmatched");
+        assertThat(HttpRoutes.normalize("/-bad")).isEqualTo("unmatched");
+        assertThat(HttpRoutes.normalize("/v1/short-url/-bad")).isEqualTo("unmatched");
         assertThat(HttpRoutes.normalize("v1/generate")).isEqualTo("unmatched");
         assertThat(HttpRoutes.normalize("")).isEqualTo("unmatched");
         assertThat(HttpRoutes.normalize(null)).isEqualTo("unmatched");
