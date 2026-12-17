@@ -88,6 +88,23 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void usesConfiguredAppConfigValues() {
+        RateLimitFilter filter = new RateLimitFilter(
+                com.urlshortener.config.AppConfig.fromMap(java.util.Map.of(
+                        "RATE_LIMIT_ENABLED", "true",
+                        "RATE_LIMIT_GENERATE_REQUESTS", "1",
+                        "RATE_LIMIT_WINDOW_SECONDS", "60"
+                )),
+                InstrumentationService.noop()
+        );
+
+        filter.handle(request("POST", null, "10.0.0.9"), response);
+        assertThatExceptionOfType(HaltException.class)
+                .isThrownBy(() -> filter.handle(request("POST", null, "10.0.0.9"), response))
+                .satisfies(halt -> assertThat(halt.statusCode()).isEqualTo(429));
+    }
+
+    @Test
     void skipsLimitingWhenDisabledOrForPreflightRequests() {
         RateLimitFilter disabled = filter(false, 1, 60);
         disabled.handle(request("POST", null, "10.0.0.1"), response);

@@ -66,7 +66,7 @@ public final class UrlService {
         Duration ttl = Duration.ofDays(config.urlTtlDays());
         Instant createdAt = clock.instant();
         Instant expiresAt = createdAt.plus(ttl);
-        String normalizedPrincipal = (principal == null || principal.isBlank()) ? "anonymous" : principal;
+        String normalizedPrincipal = normalizePrincipal(principal);
         String requestHash = hashRequest(actualUrl);
 
         if (idempotencyKey != null) {
@@ -145,14 +145,22 @@ public final class UrlService {
         return config.publicBaseUrl() + "/" + shortCode;
     }
 
+    static String normalizePrincipal(String principal) {
+        return (principal == null || principal.isBlank()) ? "anonymous" : principal;
+    }
+
     private static String hashRequest(String actualUrl) {
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = digest.digest(actualUrl.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(bytes);
+            return hashRequest(actualUrl, "SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
+    }
+
+    static String hashRequest(String actualUrl, String algorithm) throws NoSuchAlgorithmException {
+        MessageDigest digest = MessageDigest.getInstance(algorithm);
+        byte[] bytes = digest.digest(actualUrl.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(bytes);
     }
 
     public Optional<String> resolve(String shortCode) {

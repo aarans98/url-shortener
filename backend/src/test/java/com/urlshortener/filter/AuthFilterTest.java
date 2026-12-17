@@ -36,12 +36,14 @@ class AuthFilterTest {
     void haltsWithUnauthorizedWhenTheHeaderIsMissingOrNotBasic() {
         assertUnauthorized(filter, request("POST", null));
         assertUnauthorized(filter, request("POST", "Bearer token"));
+        assertUnauthorized(filter, request("POST", "BasicNoSpace"));
     }
 
     @Test
     void haltsWithUnauthorizedWhenTheCredentialsDoNotMatch() {
         assertUnauthorized(new AuthFilter(config, new InstrumentationService(new SimpleMeterRegistry())),
                 request("POST", basic("admin", "wrong")));
+        assertUnauthorized(filter, request("POST", basic("wrong", "admin")));
     }
 
     private static void assertUnauthorized(AuthFilter filter, StubRequest request) {

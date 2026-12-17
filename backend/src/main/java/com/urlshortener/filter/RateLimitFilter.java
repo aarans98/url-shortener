@@ -9,6 +9,7 @@ import com.urlshortener.util.ErrorWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import spark.Filter;
+import spark.HaltException;
 import spark.Request;
 import spark.Response;
 
@@ -67,20 +68,24 @@ public final class RateLimitFilter implements Filter {
         response.header("X-RateLimit-Reset", String.valueOf(resetInSeconds));
 
         if (count > maxRequests) {
-            ApiException error = ErrorUtils.rateLimitExceeded();
-            LOGGER.warn("Rate limit exceeded route={} key={}", HttpRoutes.normalize(request.pathInfo()), safeKey(key));
-            instrumentation.httpRequestFailed(
-                    request.requestMethod(),
-                    HttpRoutes.normalize(request.pathInfo()),
-                    error.status(),
-                    error.code(),
-                    error.entity(),
-                    error.reason()
-            );
-            response.type("application/json");
-            response.header("Retry-After", String.valueOf(resetInSeconds));
-            halt(error.status(), ErrorWriter.body(error));
+            throw rateLimitExceeded(request, response, key, resetInSeconds);
         }
+    }
+
+    private HaltException rateLimitExceeded(Request request, Response response, String key, long resetInSeconds) {
+        ApiException error = ErrorUtils.rateLimitExceeded();
+        LOGGER.warn("Rate limit exceeded route={} key={}", HttpRoutes.normalize(request.pathInfo()), safeKey(key));
+        instrumentation.httpRequestFailed(
+                request.requestMethod(),
+                HttpRoutes.normalize(request.pathInfo()),
+                error.status(),
+                error.code(),
+                error.entity(),
+                error.reason()
+        );
+        response.type("application/json");
+        response.header("Retry-After", String.valueOf(resetInSeconds));
+        return halt(error.status(), ErrorWriter.body(error));
     }
 
     // Visible for tests/maintenance; keeps map bounded for long-running instances.

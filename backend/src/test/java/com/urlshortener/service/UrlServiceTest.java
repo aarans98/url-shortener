@@ -155,6 +155,30 @@ class UrlServiceTest {
     }
 
     @Test
+    void treatsBlankPrincipalsAsAnonymousForIdempotency() {
+        UrlService service = service(() -> "Blnk01");
+
+        service.generate("https://example.com/blank", "   ", "idem-blank");
+
+        assertThat(persistence.findIdempotency("anonymous", "idem-blank")).isPresent();
+    }
+
+    @Test
+    void retriesWithAFreshCodeWhenAnIdempotentInsertCollides() {
+        Instant now = Instant.now();
+        persistence.insert("AAAAAA", "https://example.com/taken", now, now.plus(Duration.ofDays(1)));
+        ArrayDeque<String> codes = new ArrayDeque<>(java.util.List.of("AAAAAA", "BBBBBB"));
+
+        UrlService service = service(codes::removeFirst);
+
+        String shortUrl = service.generate("https://example.com/new", "admin", "idem-collision");
+
+        assertThat(shortUrl).isEqualTo(BASE_URL + "/BBBBBB");
+        assertThat(persistence.findIdempotency("admin", "idem-collision")).isPresent();
+        assertThat(persistence.findActiveByShortCode("BBBBBB")).isPresent();
+    }
+
+    @Test
     void retriesAfterAShortCodeCollision() {
         Instant now = Instant.now();
         persistence.insert("AAAAAA", "https://example.com/old", now, now.plus(Duration.ofDays(1)));
