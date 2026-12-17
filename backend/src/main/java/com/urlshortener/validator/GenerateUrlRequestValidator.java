@@ -49,10 +49,12 @@ public final class GenerateUrlRequestValidator {
         if (raw != null && raw.length > maxRequestBodyBytes) {
             throw ErrorUtils.payloadTooLarge();
         }
+
         String body = raw == null ? request.body() : new String(raw, StandardCharsets.UTF_8);
         if (StringUtils.isBlank(body)) {
             throw ErrorUtils.missingMandatoryField();
         }
+
         return body;
     }
 
@@ -68,13 +70,16 @@ public final class GenerateUrlRequestValidator {
         if (node == null || node.isNull()) {
             throw ErrorUtils.missingMandatoryField();
         }
+
         if (!node.isObject()) {
             throw ErrorUtils.invalidUrlFormat();
         }
+
         JsonNode urlNode = node.get("url");
         if (urlNode == null || urlNode.isNull()) {
             throw ErrorUtils.missingMandatoryField();
         }
+
         if (!urlNode.isTextual() || StringUtils.isBlank(urlNode.asText())) {
             // Blank string is treated as missing; non-string is invalid format.
             if (urlNode.isTextual()) {
@@ -90,9 +95,11 @@ public final class GenerateUrlRequestValidator {
         if (value == null || value.isNull()) {
             return null;
         }
+
         if (!value.isIntegralNumber()) {
             throw ErrorUtils.invalidExpiryTime();
         }
+
         return value.longValue();
     }
 
@@ -101,13 +108,16 @@ public final class GenerateUrlRequestValidator {
         if (value == null || value.isNull()) {
             return null;
         }
+
         if (!value.isTextual()) {
             throw ErrorUtils.invalidCustomShortCode();
         }
+
         String trimmed = value.asText().trim();
         if (trimmed.isEmpty()) {
             throw ErrorUtils.invalidCustomShortCode();
         }
+
         return trimmed;
     }
 
@@ -119,12 +129,14 @@ public final class GenerateUrlRequestValidator {
         Instant requested;
         try {
             requested = Instant.ofEpochSecond(expiresAt);
-        } catch (RuntimeException e) {
-            throw ErrorUtils.invalidExpiryTime();
+        } catch (RuntimeException exception) {
+            throw ErrorUtils.invalidExpiryTime(exception);
         }
+
         if (!requested.isAfter(now)) {
             throw ErrorUtils.expiryMustBeInFuture();
         }
+
         Instant max = now.plusSeconds(MAX_EXPIRY_DAYS * 24 * 60 * 60);
         if (requested.isAfter(max)) {
             throw ErrorUtils.expiryTooFar();
@@ -135,6 +147,7 @@ public final class GenerateUrlRequestValidator {
         if (customCode == null) {
             return;
         }
+
         if (!CustomCodeValidator.isValid(customCode)) {
             throw ErrorUtils.invalidCustomShortCode();
         }

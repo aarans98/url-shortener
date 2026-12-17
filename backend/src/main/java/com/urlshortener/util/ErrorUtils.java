@@ -72,6 +72,10 @@ public final class ErrorUtils {
         return new ApiException(400, "900400", "expires_at", "Invalid expiry time");
     }
 
+    public static ApiException invalidExpiryTime(Throwable cause) {
+        return new ApiException(400, "900400", "expires_at", "Invalid expiry time", cause);
+    }
+
     public static ApiException expiryMustBeInFuture() {
         return new ApiException(400, "900400", "expires_at", "Expiry time must be in the future");
     }
