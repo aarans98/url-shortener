@@ -1,6 +1,8 @@
 package com.urlshortener.service;
 
+import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.model.ApiException;
 import com.urlshortener.model.ShortCodeGenerationException;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheKey;
@@ -15,6 +17,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
@@ -71,7 +74,7 @@ class UrlServiceTest {
 
     @Test
     void generatesAShortUrlAndPopulatesTheCache() {
-        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         AtomicInteger counter = new AtomicInteger();
         ShortCodeGenerator generator = () -> String.format("C%05d", counter.incrementAndGet());
 
@@ -84,7 +87,7 @@ class UrlServiceTest {
                 Clock.fixed(now, ZoneOffset.UTC)
         );
 
-        String shortUrl = service.generate(" https://example.com/a/long/path ");
+        String shortUrl = service.generate(request(" https://example.com/a/long/path "), "anonymous", null);
 
         assertThat(shortUrl).isEqualTo(BASE_URL + "/C00001");
         assertThat(cache.values).containsEntry(CacheKey.forShortCode("C00001"), "https://example.com/a/long/path");
@@ -99,8 +102,8 @@ class UrlServiceTest {
             @Override public String nextCode() { return String.format("I%05d", counter.incrementAndGet()); }
         });
 
-        String first = service.generate("https://example.com/same", "admin", "idem-1");
-        String second = service.generate("https://example.com/same", "admin", "idem-1");
+        String first = service.generate(request("https://example.com/same"), "admin", "idem-1");
+        String second = service.generate(request("https://example.com/same"), "admin", "idem-1");
 
         assertThat(first).isEqualTo(second).isEqualTo(BASE_URL + "/I00001");
         assertThat(persistence.findActiveByShortCode("I00001")).isPresent();
@@ -114,11 +117,11 @@ class UrlServiceTest {
             @Override public String nextCode() { return String.format("J%05d", counter.incrementAndGet()); }
         });
 
-        service.generate("https://example.com/one", "admin", "idem-2");
+        service.generate(request("https://example.com/one"), "admin", "idem-2");
 
-        assertThatThrownBy(() -> service.generate("https://example.com/two", "admin", "idem-2"))
-                .isInstanceOf(com.urlshortener.model.ApiException.class)
-                .satisfies(e -> assertThat(((com.urlshortener.model.ApiException) e).status()).isEqualTo(409));
+        assertThatThrownBy(() -> service.generate(request("https://example.com/two"), "admin", "idem-2"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).status()).isEqualTo(409));
     }
 
     @Test
@@ -139,17 +142,17 @@ class UrlServiceTest {
         };
         UrlService service = service(racingGenerator);
 
-        assertThatThrownBy(() -> service.generate("https://example.com/one", "admin", "idem-race"))
-                .isInstanceOf(com.urlshortener.model.ApiException.class)
+        assertThatThrownBy(() -> service.generate(request("https://example.com/one"), "admin", "idem-race"))
+                .isInstanceOf(ApiException.class)
                 .hasCauseInstanceOf(com.urlshortener.model.IdempotencyConflictException.class)
-                .satisfies(e -> assertThat(((com.urlshortener.model.ApiException) e).status()).isEqualTo(409));
+                .satisfies(e -> assertThat(((ApiException) e).status()).isEqualTo(409));
     }
 
     @Test
     void treatsNullPrincipalsAsAnonymousForIdempotency() {
         UrlService service = service(() -> "Null01");
 
-        service.generate("https://example.com/null", null, "idem-null");
+        service.generate(request("https://example.com/null"), null, "idem-null");
 
         assertThat(persistence.findIdempotency("anonymous", "idem-null")).isPresent();
     }
@@ -158,7 +161,7 @@ class UrlServiceTest {
     void treatsBlankPrincipalsAsAnonymousForIdempotency() {
         UrlService service = service(() -> "Blnk01");
 
-        service.generate("https://example.com/blank", "   ", "idem-blank");
+        service.generate(request("https://example.com/blank"), "   ", "idem-blank");
 
         assertThat(persistence.findIdempotency("anonymous", "idem-blank")).isPresent();
     }
@@ -171,7 +174,7 @@ class UrlServiceTest {
 
         UrlService service = service(codes::removeFirst);
 
-        String shortUrl = service.generate("https://example.com/new", "admin", "idem-collision");
+        String shortUrl = service.generate(request("https://example.com/new"), "admin", "idem-collision");
 
         assertThat(shortUrl).isEqualTo(BASE_URL + "/BBBBBB");
         assertThat(persistence.findIdempotency("admin", "idem-collision")).isPresent();
@@ -186,7 +189,7 @@ class UrlServiceTest {
 
         UrlService service = service(codes::removeFirst);
 
-        String shortUrl = service.generate("https://example.com/new");
+        String shortUrl = service.generate(request("https://example.com/new"), "anonymous", null);
 
         assertThat(shortUrl).isEqualTo(BASE_URL + "/BBBBBB");
         assertThat(persistence.findActiveByShortCode("BBBBBB")).isPresent();
@@ -199,7 +202,7 @@ class UrlServiceTest {
 
         UrlService service = service(() -> "AAAAAA");
 
-        assertThatThrownBy(() -> service.generate("https://example.com/new"))
+        assertThatThrownBy(() -> service.generate(request("https://example.com/new"), "anonymous", null))
                 .isInstanceOf(ShortCodeGenerationException.class)
                 .hasMessageContaining("after 3 attempts");
     }
@@ -208,8 +211,107 @@ class UrlServiceTest {
     void rejectsInvalidDestinationUrls() {
         UrlService service = service(() -> "AAAAAA");
 
-        assertThatThrownBy(() -> service.generate("ftp://example.com"))
+        assertThatThrownBy(() -> service.generate(request("ftp://example.com"), "anonymous", null))
                 .hasMessageContaining("Invalid url format");
+    }
+
+    @Test
+    void usesTheCustomCodeWithoutCallingTheGenerator() {
+        UrlService service = service(() -> {
+            throw new AssertionError("generator must not run for a custom code");
+        });
+
+        String shortUrl = service.generate(request("https://example.com/custom", "my-code_1", null), "admin", null);
+
+        assertThat(shortUrl).isEqualTo(BASE_URL + "/my-code_1");
+        assertThat(persistence.findActiveByShortCode("my-code_1")).isPresent();
+    }
+
+    @Test
+    void returns409WithoutRetryingWhenTheCustomCodeIsTaken() {
+        Instant now = Instant.now();
+        persistence.insert("taken1", "https://example.com/old", now, now.plus(Duration.ofDays(1)));
+        AtomicInteger generatorCalls = new AtomicInteger();
+        UrlService service = service(() -> {
+            generatorCalls.incrementAndGet();
+            return "GEN001";
+        });
+
+        assertThatThrownBy(() -> service.generate(request("https://example.com/new", "taken1", null), "admin", null))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> {
+                    assertThat(((ApiException) e).status()).isEqualTo(409);
+                    assertThat(((ApiException) e).code()).isEqualTo("900409");
+                });
+        assertThat(generatorCalls).hasValue(0);
+    }
+
+    @Test
+    void usesTheRequestedExpiryForTheRowAndTheCacheTtl() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        long expiresAtEpoch = now.plus(Duration.ofHours(2)).getEpochSecond();
+        UrlService service = service(() -> "AAAAAA", Clock.fixed(now, ZoneOffset.UTC));
+
+        service.generate(request("https://example.com/expiry", null, expiresAtEpoch), "admin", null);
+
+        assertThat(cache.lastTtl).isEqualTo(Duration.ofHours(2));
+        assertThat(persistence.findActiveByShortCode("AAAAAA"))
+                .hasValueSatisfying(record -> assertThat(record.expiresAt().getEpochSecond()).isEqualTo(expiresAtEpoch));
+    }
+
+    @Test
+    void appliesCustomCodeAndCustomExpiryTogether() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        long expiresAtEpoch = now.plus(Duration.ofHours(3)).getEpochSecond();
+        UrlService service = service(() -> "AAAAAA", Clock.fixed(now, ZoneOffset.UTC));
+
+        String shortUrl = service.generate(
+                request("https://example.com/both", "both-1", expiresAtEpoch), "admin", null);
+
+        assertThat(shortUrl).isEqualTo(BASE_URL + "/both-1");
+        assertThat(cache.values).containsEntry(CacheKey.forShortCode("both-1"), "https://example.com/both");
+        assertThat(cache.lastTtl).isEqualTo(Duration.ofHours(3));
+    }
+
+    @Test
+    void replaysTheSameCustomCodeForTheSameIdempotencyKeyAndOptions() {
+        UrlService service = service(() -> "AAAAAA");
+
+        String first = service.generate(request("https://example.com/r", "replay-1", null), "admin", "idem-custom");
+        String second = service.generate(request("https://example.com/r", "replay-1", null), "admin", "idem-custom");
+
+        assertThat(second).isEqualTo(first).isEqualTo(BASE_URL + "/replay-1");
+    }
+
+    @Test
+    void rejectsIdempotencyKeyReuseWhenTheCustomCodeDiffers() {
+        UrlService service = service(() -> "AAAAAA");
+        service.generate(request("https://example.com/r", "first-1", null), "admin", "idem-diff");
+
+        assertThatThrownBy(() -> service.generate(request("https://example.com/r", "second-1", null), "admin", "idem-diff"))
+                .isInstanceOf(ApiException.class)
+                .satisfies(e -> assertThat(((ApiException) e).status()).isEqualTo(409));
+    }
+
+    @Test
+    void resolvesCustomCodesOfMaximumLengthAndWithHyphenAndUnderscore() {
+        Instant now = Instant.now();
+        String longCode = "a" + "b".repeat(63);
+        persistence.insert(longCode, "https://example.com/long", now, now.plus(Duration.ofDays(1)));
+        persistence.insert("a-b_c", "https://example.com/mixed", now, now.plus(Duration.ofDays(1)));
+        UrlService service = service(() -> "AAAAAA");
+
+        assertThat(service.resolve(longCode)).contains("https://example.com/long");
+        assertThat(service.resolve("a-b_c")).contains("https://example.com/mixed");
+    }
+
+    @Test
+    void returnsEmptyForAnExpiredCustomLink() {
+        Instant expiresAt = Instant.now().minus(Duration.ofHours(1));
+        persistence.insert("gone-1", "https://example.com/gone", expiresAt.minus(Duration.ofDays(1)), expiresAt);
+        UrlService service = service(() -> "AAAAAA");
+
+        assertThat(service.resolve("gone-1")).isEmpty();
     }
 
     @Test
@@ -250,7 +352,7 @@ class UrlServiceTest {
     @Test
     void returnsTheDestinationButSkipsCachingWhenTheRecordExpiresImmediately() {
         Instant expiresAt = Instant.now()
-                .truncatedTo(java.time.temporal.ChronoUnit.MICROS)
+                .truncatedTo(ChronoUnit.MICROS)
                 .plus(Duration.ofHours(1));
         persistence.insert("Zero00", "https://expiring.example.com", expiresAt.minus(Duration.ofDays(1)), expiresAt);
 
@@ -286,14 +388,26 @@ class UrlServiceTest {
     }
 
     private UrlService service(ShortCodeGenerator generator) {
+        return service(generator, Clock.systemUTC());
+    }
+
+    private UrlService service(ShortCodeGenerator generator, Clock clock) {
         return new UrlService(
                 persistence,
                 cache,
                 generator,
                 new UrlValidator(),
                 config,
-                Clock.systemUTC()
+                clock
         );
+    }
+
+    private static GenerateUrlRequest request(String url) {
+        return new GenerateUrlRequest(url);
+    }
+
+    private static GenerateUrlRequest request(String url, String customCode, Long expiresAt) {
+        return new GenerateUrlRequest(url, customCode, expiresAt);
     }
 
     private static AppConfig config(int maxAttempts) {

@@ -1,5 +1,6 @@
 package com.urlshortener.service;
 
+import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.config.AppConfig;
 import com.urlshortener.model.IdempotencyConflictException;
 import com.urlshortener.model.IdempotencyRecord;
@@ -57,17 +58,11 @@ public final class UrlService {
         this.clock = clock;
     }
 
-    public String generate(String rawUrl) {
-        return generate(rawUrl, "anonymous", null);
-    }
-
-    public String generate(String rawUrl, String principal, String idempotencyKey) {
-        String actualUrl = validator.validateAndNormalize(rawUrl);
-        Duration ttl = Duration.ofDays(config.urlTtlDays());
-        Instant createdAt = clock.instant();
-        Instant expiresAt = createdAt.plus(ttl);
+    public String generate(GenerateUrlRequest request, String principal, String idempotencyKey) {
+        String actualUrl = validator.validateAndNormalize(request.url());
+        String customCode = request.customCode();
         String normalizedPrincipal = normalizePrincipal(principal);
-        String requestHash = hashRequest(actualUrl);
+        String requestHash = hashRequest(canonicalRequest(actualUrl, request));
 
         if (idempotencyKey != null) {
             Optional<IdempotencyRecord> existing = persistence.findIdempotency(normalizedPrincipal, idempotencyKey);
@@ -76,9 +71,13 @@ public final class UrlService {
             }
         }
 
-        int maxAttempts = config.shortCodeMaxAttempts();
+        Instant createdAt = clock.instant();
+        Instant expiresAt = resolveExpiry(request.expiresAt(), createdAt);
+        Duration ttl = Duration.between(createdAt, expiresAt);
+        int maxAttempts = customCode == null ? config.shortCodeMaxAttempts() : 1;
+
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            String shortCode = codeGenerator.nextCode();
+            String shortCode = customCode == null ? codeGenerator.nextCode() : customCode;
             try {
                 Optional<String> existing = persist(
                         normalizedPrincipal,
@@ -96,6 +95,9 @@ public final class UrlService {
                 LOGGER.info("Created short code {} expiring at {}", shortCode, expiresAt);
                 return shortUrl(shortCode);
             } catch (ShortCodeCollisionException exception) {
+                if (customCode != null) {
+                    throw ErrorUtils.customShortCodeTaken(exception);
+                }
                 LOGGER.warn("Short code collision on attempt {}/{} for {}; retrying",
                         attempt, maxAttempts, shortCode);
             } catch (IdempotencyConflictException exception) {
@@ -107,6 +109,13 @@ public final class UrlService {
         throw new ShortCodeGenerationException(
                 "Unable to allocate a unique short code after " + maxAttempts + " attempts"
         );
+    }
+
+    private Instant resolveExpiry(Long requestedEpochSeconds, Instant createdAt) {
+        if (requestedEpochSeconds != null) {
+            return Instant.ofEpochSecond(requestedEpochSeconds);
+        }
+        return createdAt.plus(Duration.ofDays(config.urlTtlDays()));
     }
 
     /** Inserts a new code; returns the existing code when the idempotency key was already used. */
@@ -149,17 +158,27 @@ public final class UrlService {
         return (principal == null || principal.isBlank()) ? "anonymous" : principal;
     }
 
-    private static String hashRequest(String actualUrl) {
+    /** Default requests keep the URL-only hash so idempotency keys stored before custom options still replay. */
+    private static String canonicalRequest(String actualUrl, GenerateUrlRequest request) {
+        if (request.customCode() == null && request.expiresAt() == null) {
+            return actualUrl;
+        }
+        String customCode = request.customCode() == null ? "" : request.customCode();
+        String expiresAt = request.expiresAt() == null ? "" : request.expiresAt().toString();
+        return customCode + "\n" + expiresAt + "\n" + actualUrl;
+    }
+
+    private static String hashRequest(String canonical) {
         try {
-            return hashRequest(actualUrl, "SHA-256");
+            return hashRequest(canonical, "SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
     }
 
-    static String hashRequest(String actualUrl, String algorithm) throws NoSuchAlgorithmException {
+    static String hashRequest(String canonical, String algorithm) throws NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance(algorithm);
-        byte[] bytes = digest.digest(actualUrl.getBytes(StandardCharsets.UTF_8));
+        byte[] bytes = digest.digest(canonical.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(bytes);
     }
 

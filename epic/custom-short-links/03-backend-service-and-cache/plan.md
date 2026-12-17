@@ -33,14 +33,14 @@ create, replay, redirect, and cache.
 
 ## Steps
 
-- [ ] Update `UrlService` and its overloads.
-- [ ] Update `UrlController.generate` and request hashing.
-- [ ] Update cache TTL calculation.
-- [ ] Add tests for custom code success/collision, custom expiry, both fields,
+- [x] Update `UrlService` and its overloads.
+- [x] Update `UrlController.generate` and request hashing.
+- [x] Update cache TTL calculation.
+- [x] Add tests for custom code success/collision, custom expiry, both fields,
   default flow, idempotent replay, and idempotency conflict.
-- [ ] Verify redirect works for a 64-char code and a hyphen/underscore code, and
+- [x] Verify redirect works for a 64-char code and a hyphen/underscore code, and
   an expired custom link returns 404.
-- [ ] Run `mvn -B test -Dtest='UrlServiceTest,UrlControllerTest,ApiIntegrationTest'`.
+- [x] Run `mvn -B test -Dtest='UrlServiceTest,UrlControllerTest,ApiIntegrationTest'`.
 
 ## Done when
 

@@ -37,8 +37,7 @@ public final class UrlController {
         GenerateUrlRequest payload = requestValidator.validate(request);
         String idempotencyKey = normalizeIdempotencyKey(request.headers("Idempotency-Key"));
         String principal = resolvePrincipal(request.headers("Authorization"));
-        // custom_code and expires_at are validated (plan 02); service wiring is plan 03.
-        String shortUrl = urlService.generate(payload.url(), principal, idempotencyKey);
+        String shortUrl = urlService.generate(payload, principal, idempotencyKey);
         return Json.write(GenerateUrlResponse.of(shortUrl));
     }
 
