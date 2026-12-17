@@ -66,6 +66,27 @@ Request body:
 }
 ```
 
+Optional fields:
+
+```json
+{
+  "url": "https://example.com/a/very/long/path?query=value",
+  "custom_code": "launch-2027",
+  "expires_at": 1798761600
+}
+```
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `url` | string | yes | Absolute `http`/`https` URL, max 1,024 chars. |
+| `custom_code` | string | no | 4–64 chars. Starts with a letter or digit, then letters, digits, `-`, or `_`. Reserved names are rejected. Omit to generate a code. |
+| `expires_at` | integer | no | Unix epoch in seconds. Must be in the future and at most 30 days from now. Omit to use `URL_TTL_DAYS` (30 by default). |
+
+Custom codes are reachable on both redirect routes, including the share format
+`GET /:id`. Reserved names (case-insensitive) are rejected so short codes never
+shadow service routes or future API paths: `health`, `metrics`, `v1`, `api`,
+`assets`, `favicon.ico`, `robots.txt`.
+
 ### Success — `200 OK`
 
 ```json
@@ -77,8 +98,10 @@ Request body:
 }
 ```
 
-The short URL is built from `PUBLIC_BASE_URL` and the generated code. It expires
-30 days after creation by default (`URL_TTL_DAYS=30`).
+The short URL is built from `PUBLIC_BASE_URL` and the generated or custom code.
+It expires at `expires_at` when provided, otherwise 30 days after creation by
+default (`URL_TTL_DAYS=30`). The response envelope stays
+`{success:true,data:{short_url}}`.
 
 ### Unauthorized — `401`
 
@@ -129,16 +152,82 @@ Returned when `url` is missing, `null`, or blank.
 }
 ```
 
+### Invalid expiry — `400`
+
+Returned when `expires_at` is not a valid integer, is not in the future, or is
+more than 30 days from now.
+
+```json
+{
+  "success": false,
+  "errors": [
+    {
+      "code": "900400",
+      "entity": "expires_at",
+      "cause": "Expiry time must be in the future"
+    }
+  ]
+}
+```
+
+| Cause | When |
+| --- | --- |
+| `Invalid expiry time` | Value is not an integer epoch in seconds. |
+| `Expiry time must be in the future` | Value is at or before the current time. |
+| `Expiry time cannot exceed 30 days` | Value is more than 30 days from now. |
+
+### Invalid custom code — `400`
+
+Returned when `custom_code` fails format rules or uses a reserved name.
+
+```json
+{
+  "success": false,
+  "errors": [
+    {
+      "code": "900400",
+      "entity": "short_code",
+      "cause": "Invalid custom short code"
+    }
+  ]
+}
+```
+
+### Custom code taken — `409`
+
+Returned when a requested `custom_code` already exists. Generated codes still
+retry automatically and never return this error.
+
+```json
+{
+  "success": false,
+  "errors": [
+    {
+      "code": "900409",
+      "entity": "short_code",
+      "cause": "Custom short code already in use"
+    }
+  ]
+}
+```
+
 ### Validation rules
 
 | Rule | Result |
 | --- | --- |
-| `url` absent, `null`, or whitespace | `901400` |
-| Body is empty or malformed JSON | `900400` |
-| Scheme is not `http` / `https` | `900400` |
-| No host | `900400` |
-| URL contains user-info (`user:pass@host`) | `900400` |
-| URL longer than 1,024 characters | `900400` |
+| `url` absent, `null`, or whitespace | `901400` (entity `url`) |
+| Body is empty or malformed JSON | `900400` (entity `url`) |
+| Scheme is not `http` / `https` | `900400` (entity `url`) |
+| No host | `900400` (entity `url`) |
+| URL contains user-info (`user:pass@host`) | `900400` (entity `url`) |
+| URL longer than 1,024 characters | `900400` (entity `url`) |
+| `expires_at` not an integer epoch | `900400` (entity `expires_at`, `Invalid expiry time`) |
+| `expires_at` present or past | `900400` (entity `expires_at`, `Expiry time must be in the future`) |
+| `expires_at` more than 30 days ahead | `900400` (entity `expires_at`, `Expiry time cannot exceed 30 days`) |
+| `custom_code` shorter than 4 or longer than 64 chars | `900400` (entity `short_code`, `Invalid custom short code`) |
+| `custom_code` has disallowed characters or starts with `-` / `_` | `900400` (entity `short_code`, `Invalid custom short code`) |
+| `custom_code` is a reserved name (case-insensitive) | `900400` (entity `short_code`, `Invalid custom short code`) |
+| `custom_code` already in use | `409` `900409` (entity `short_code`, `Custom short code already in use`) |
 
 The destination must be an absolute HTTP(S) URL. `ftp:`, `javascript:`, `data:`,
 and relative paths are rejected.
@@ -233,7 +322,12 @@ If PostgreSQL is down, the response is `503`:
 | `900401` | 401 | `auth` | Missing or incorrect Basic credentials. |
 | `900404` | 404 | `url` | Code is unknown or expired. |
 | `900404` | 404 | `route` | Unknown route (JSON 404). |
+| `900409` | 409 | `short_code` | Requested custom short code is already taken. |
 | `900500` | 500 | `internal` | Unhandled server error. |
+
+Error `entity` values are limited to fixed, low-cardinality names (`url`,
+`auth`, `route`, `expires_at`, `short_code`, `internal`) so metrics tags stay
+safe. Never echo user input in `entity` or `cause`.
 
 ## CORS
 
@@ -254,6 +348,15 @@ Generate:
 curl -i -u <username>:<password> \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com/a/very/long/path"}' \
+  http://localhost:8080/v1/generate
+```
+
+Generate with custom code and expiry (pick an `expires_at` in the next 30 days):
+
+```bash
+curl -i -u <username>:<password> \
+  -H 'Content-Type: application/json' \
+  -d '{"url":"https://example.com/a/very/long/path","custom_code":"launch-2027","expires_at":1798761600}' \
   http://localhost:8080/v1/generate
 ```
 
@@ -289,8 +392,6 @@ curl -s http://localhost:8080/health
 
 - Pagination/list endpoints
 - Link deletion or editing
-- Custom aliases
-- Per-link TTL
 - Click analytics
 - API-key authentication
 - Idempotency keys

@@ -29,8 +29,15 @@ paths:
       tags: [URLs]
       summary: Create a short URL
       description: |
-        Validates the destination URL, creates (or reuses) a short code, and returns the full short URL.
+        Validates the destination URL and optional options, creates (or reuses) a short code, and returns the full short URL.
         The destination must be an absolute `http` or `https` URL.
+
+        `custom_code` is optional (4-64 chars, starts with a letter or digit, then letters, digits, `-`, or `_`).
+        Reserved names (case-insensitive) are rejected: `health`, `metrics`, `v1`, `api`, `assets`, `favicon.ico`, `robots.txt`.
+        Custom codes use both redirect routes, including the share format `GET /{id}`.
+
+        `expires_at` is optional Unix epoch seconds. It must be in the future and at most 30 days from now.
+        Omitted `expires_at` uses `URL_TTL_DAYS` (30 by default). Omitted `custom_code` generates a code.
       operationId: generateShortUrl
       security:
         - basicAuth: []
@@ -45,6 +52,22 @@ paths:
                 summary: Valid URL
                 value:
                   url: https://example.com/a/very/long/path?query=value
+              customCode:
+                summary: Custom short code
+                value:
+                  url: https://example.com/a/very/long/path?query=value
+                  custom_code: launch-2027
+              customExpiry:
+                summary: Custom expiry time
+                value:
+                  url: https://example.com/a/very/long/path?query=value
+                  expires_at: 1798761600
+              customCodeAndExpiry:
+                summary: Custom code and expiry combined
+                value:
+                  url: https://example.com/a/very/long/path?query=value
+                  custom_code: launch-2027
+                  expires_at: 1798761600
       responses:
         '200':
           description: Short URL created (or existing active mapping returned)
@@ -81,6 +104,52 @@ paths:
                       - code: "901400"
                         entity: url
                         cause: Missing mandatory field
+                invalidExpiry:
+                  summary: Invalid expiry time
+                  value:
+                    success: false
+                    errors:
+                      - code: "900400"
+                        entity: expires_at
+                        cause: Invalid expiry time
+                expiryInPast:
+                  summary: Expiry time must be in the future
+                  value:
+                    success: false
+                    errors:
+                      - code: "900400"
+                        entity: expires_at
+                        cause: Expiry time must be in the future
+                expiryTooFar:
+                  summary: Expiry time cannot exceed 30 days
+                  value:
+                    success: false
+                    errors:
+                      - code: "900400"
+                        entity: expires_at
+                        cause: Expiry time cannot exceed 30 days
+                invalidCustomCode:
+                  summary: Invalid custom short code (format or reserved name)
+                  value:
+                    success: false
+                    errors:
+                      - code: "900400"
+                        entity: short_code
+                        cause: Invalid custom short code
+        '409':
+          description: Requested custom short code is already in use
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                customCodeTaken:
+                  value:
+                    success: false
+                    errors:
+                      - code: "900409"
+                        entity: short_code
+                        cause: Custom short code already in use
         '401':
           description: Missing or invalid Basic credentials
           content:
@@ -262,10 +331,12 @@ components:
       name: id
       in: path
       required: true
-      description: Generated short code (e.g. `aB12Z9`).
+      description: Generated or custom short code (e.g. `aB12Z9` or `launch-2027`). Custom codes are also reachable on `GET /{id}`.
       schema:
         type: string
-        pattern: '^[A-Za-z0-9_-]{4,32}$'
+        minLength: 4
+        maxLength: 64
+        pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$'
       example: aB12Z9
 
   schemas:
@@ -280,6 +351,23 @@ components:
           maxLength: 1024
           description: Absolute destination URL. Must use `http` or `https`, include a host, and contain no user-info.
           example: https://example.com/a/very/long/path?query=value
+        custom_code:
+          type: string
+          minLength: 4
+          maxLength: 64
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$'
+          description: |
+            Optional custom short code. Starts with a letter or digit, then letters, digits, `-`, or `_`.
+            Reserved names (case-insensitive) are rejected: `health`, `metrics`, `v1`, `api`, `assets`, `favicon.ico`, `robots.txt`.
+            Taken codes return `409` with entity `short_code`.
+          example: launch-2027
+        expires_at:
+          type: integer
+          format: int64
+          description: |
+            Optional Unix epoch in seconds. Must be in the future and at most 30 days from now.
+            Omit to use `URL_TTL_DAYS` (30 by default).
+          example: 1798761600
 
     GenerateResponse:
       type: object
@@ -320,11 +408,13 @@ components:
           example: "900400"
         entity:
           type: string
-          description: Domain/entity the error relates to.
+          description: |
+            Fixed, low-cardinality domain/entity the error relates to
+            (`url`, `expires_at`, `short_code`, `auth`, `route`, `internal`) for safe metrics tags.
           example: url
         cause:
           type: string
-          description: Human-readable error cause.
+          description: Human-readable error cause. Never contains user input.
           example: Invalid url format
 
     HealthResponse:

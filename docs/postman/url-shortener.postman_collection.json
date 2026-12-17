@@ -2,7 +2,7 @@
   "info": {
     "name": "URL Shortener API",
     "_postman_id": "7c7d6f4d-6f4d-4e4d-9f0d-8d8d8d8d8d8d",
-    "description": "QA-oriented Postman collection for the URL Shortener API.\n\nCovers health, metrics, URL generation (positive/negative), redirect, and not-found cases.\n\nUsage:\n- Set `baseUrl`, `username`, and `password` collection variables.\n- Run **Generate short URL** first; it stores `shortCode` and `shortUrl` for redirect requests.\n- Redirect requests are configured with `followRedirects: false` so Postman shows the `302` response.",
+    "description": "QA-oriented Postman collection for the URL Shortener API.\n\nCovers health, metrics, URL generation (default, custom code, custom expiry, both combined, positive/negative), redirect, and not-found cases.\n\nUsage:\n- Set `baseUrl`, `username`, and `password` collection variables.\n- Run **Generate short URL** first; it stores `shortCode` and `shortUrl` for redirect requests.\n- Redirect requests are configured with `followRedirects: false` so Postman shows the `302` response.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -283,6 +283,232 @@
                   "  pm.expect(body.success).to.eql(false);",
                   "  pm.expect(body.errors[0].code).to.eql('901400');",
                   "  pm.expect(body.errors[0].entity).to.eql('url');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate short URL - custom code (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('customCode', 'pm-' + Date.now().toString(36));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('short_url uses the custom code', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.short_url.endsWith('/' + pm.collectionVariables.get('customCode'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\",\n  \"custom_code\": \"{{customCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Creates a short URL with a custom short code. The pre-request script picks a unique code so repeated runs do not collide (collisions return 409). Custom codes are also reachable on GET /:id."
+          }
+        },
+        {
+          "name": "Generate short URL - custom expiry (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('expiryEpoch', Math.floor(Date.now() / 1000) + 3600);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('response envelope is success', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data).to.have.property('short_url');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\",\n  \"expires_at\": {{expiryEpoch}}\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Creates a short URL that expires at expires_at (Unix epoch seconds, must be in the future and at most 30 days ahead). The pre-request script sets it to one hour from now."
+          }
+        },
+        {
+          "name": "Generate short URL - custom code and expiry (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('customCode', 'pm-' + Date.now().toString(36));",
+                  "pm.collectionVariables.set('expiryEpoch', Math.floor(Date.now() / 1000) + 3600);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('short_url uses the custom code', function () {",
+                  "  pm.expect(body.success).to.eql(true);",
+                  "  pm.expect(body.data.short_url.endsWith('/' + pm.collectionVariables.get('customCode'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\",\n  \"custom_code\": \"{{customCode}}\",\n  \"expires_at\": {{expiryEpoch}}\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Creates a short URL with both a custom short code and a custom expiry time."
+          }
+        },
+        {
+          "name": "Generate short URL - invalid custom code (400)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\",\n  \"custom_code\": \"health\"\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "Reserved names (health, metrics, v1, api, assets, favicon.ico, robots.txt) and invalid formats return 400 with entity short_code."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('900400');",
+                  "  pm.expect(body.errors[0].entity).to.eql('short_code');",
+                  "  pm.expect(body.errors[0].cause).to.eql('Invalid custom short code');",
                   "});"
                 ]
               }
