@@ -548,7 +548,8 @@ try {
 
 ### Expiry and cache
 
-- `expires_at = created_at + 30 days`.
+- `expires_at` defaults to `created_at + URL_TTL_DAYS` (30 days). A request may
+  set a custom `expires_at` that is in the future and at most 30 days ahead.
 - Redirect queries use `expires_at > NOW()`.
 - Redis key `url:{code}` holds the destination and has a TTL equal to the
   remaining lifetime.

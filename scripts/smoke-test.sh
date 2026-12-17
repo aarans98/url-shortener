@@ -99,4 +99,71 @@ req_id="$(awk 'tolower($1) == "x-request-id:" { sub(/\r$/, "", $2); print $2 }' 
 [ -n "$req_id" ] || fail "X-Request-Id header missing"
 pass "responses include X-Request-Id"
 
+# 9. Custom code, custom expiry, and both combined. Codes carry a per-run
+#    suffix so reruns do not collide.
+expect_error() {
+  local label="$1" expected_status="$2" expected_entity="$3" body="$4"
+  local out="$WORK_DIR/error.json" status
+  status="$(curl -sS -o "$out" -w '%{http_code}' -u "$USERNAME:$PASSWORD" \
+    -X POST -H 'Content-Type: application/json' -d "$body" \
+    "$BASE_URL/v1/generate")" || fail "$label request failed"
+  [ "$status" = "$expected_status" ] || fail "$label returned HTTP $status, expected $expected_status"
+  grep -Eq "\"entity\"[[:space:]]*:[[:space:]]*\"$expected_entity\"" "$out" \
+    || fail "$label error entity is not $expected_entity: $(cat "$out")"
+  pass "$label returned $expected_status ($expected_entity)"
+}
+
+generate_short_url() {
+  local response
+  response="$(curl -sS -f -u "$USERNAME:$PASSWORD" -X POST \
+    -H 'Content-Type: application/json' -d "$1" "$BASE_URL/v1/generate")" \
+    || return 1
+  printf '%s' "$response" | sed -n 's/.*"short_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'
+}
+
+RUN_ID="$(date +%s)$((RANDOM % 1000))"
+CUSTOM_CODE="smoke-$RUN_ID"
+BOTH_CODE="smoke-both-$RUN_ID"
+FUTURE_EXPIRY="$(( $(date +%s) + 86400 ))"
+
+custom_short="$(generate_short_url "{\"url\":\"$DESTINATION\",\"custom_code\":\"$CUSTOM_CODE\"}")" \
+  || fail "custom code generate request failed"
+case "$custom_short" in
+  */"$CUSTOM_CODE") ;;
+  *) fail "custom short_url $custom_short does not end with $CUSTOM_CODE" ;;
+esac
+pass "generated custom code link $custom_short"
+
+status="$(http_status "$custom_short")" || fail "custom code redirect request failed"
+[ "$status" = "302" ] || fail "custom code short url returned HTTP $status"
+pass "custom code link redirects"
+
+expect_error "duplicate custom code" 409 short_code \
+  "{\"url\":\"$DESTINATION\",\"custom_code\":\"$CUSTOM_CODE\"}"
+
+expiry_short="$(generate_short_url "{\"url\":\"$DESTINATION\",\"expires_at\":$FUTURE_EXPIRY}")" \
+  || fail "custom expiry generate request failed"
+pass "generated custom expiry link $expiry_short"
+
+status="$(http_status "$expiry_short")" || fail "custom expiry redirect request failed"
+[ "$status" = "302" ] || fail "custom expiry short url returned HTTP $status"
+pass "custom expiry link redirects"
+
+both_short="$(generate_short_url "{\"url\":\"$DESTINATION\",\"custom_code\":\"$BOTH_CODE\",\"expires_at\":$FUTURE_EXPIRY}")" \
+  || fail "combined generate request failed"
+case "$both_short" in
+  */"$BOTH_CODE") ;;
+  *) fail "combined short_url $both_short does not end with $BOTH_CODE" ;;
+esac
+pass "generated combined link $both_short"
+
+expect_error "custom code with spaces" 400 short_code \
+  "{\"url\":\"$DESTINATION\",\"custom_code\":\"bad code!\"}"
+expect_error "reserved custom code" 400 short_code \
+  "{\"url\":\"$DESTINATION\",\"custom_code\":\"health\"}"
+expect_error "past expiry" 400 expires_at \
+  "{\"url\":\"$DESTINATION\",\"expires_at\":$(( $(date +%s) - 60 ))}"
+expect_error "expiry over 30 days" 400 expires_at \
+  "{\"url\":\"$DESTINATION\",\"expires_at\":$(( $(date +%s) + 31 * 86400 ))}"
+
 printf 'Smoke test passed.\n'

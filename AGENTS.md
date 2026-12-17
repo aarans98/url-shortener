@@ -13,7 +13,7 @@
 - Single backend test: `mvn -B test -Dtest=UrlServiceTest`; test classes end in `*Test`.
 - No-Docker backend tests: `mvn -B test -Dtest='!JavaServiceIntegrationTest'`. Only `JavaServiceIntegrationTest` uses Testcontainers (real PostgreSQL + Redis); all other tests use H2 in PostgreSQL compatibility mode, so Docker is not needed for them. This subset cannot satisfy the coverage gate.
 - Frontend (from `frontend/`): `npm ci`, `npm run build` (`tsc && vite build` — the only typecheck/build check; there is no lint or test script), `npm run dev` (Vite on port 3000).
-- Smoke test (API must be running): `bash scripts/smoke-test.sh http://localhost:8080` (honors `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD`, `SMOKE_DESTINATION`). It also asserts `/metrics` exposes `http_server_requests_total`.
+- Smoke test (API must be running): `bash scripts/smoke-test.sh http://localhost:8080` (honors `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD`, `SMOKE_DESTINATION`). It also asserts `/metrics` exposes `http_server_requests_total`, covers custom code and custom expiry, and checks invalid custom input returns 400 or 409.
 - Dashboard traffic (API must be running): `bash scripts/simulate-traffic.sh --iterations 100 --failures 10`; add `--check-metrics --force-cache-miss` to assert metric families and exercise a real cache miss. Local demo tool, not part of CI.
 - Compose config check: `docker compose config >/dev/null`.
 
@@ -21,6 +21,7 @@
 - Configuration is environment-only via `AppConfig.fromEnvironment()` (defaults live in code; see `.env.example`). Compose reads root `.env`. Invalid values fail fast at startup.
 - UI `VITE_*` values are baked in at frontend build time (Compose build args). Changing API base/auth/TTL requires rebuilding `web`, not just restarting it.
 - API is contract-sensitive: `POST /v1/generate` requires Basic auth; redirects are public. Preserve the error envelope `{success:false,errors:[{code,entity,cause}]}` and the routes/aliases `/v1/short-url/:id` and root `/:id`.
+- Custom code rules (4–64 chars, `^[A-Za-z0-9][A-Za-z0-9_-]*$`, reserved names case-insensitive) live in the backend validator, the `short_code` DB check, and `validateCustomCode` in `frontend/src/App.tsx`. Change all three together.
 - Persistence has no ORM. Follow `UrlPersistence`: call `jdbi.onDemand(UrlRepository.class)` per call inside try/catch and translate failures to `RepositoryException`/`ShortCodeCollisionException`. SQL and `@RegisterRowMapper` live on the `UrlRepository` interface method. Flyway migrations in `backend/src/main/resources/db/migration` run at startup.
 - Redis is cache-aside only (`url:{code}`): failures are logged and treated as cache misses, so redirects must keep working when Redis is unavailable (`/health` reports `DEGRADED`).
 - Metrics are emitted only through `InstrumentationService` (`metrics/`). HTTP route labels are normalized by `HttpRoutes`; never tag raw paths, short codes, URLs, or exception messages. Failure details are recorded once at the `ApiException`/generic exception mappers, `notFound`, and `AuthFilter` (Spark `halt` bypasses the mapper). `RedisCacheStore` owns cache-failure counters; `InstrumentedCacheStore` owns hit/miss counters.

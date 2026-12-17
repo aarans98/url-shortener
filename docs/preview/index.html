@@ -354,8 +354,11 @@ a {
   color: var(--text);
 }
 
-.language-control {
+.language-menu {
   position: relative;
+}
+
+.language-trigger {
   display: inline-flex;
   height: 36px;
   align-items: center;
@@ -365,41 +368,80 @@ a {
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--muted-2);
-  backdrop-filter: blur(14px);
-}
-
-.language-control select {
-  appearance: none;
-  padding: 0 16px 0 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--text);
   font-size: 0.76rem;
   font-weight: 600;
   letter-spacing: 0.01em;
-  cursor: pointer;
+  backdrop-filter: blur(14px);
+  transition: border-color 0.18s ease;
 }
 
-.language-control select option {
-  background: var(--bg-soft);
+.language-trigger:hover,
+.language-trigger[aria-expanded="true"] {
   color: var(--text);
 }
 
-.language-control:focus-within {
+.language-trigger:focus-visible,
+.language-trigger[aria-expanded="true"] {
   border-color: rgba(139, 92, 246, 0.65);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16);
-}
-
-.language-control:focus-within select:focus-visible {
   outline: none;
 }
 
-.language-chevron {
+.language-trigger:focus-visible {
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16);
+}
+
+.language-current {
+  color: var(--text);
+}
+
+.language-list {
   position: absolute;
-  right: 9px;
-  color: var(--muted-2);
-  pointer-events: none;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  min-width: 190px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg-soft);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.language-list[hidden] {
+  display: none;
+}
+
+.language-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.language-option:hover,
+.language-option:focus-visible {
+  background: var(--segment-active-bg);
+  color: var(--text);
+  outline: none;
+}
+
+.language-option[aria-selected="true"] {
+  color: var(--text);
+}
+
+.language-option:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(139, 92, 246, 0.65);
 }
 
 .brand {
@@ -1232,6 +1274,130 @@ a {
   }
 }
 
+.field-label {
+  color: var(--label);
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.options-grid .field-head {
+  margin-bottom: 0;
+}
+
+.field-invalid .code-input,
+.field-invalid input {
+  border-color: rgba(251, 113, 133, 0.6);
+}
+
+.code-input {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  transition: border-color 0.18s ease;
+}
+
+.code-input:focus-within {
+  border-color: rgba(139, 92, 246, 0.65);
+}
+
+.code-prefix {
+  padding-left: 11px;
+  color: var(--muted-2);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.code-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px 9px 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice span {
+  display: inline-block;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.choice:hover span {
+  color: var(--text);
+}
+
+.choice input:checked + span {
+  border-color: rgba(139, 92, 246, 0.7);
+  background: rgba(139, 92, 246, 0.16);
+  color: var(--text);
+}
+
+.choice input:focus-visible + span {
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+}
+
+.expiry-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.field-error {
+  margin: 8px 2px 0;
+  color: var(--red-text);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.recent-expiry {
+  color: var(--muted-2);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 640px) {
+  .options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1434,21 +1600,24 @@ a {
             </svg>
           </button>
         </div>
-        <label class="language-control">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="8"></circle>
-            <path d="M4 12h16"></path>
-            <path d="M12 4c2.5 2.3 3.6 5 3.6 8s-1.1 5.7-3.6 8c-2.5-2.3-3.6-5-3.6-8S9.5 6.3 12 4z"></path>
-          </svg>
-          <span class="visually-hidden" data-i18n="language">Language</span>
-          <select id="language-select">
-            <option value="en">English</option>
-            <option value="id">Bahasa Indonesia</option>
-          </select>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="language-chevron" aria-hidden="true">
-            <path d="M6 9l6 6 6-6"></path>
-          </svg>
-        </label>
+        <div class="language-menu" id="language-menu">
+          <button class="language-trigger" type="button" id="language-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-listbox">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M4 12h16"></path><path d="M12 4c2.5 2.3 3.6 5 3.6 8s-1.1 5.7-3.6 8c-2.5-2.3-3.6-5-3.6-8S9.5 6.3 12 4z"></path></svg>
+            <span class="visually-hidden" data-i18n="language">Language</span>
+            <span class="language-current" id="language-current">English</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="chevron" id="language-chevron" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+          <div class="language-list" id="language-listbox" role="listbox" aria-label="Language" data-i18n-aria="language" hidden>
+            <button class="language-option" type="button" role="option" data-language="en" aria-selected="true">
+              <span>English</span>
+              <span class="language-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+            </button>
+            <button class="language-option" type="button" role="option" data-language="id" aria-selected="false">
+              <span>Bahasa Indonesia</span>
+              <span class="language-check" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+            </button>
+          </div>
+        </div>
         <span class="preview-pill" data-i18n-title="previewPillTitle" title="Static UI preview. Run the Docker stack for real API calls.">
           <span class="preview-pill-dot" aria-hidden="true"></span>
           <span data-i18n="previewPill">Static preview</span>
@@ -1499,7 +1668,7 @@ a {
               autocapitalize="none"
               spellcheck="false"
               placeholder="https://example.com/a/very/long/path"
-              aria-describedby="url-hint"
+              aria-describedby="url-hint url-error"
               aria-invalid="false"
             >
             <button class="primary-button" id="submit-button" type="submit">
@@ -1510,10 +1679,43 @@ a {
               </svg>
             </button>
           </div>
+          <p id="url-error" class="field-error" role="alert" hidden></p>
           <p id="url-hint" class="hint" data-i18n="hint">
             Public links only. The destination is validated and the short link
             expires in 30 days.
           </p>
+
+          <div class="options-grid">
+            <div class="field" id="custom-code-field">
+              <div class="field-head">
+                <label for="custom-code" data-i18n="customCode">Custom code (optional)</label>
+                <span class="field-meta" id="custom-code-count">0/64</span>
+              </div>
+              <div class="code-input">
+                <span class="code-prefix" aria-hidden="true">localhost:8080/</span>
+                <input id="custom-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" aria-invalid="false" aria-describedby="custom-code-hint custom-code-error">
+              </div>
+              <p id="custom-code-error" class="field-error" role="alert" hidden></p>
+              <p id="custom-code-hint" class="hint" data-i18n="customCodeHelp">4–64 characters. Start with a letter or digit, then use letters, digits, - or _.</p>
+            </div>
+
+            <div class="field" id="expiry-field">
+              <span id="expiry-label" class="field-label" data-i18n="expiry">Expiry</span>
+              <div class="choice-group" role="radiogroup" aria-labelledby="expiry-label">
+                <label class="choice"><input type="radio" name="expiry" value="1"><span>1 day</span></label>
+                <label class="choice"><input type="radio" name="expiry" value="7"><span>7 days</span></label>
+                <label class="choice"><input type="radio" name="expiry" value="30" checked><span>30 days</span></label>
+                <label class="choice"><input type="radio" name="expiry" value="custom"><span>Custom date and time</span></label>
+              </div>
+              <div class="field" id="custom-expiry-field" hidden>
+                <label for="custom-expiry" data-i18n="expiryCustomLabel">Expiry date and time</label>
+                <input id="custom-expiry" type="datetime-local" aria-invalid="false" aria-describedby="custom-expiry-hint custom-expiry-error">
+                <p id="custom-expiry-error" class="field-error" role="alert" hidden></p>
+                <p id="custom-expiry-hint" class="hint" data-i18n="expiryHelp">Must be in the future and within 30 days.</p>
+              </div>
+              <p id="expiry-summary" class="expiry-summary" hidden></p>
+            </div>
+          </div>
         </form>
 
         <div class="alert" id="error" role="alert" hidden>
@@ -1674,7 +1876,22 @@ a {
           previewToast: function (destination) { return "Static preview: the live API returns <strong>302</strong> to <code>" + esc(destination) + "</code>."; },
           ariaCopy: function (url) { return "Copy " + url; },
           ariaOpen: function (url) { return "Open " + url; },
-          ariaRemove: function (url) { return "Remove " + url; }
+          ariaRemove: function (url) { return "Remove " + url; },
+          ttl: function (days) { return days === 1 ? "1 day" : days + " days"; },
+          customCode: "Custom code (optional)",
+          customCodeHelp: "4–64 characters. Start with a letter or digit, then use letters, digits, - or _.",
+          customCodeCount: function (count) { return count + "/64"; },
+          expiry: "Expiry",
+          expiryCustom: "Custom date and time",
+          expiryCustomLabel: "Expiry date and time",
+          expiryHelp: "Must be in the future and within 30 days.",
+          expirySummary: function (date) { return "Expires on " + date; },
+          codeLength: "Custom code must be 4–64 characters.",
+          codeChars: "Start with a letter or digit, then use only letters, digits, - or _.",
+          codeReserved: "That code is reserved. Try another.",
+          expiryInvalid: "Choose a valid date and time.",
+          expiryPast: "Expiry must be in the future.",
+          expiryTooLate: "Expiry can be at most 30 days from now."
         },
         id: {
           title: "Snip — Pratinjau UI pemendek URL",
@@ -1724,7 +1941,22 @@ a {
           previewToast: function (destination) { return "Pratinjau statis: API asli mengembalikan <strong>302</strong> ke <code>" + esc(destination) + "</code>."; },
           ariaCopy: function (url) { return "Salin " + url; },
           ariaOpen: function (url) { return "Buka " + url; },
-          ariaRemove: function (url) { return "Hapus " + url; }
+          ariaRemove: function (url) { return "Hapus " + url; },
+          ttl: function (days) { return days + " hari"; },
+          customCode: "Kode kustom (opsional)",
+          customCodeHelp: "4–64 karakter. Mulai dengan huruf atau angka, lalu gunakan huruf, angka, - atau _.",
+          customCodeCount: function (count) { return count + "/64"; },
+          expiry: "Kedaluwarsa",
+          expiryCustom: "Tanggal dan waktu kustom",
+          expiryCustomLabel: "Tanggal dan waktu kedaluwarsa",
+          expiryHelp: "Harus di masa depan dan paling lama 30 hari.",
+          expirySummary: function (date) { return "Kedaluwarsa pada " + date; },
+          codeLength: "Kode kustom harus 4–64 karakter.",
+          codeChars: "Mulai dengan huruf atau angka, lalu hanya gunakan huruf, angka, - atau _.",
+          codeReserved: "Kode itu sudah dicadangkan. Coba kode lain.",
+          expiryInvalid: "Pilih tanggal dan waktu yang valid.",
+          expiryPast: "Waktu kedaluwarsa harus di masa depan.",
+          expiryTooLate: "Waktu kedaluwarsa paling lama 30 hari dari sekarang."
         }
       };
 
@@ -1744,13 +1976,77 @@ a {
         return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
       }
 
-      function expiryDate(createdAt) {
-        var expiresAt = new Date(new Date(createdAt).getTime() + TTL_DAYS * 24 * 60 * 60 * 1000);
-        return expiresAt.toLocaleDateString(state.language === "id" ? "id-ID" : "en-US", {
-          month: "short",
+      var DAY_MS = 24 * 60 * 60 * 1000;
+      var MAX_EXPIRY_DAYS = 30;
+      var CUSTOM_CODE_MAX = 64;
+      var CUSTOM_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$/;
+      var RESERVED_CODES = ["health", "metrics", "v1", "api", "assets", "favicon.ico", "robots.txt"];
+      var DEFAULT_EXPIRY = "30";
+
+      function formatExpiry(date) {
+        return date.toLocaleString(state.language === "id" ? "id-ID" : "en-US", {
           day: "numeric",
-          year: "numeric"
+          month: "short",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
         });
+      }
+
+      function linkExpiry(link) {
+        if (link.expiresAt) {
+          return new Date(link.expiresAt);
+        }
+        return new Date(new Date(link.createdAt).getTime() + TTL_DAYS * DAY_MS);
+      }
+
+      function expiryFromChoice(choice, customValue, now) {
+        if (choice === "custom") {
+          return new Date(customValue);
+        }
+        var days = choice === DEFAULT_EXPIRY ? TTL_DAYS : Number(choice);
+        return new Date(now.getTime() + days * DAY_MS);
+      }
+
+      function validateCustomCode(value) {
+        if (!value) {
+          return null;
+        }
+        if (RESERVED_CODES.indexOf(value.toLowerCase()) !== -1) {
+          return "codeReserved";
+        }
+        if (value.length < 4 || value.length > CUSTOM_CODE_MAX) {
+          return "codeLength";
+        }
+        if (!CUSTOM_CODE_PATTERN.test(value)) {
+          return "codeChars";
+        }
+        return null;
+      }
+
+      function validateExpiry(choice, customValue, now) {
+        if (choice !== "custom") {
+          return null;
+        }
+        var date = new Date(customValue);
+        if (isNaN(date.getTime())) {
+          return "expiryInvalid";
+        }
+        if (date.getTime() <= now.getTime()) {
+          return "expiryPast";
+        }
+        if (date.getTime() > now.getTime() + MAX_EXPIRY_DAYS * DAY_MS) {
+          return "expiryTooLate";
+        }
+        return null;
+      }
+
+      function toLocalInputValue(date) {
+        function pad(value) {
+          return String(value).padStart(2, "0");
+        }
+        return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) +
+          "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
       }
 
       function randomCode(length) {
@@ -1791,6 +2087,8 @@ a {
         ],
         copiedUrl: null,
         errorKey: null,
+        expiryChoice: DEFAULT_EXPIRY,
+        fieldErrors: { url: null, customCode: null, expiry: null },
         showAuth: false
       };
 
@@ -1811,7 +2109,26 @@ a {
       var passwordInput = document.getElementById("password");
       var toast = document.getElementById("toast");
       var toastTimer;
-      var languageSelect = document.getElementById("language-select");
+      var customCodeInput = document.getElementById("custom-code");
+      var customCodeField = document.getElementById("custom-code-field");
+      var customCodeCount = document.getElementById("custom-code-count");
+      var customCodeError = document.getElementById("custom-code-error");
+      var customExpiryInput = document.getElementById("custom-expiry");
+      var customExpiryField = document.getElementById("custom-expiry-field");
+      var customExpiryError = document.getElementById("custom-expiry-error");
+      var expiryField = document.getElementById("expiry-field");
+      var expiryRadios = document.querySelectorAll('input[name="expiry"]');
+      var expirySummary = document.getElementById("expiry-summary");
+      var urlError = document.getElementById("url-error");
+      var fieldControls = { url: input, customCode: customCodeInput, expiry: customExpiryInput };
+      var fieldMessages = { url: urlError, customCode: customCodeError, expiry: customExpiryError };
+      var fieldWrappers = { customCode: customCodeField, expiry: expiryField };
+      var languageMenuRoot = document.getElementById("language-menu");
+      var languageTrigger = document.getElementById("language-trigger");
+      var languageCurrent = document.getElementById("language-current");
+      var languageChevron = document.getElementById("language-chevron");
+      var languageListbox = document.getElementById("language-listbox");
+      var languageOptions = languageListbox.querySelectorAll('[role="option"]');
       var themeButtons = document.querySelectorAll("[data-theme-set]");
       var themeColorMeta = document.querySelector('meta[name="theme-color"]');
       var descriptionMeta = document.querySelector('meta[name="description"]');
@@ -1833,7 +2150,7 @@ a {
           '<div class="result">' +
             '<div class="result-top">' +
               '<span class="result-badge">' + icons.check + " " + esc(t.linkReady) + "</span>" +
-              '<span class="result-expiry">' + icons.clock + " " + esc(t.expires(expiryDate(link.createdAt))) + "</span>" +
+              '<span class="result-expiry">' + icons.clock + " " + esc(t.expires(formatExpiry(linkExpiry(link)))) + "</span>" +
             "</div>" +
             '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
             '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
@@ -1867,6 +2184,7 @@ a {
                   esc(link.shortUrl.replace(/^https?:\/\//, "")) +
                 "</a>" +
                 '<span class="recent-destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</span>" +
+                '<span class="recent-expiry">' + esc(t.expires(formatExpiry(linkExpiry(link)))) + "</span>" +
               "</div>" +
               '<div class="recent-actions">' +
                 '<button type="button" data-copy="' + esc(link.shortUrl) + '" aria-label="' + esc(t.ariaCopy(link.shortUrl)) + '">' +
@@ -1906,6 +2224,82 @@ a {
         errorBox.hidden = true;
         inputRow.classList.remove("input-row-error");
         input.setAttribute("aria-invalid", "false");
+      }
+
+      function setFieldError(name, key) {
+        state.fieldErrors[name] = key;
+        var message = fieldMessages[name];
+        message.textContent = key ? text()[key] : "";
+        message.hidden = !key;
+        fieldControls[name].setAttribute("aria-invalid", String(Boolean(key)));
+        if (name === "url") {
+          inputRow.classList.toggle("input-row-error", Boolean(key));
+        } else {
+          fieldWrappers[name].classList.toggle("field-invalid", Boolean(key));
+        }
+      }
+
+      function renderCodeCount() {
+        customCodeCount.textContent = text().customCodeCount(customCodeInput.value.trim().length);
+      }
+
+      function renderExpiry() {
+        var t = text();
+        var isCustom = state.expiryChoice === "custom";
+        customExpiryField.hidden = !isCustom;
+        if (isCustom) {
+          var now = new Date();
+          customExpiryInput.min = toLocalInputValue(now);
+          customExpiryInput.max = toLocalInputValue(new Date(now.getTime() + MAX_EXPIRY_DAYS * DAY_MS));
+        }
+        expiryRadios.forEach(function (radio) {
+          radio.checked = radio.value === state.expiryChoice;
+          radio.nextElementSibling.textContent = radio.value === "custom" ? t.expiryCustom : t.ttl(Number(radio.value));
+        });
+        var effective = expiryFromChoice(state.expiryChoice, customExpiryInput.value, new Date());
+        if (isNaN(effective.getTime())) {
+          expirySummary.hidden = true;
+          expirySummary.textContent = "";
+        } else {
+          expirySummary.hidden = false;
+          expirySummary.textContent = t.expirySummary(formatExpiry(effective));
+        }
+      }
+
+      function renderLanguageMenu() {
+        var current = "";
+        languageOptions.forEach(function (option) {
+          var active = option.getAttribute("data-language") === state.language;
+          option.setAttribute("aria-selected", String(active));
+          option.querySelector(".language-check").hidden = !active;
+          if (active) {
+            current = option.textContent.trim();
+          }
+        });
+        languageCurrent.textContent = current;
+      }
+
+      function setLanguageOpen(open) {
+        languageListbox.hidden = !open;
+        languageTrigger.setAttribute("aria-expanded", String(open));
+        languageChevron.classList.toggle("chevron-open", open);
+      }
+
+      function closeLanguage(returnFocus) {
+        setLanguageOpen(false);
+        if (returnFocus) {
+          languageTrigger.focus();
+        }
+      }
+
+      function activeLanguageIndex() {
+        var index = 0;
+        languageOptions.forEach(function (option, position) {
+          if (option.getAttribute("data-language") === state.language) {
+            index = position;
+          }
+        });
+        return index;
       }
 
       function setAuth(open) {
@@ -2035,7 +2429,7 @@ a {
 
         var t = text();
         document.documentElement.lang = state.language;
-        languageSelect.value = state.language;
+        renderLanguageMenu();
         document.title = t.title;
         if (descriptionMeta) {
           descriptionMeta.setAttribute("content", t.description);
@@ -2069,6 +2463,11 @@ a {
         if (state.errorKey && !errorBox.hidden) {
           errorText.textContent = t[state.errorKey];
         }
+        ["url", "customCode", "expiry"].forEach(function (name) {
+          setFieldError(name, state.fieldErrors[name]);
+        });
+        renderCodeCount();
+        renderExpiry();
 
         authUser.textContent = usernameInput.value.trim() || t.notSet;
         hideToast();
@@ -2083,8 +2482,79 @@ a {
         });
       });
 
-      languageSelect.addEventListener("change", function () {
-        applyLanguage(languageSelect.value, true);
+      languageTrigger.addEventListener("click", function () {
+        setLanguageOpen(languageListbox.hidden);
+      });
+
+      languageTrigger.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !languageListbox.hidden) {
+          event.preventDefault();
+          closeLanguage(false);
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          setLanguageOpen(true);
+          languageOptions[activeLanguageIndex()].focus();
+        }
+      });
+
+      languageOptions.forEach(function (option, index) {
+        option.addEventListener("click", function () {
+          applyLanguage(option.getAttribute("data-language"), true);
+          closeLanguage(true);
+        });
+        option.addEventListener("keydown", function (event) {
+          var count = languageOptions.length;
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            languageOptions[(index + 1) % count].focus();
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            languageOptions[(index - 1 + count) % count].focus();
+          } else if (event.key === "Home") {
+            event.preventDefault();
+            languageOptions[0].focus();
+          } else if (event.key === "End") {
+            event.preventDefault();
+            languageOptions[count - 1].focus();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            closeLanguage(true);
+          } else if (event.key === "Tab") {
+            setLanguageOpen(false);
+          }
+        });
+      });
+
+      document.addEventListener("pointerdown", function (event) {
+        if (!languageListbox.hidden && !languageMenuRoot.contains(event.target)) {
+          setLanguageOpen(false);
+        }
+      });
+
+      expiryRadios.forEach(function (radio) {
+        radio.addEventListener("change", function () {
+          state.expiryChoice = radio.value;
+          setFieldError("expiry", null);
+          renderExpiry();
+        });
+      });
+
+      customCodeInput.addEventListener("input", function () {
+        setFieldError("customCode", null);
+        renderCodeCount();
+      });
+
+      customCodeInput.addEventListener("blur", function () {
+        setFieldError("customCode", validateCustomCode(customCodeInput.value.trim()));
+      });
+
+      customExpiryInput.addEventListener("input", function () {
+        setFieldError("expiry", null);
+        renderExpiry();
+      });
+
+      customExpiryInput.addEventListener("blur", function () {
+        setFieldError("expiry", validateExpiry(state.expiryChoice, customExpiryInput.value, new Date()));
       });
 
       form.addEventListener("submit", function (event) {
@@ -2092,26 +2562,36 @@ a {
         clearError();
 
         var raw = input.value.trim();
-        if (!raw) {
-          showError("empty");
-          return;
-        }
-
+        var code = customCodeInput.value.trim();
+        var now = new Date();
         var destination = raw;
-        if (!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(destination)) {
-          destination = "https://" + destination;
+        var urlKey = null;
+
+        if (!raw) {
+          urlKey = "empty";
+        } else {
+          if (!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(destination)) {
+            destination = "https://" + destination;
+          }
+          var parsed = null;
+          try {
+            parsed = new URL(destination);
+          } catch (ignored) {
+            parsed = null;
+          }
+          if (!parsed || !/^https?:$/.test(parsed.protocol) || !parsed.hostname) {
+            urlKey = "invalid";
+          }
         }
 
-        var parsed;
-        try {
-          parsed = new URL(destination);
-        } catch (ignored) {
-          showError("invalid");
-          return;
-        }
+        var codeKey = validateCustomCode(code);
+        var expiryKey = validateExpiry(state.expiryChoice, customExpiryInput.value, now);
+        setFieldError("url", urlKey);
+        setFieldError("customCode", codeKey);
+        setFieldError("expiry", expiryKey);
 
-        if (!/^https?:$/.test(parsed.protocol) || !parsed.hostname) {
-          showError("invalid");
+        if (urlKey || codeKey || expiryKey) {
+          (urlKey ? input : codeKey ? customCodeInput : customExpiryInput).focus();
           return;
         }
 
@@ -2121,13 +2601,18 @@ a {
           return;
         }
 
+        var expiry = expiryFromChoice(state.expiryChoice, customExpiryInput.value, now);
+        var usesCustomExpiry = state.expiryChoice !== DEFAULT_EXPIRY;
         renderLoading(true);
         window.setTimeout(function () {
           var link = {
-            shortUrl: API_BASE + "/" + randomCode(6),
+            shortUrl: API_BASE + "/" + (code || randomCode(6)),
             actualUrl: destination,
             createdAt: new Date().toISOString()
           };
+          if (usesCustomExpiry) {
+            link.expiresAt = expiry.toISOString();
+          }
 
           state.result = link;
           state.copiedUrl = null;
@@ -2135,11 +2620,19 @@ a {
           renderResult();
           renderLoading(false);
           input.value = "";
+          customCodeInput.value = "";
+          customExpiryInput.value = "";
+          state.expiryChoice = DEFAULT_EXPIRY;
+          renderCodeCount();
+          renderExpiry();
           showToast(text().simulatedToast(link.shortUrl));
         }, 650);
       });
 
-      input.addEventListener("input", clearError);
+      input.addEventListener("input", function () {
+        setFieldError("url", null);
+        clearError();
+      });
 
       authToggle.addEventListener("click", function () {
         setAuth(!state.showAuth);

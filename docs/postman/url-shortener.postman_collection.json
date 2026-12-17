@@ -514,6 +514,108 @@
               }
             }
           ]
+        },
+        {
+          "name": "Generate short URL - expiry in the past (400)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\",\n  \"expires_at\": 1600000000\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "An expires_at that is not in the future returns 400 with entity expires_at."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('900400');",
+                  "  pm.expect(body.errors[0].entity).to.eql('expires_at');",
+                  "  pm.expect(body.errors[0].cause).to.eql('Expiry time must be in the future');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Generate short URL - expiry over 30 days (400)",
+          "request": {
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{username}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"{{destinationUrl}}\",\n  \"expires_at\": 4102444800\n}"
+            },
+            "url": "{{baseUrl}}/v1/generate",
+            "description": "An expires_at more than 30 days ahead returns 400 with entity expires_at. 4102444800 is 2100-01-01."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "const body = pm.response.json();",
+                  "pm.test('error envelope', function () {",
+                  "  pm.expect(body.success).to.eql(false);",
+                  "  pm.expect(body.errors[0].code).to.eql('900400');",
+                  "  pm.expect(body.errors[0].entity).to.eql('expires_at');",
+                  "  pm.expect(body.errors[0].cause).to.eql('Expiry time cannot exceed 30 days');",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
