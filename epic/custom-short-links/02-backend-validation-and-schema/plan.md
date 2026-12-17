@@ -1,6 +1,6 @@
 # Plan 02: Backend Schema and Input Validation
 
-Status: In progress (validation/schema done; service wiring in plan 03) | Depends on: 01 | Blocks: 03, 06
+Status: Done | Depends on: 01 | Blocks: 03, 06
 
 ## Goal
 

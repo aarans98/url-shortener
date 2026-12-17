@@ -7,6 +7,7 @@ export type ShortLink = {
   shortUrl: string;
   actualUrl: string;
   createdAt: string;
+  expiresAt?: string;
 };
 
 export type ApiErrorItem = {

@@ -24,16 +24,16 @@ plan stays under 50 lines and has its own checkboxes.
 | # | Plan | Covers | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | 01 | [API contract](epic/custom-short-links/01-api-contract/plan.md) | Request/response fields, error codes, docs contract | — | Done |
-| 02 | [Backend validation and schema](epic/custom-short-links/02-backend-validation-and-schema/plan.md) | Migration, validators, error codes, reserved codes | 01 | Not started |
-| 03 | [Backend service and cache](epic/custom-short-links/03-backend-service-and-cache/plan.md) | Custom expiry/code wiring, collisions, idempotency, cache TTL | 01, 02 | Not started |
-| 04 | [Frontend form UX](epic/custom-short-links/04-frontend-form-ux/plan.md) | Custom code + expiry controls, inline validation, i18n | 01 | Not started |
+| 02 | [Backend validation and schema](epic/custom-short-links/02-backend-validation-and-schema/plan.md) | Migration, validators, error codes, reserved codes | 01 | Done |
+| 03 | [Backend service and cache](epic/custom-short-links/03-backend-service-and-cache/plan.md) | Custom expiry/code wiring, collisions, idempotency, cache TTL | 01, 02 | Done |
+| 04 | [Frontend form UX](epic/custom-short-links/04-frontend-form-ux/plan.md) | Custom code + expiry controls, inline validation, i18n | 01 | In progress |
 | 05 | [Frontend language selector](epic/custom-short-links/05-frontend-language-selector/plan.md) | Polished accessible language dropdown | — | Not started |
 | 06 | [Tests, docs, and preview](epic/custom-short-links/06-tests-docs-and-preview/plan.md) | Coverage, smoke tests, API docs, preview sync | 01–05 | Not started |
 
 ## Tracking board
 
 - [x] Milestone 1 — Contract agreed (plan 01 done).
-- [ ] Milestone 2 — Backend accepts and validates both fields (plans 02 + 03).
+- [x] Milestone 2 — Backend accepts and validates both fields (plans 02 + 03).
 - [ ] Milestone 3 — UI supports both fields with clear errors (plans 04 + 05).
 - [ ] Milestone 4 — Tests, docs, preview, and smoke test pass (plan 06).
 - [ ] Backend `mvn -B verify` passes the 95% coverage gate.

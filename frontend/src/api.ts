@@ -60,17 +60,31 @@ async function toApiError(response: Response): Promise<ApiError> {
   ]);
 }
 
+export type GenerateOptions = {
+  customCode?: string;
+  expiresAt?: number;
+};
+
 export async function generateShortUrl(
   url: string,
   credentials: Credentials,
+  options: GenerateOptions = {},
 ): Promise<string> {
+  const payload: Record<string, string | number> = { url };
+  if (options.customCode) {
+    payload.custom_code = options.customCode;
+  }
+  if (options.expiresAt !== undefined) {
+    payload.expires_at = options.expiresAt;
+  }
+
   const response = await fetch(`${API_BASE_URL}/v1/generate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Basic ${encodeBasic(credentials.username, credentials.password)}`,
     },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {

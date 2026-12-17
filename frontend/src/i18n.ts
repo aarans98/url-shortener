@@ -28,12 +28,26 @@ export type Copy = {
     submit: string;
     shortening: string;
     hint: (ttl: string) => string;
+    customCode: string;
+    customCodeHelp: string;
+    customCodeCount: (count: number) => string;
+    expiry: string;
+    expiryCustom: string;
+    expiryCustomLabel: string;
+    expiryHelp: string;
+    expirySummary: (date: string) => string;
   };
   errors: {
     empty: string;
     unauthorized: string;
     unreachable: (api: string) => string;
     copy: string;
+    codeLength: string;
+    codeChars: string;
+    codeReserved: string;
+    expiryInvalid: string;
+    expiryPast: string;
+    expiryTooLate: string;
   };
   result: {
     ready: string;
@@ -100,6 +114,15 @@ const en: Copy = {
     shortening: "Shortening",
     hint: (ttl) =>
       `Public links only. The destination is validated and the short link expires in ${ttl}.`,
+    customCode: "Custom code (optional)",
+    customCodeHelp:
+      "4–64 characters. Start with a letter or digit, then use letters, digits, - or _.",
+    customCodeCount: (count) => `${count}/64`,
+    expiry: "Expiry",
+    expiryCustom: "Custom date and time",
+    expiryCustomLabel: "Expiry date and time",
+    expiryHelp: "Must be in the future and within 30 days.",
+    expirySummary: (date) => `Expires on ${date}`,
   },
   errors: {
     empty: "Paste a destination URL first.",
@@ -107,6 +130,13 @@ const en: Copy = {
     unreachable: (api) =>
       `Could not reach the API at ${api}. Is the Docker stack running?`,
     copy: "Copy this link",
+    codeLength: "Custom code must be 4–64 characters.",
+    codeChars:
+      "Start with a letter or digit, then use only letters, digits, - or _.",
+    codeReserved: "That code is reserved. Try another.",
+    expiryInvalid: "Choose a valid date and time.",
+    expiryPast: "Expiry must be in the future.",
+    expiryTooLate: "Expiry can be at most 30 days from now.",
   },
   result: {
     ready: "Link ready",
@@ -173,6 +203,15 @@ const id: Copy = {
     shortening: "Memendekkan",
     hint: (ttl) =>
       `Hanya tautan publik. Tujuan akan divalidasi dan tautan pendek kedaluwarsa dalam ${ttl}.`,
+    customCode: "Kode kustom (opsional)",
+    customCodeHelp:
+      "4–64 karakter. Mulai dengan huruf atau angka, lalu gunakan huruf, angka, - atau _.",
+    customCodeCount: (count) => `${count}/64`,
+    expiry: "Kedaluwarsa",
+    expiryCustom: "Tanggal dan waktu kustom",
+    expiryCustomLabel: "Tanggal dan waktu kedaluwarsa",
+    expiryHelp: "Harus di masa depan dan paling lama 30 hari.",
+    expirySummary: (date) => `Kedaluwarsa pada ${date}`,
   },
   errors: {
     empty: "Tempel URL tujuan terlebih dahulu.",
@@ -180,6 +219,13 @@ const id: Copy = {
     unreachable: (api) =>
       `Tidak dapat menghubungi API di ${api}. Apakah stack Docker sudah berjalan?`,
     copy: "Salin tautan ini",
+    codeLength: "Kode kustom harus 4–64 karakter.",
+    codeChars:
+      "Mulai dengan huruf atau angka, lalu hanya gunakan huruf, angka, - atau _.",
+    codeReserved: "Kode itu sudah dicadangkan. Coba kode lain.",
+    expiryInvalid: "Pilih tanggal dan waktu yang valid.",
+    expiryPast: "Waktu kedaluwarsa harus di masa depan.",
+    expiryTooLate: "Waktu kedaluwarsa paling lama 30 hari dari sekarang.",
   },
   result: {
     ready: "Tautan siap",

@@ -1,6 +1,6 @@
 # Plan 04: Frontend Form UX for Custom Expiry and Code
 
-Status: Not started | Depends on: 01 | Blocks: 06
+Status: In progress (code done; manual browser and a11y check pending) | Depends on: 01 | Blocks: 06
 
 ## Goal
 
@@ -34,12 +34,12 @@ shorten flow harder. Every failed check says what is wrong and where.
 
 ## Steps
 
-- [ ] Update `frontend/src/api.ts` request body and `ShortLink` expiry field.
-- [ ] Update `frontend/src/App.tsx` state, validation, and result display.
-- [ ] Add EN/ID copy in `frontend/src/i18n.ts` for labels, helpers, and errors.
-- [ ] Add light/dark styles in `frontend/src/styles.css`.
+- [x] Update `frontend/src/api.ts` request body and `ShortLink` expiry field.
+- [x] Update `frontend/src/App.tsx` state, validation, and result display.
+- [x] Add EN/ID copy in `frontend/src/i18n.ts` for labels, helpers, and errors.
+- [x] Add light/dark styles in `frontend/src/styles.css`.
 - [ ] Check tab order, labels, announcements, and mobile layout.
-- [ ] Run `cd frontend && npm run build`.
+- [x] Run `cd frontend && npm run build`.
 
 ## Done when
 

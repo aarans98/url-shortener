@@ -1182,6 +1182,130 @@ a {
   }
 }
 
+.field-label {
+  color: var(--label);
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.options-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.options-grid .field-head {
+  margin-bottom: 0;
+}
+
+.field-invalid .code-input,
+.field-invalid input {
+  border-color: rgba(251, 113, 133, 0.6);
+}
+
+.code-input {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  transition: border-color 0.18s ease;
+}
+
+.code-input:focus-within {
+  border-color: rgba(139, 92, 246, 0.65);
+}
+
+.code-prefix {
+  padding-left: 11px;
+  color: var(--muted-2);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.code-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px 9px 2px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.choice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice span {
+  display: inline-block;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.choice:hover span {
+  color: var(--text);
+}
+
+.choice input:checked + span {
+  border-color: rgba(139, 92, 246, 0.7);
+  background: rgba(139, 92, 246, 0.16);
+  color: var(--text);
+}
+
+.choice input:focus-visible + span {
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.35);
+}
+
+.expiry-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.field-error {
+  margin: 8px 2px 0;
+  color: var(--red-text);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.recent-expiry {
+  color: var(--muted-2);
+  font-size: 0.72rem;
+}
+
+@media (max-width: 640px) {
+  .options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

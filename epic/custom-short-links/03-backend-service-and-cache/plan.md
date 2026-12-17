@@ -1,6 +1,6 @@
 # Plan 03: Backend Service, Collisions, Idempotency, and Cache
 
-Status: Not started | Depends on: 01, 02 | Blocks: 04, 06
+Status: Done | Depends on: 01, 02 | Blocks: 04, 06
 
 ## Goal
 
