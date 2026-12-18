@@ -411,11 +411,7 @@ export function GeneratorPanel({
             </div>
 
             {mode === "qr" && (
-              <QrPreview
-                value={result.shortUrl}
-                label={copy.qr.label(result.shortUrl)}
-                failedText={copy.qr.renderFailed}
-              />
+              <QrPreview shortUrl={result.shortUrl} copy={copy.qr} />
             )}
           </div>
         </div>

@@ -46,6 +46,16 @@ export function IconCopy({ size = 20, className }: IconProps) {
   );
 }
 
+export function IconDownload({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 4v11" />
+      <path d="M7 10l5 5 5-5" />
+      <path d="M5 20h14" />
+    </svg>
+  );
+}
+
 export function IconExternal({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>

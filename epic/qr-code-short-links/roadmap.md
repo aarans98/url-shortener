@@ -30,7 +30,7 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 |-------|------|--------|------------|--------|
 | 01 | [Tabs and shared generator](01-tabs-and-shared-generator/plan.md) | Code done, manual check pending | none | 02 |
 | 02 | [QR rendering](02-qr-rendering/plan.md) | Code done, scan check pending | 01 | 03, 04, 05 |
-| 03 | [Download](03-download/plan.md) | Not started | 02 | 06 |
+| 03 | [Download](03-download/plan.md) | Code done, manual check pending | 02 | 06 |
 | 04 | [QR history](04-qr-history/plan.md) | Not started | 02 | 06 |
 | 05 | [Design options](05-design-options/plan.md) | Not started | 02 | 06 |
 | 06 | [Tests, docs, and preview](06-tests-docs-and-preview/plan.md) | Not started | 03, 04, 05 | none |
@@ -60,9 +60,10 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 
 ### 03 Download
 
-- [ ] PNG download
-- [ ] SVG download
-- [ ] Filename uses the short code
+- [x] PNG download (save dialog, fallback download)
+- [x] SVG download (save dialog, fallback download)
+- [x] Filename uses the short code
+- [ ] Manual check: saved PNG and SVG open and scan to the short URL
 
 ### 04 QR history
 

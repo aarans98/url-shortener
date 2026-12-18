@@ -74,6 +74,10 @@ export type Copy = {
     empty: string;
     label: (shortUrl: string) => string;
     renderFailed: string;
+    downloadPng: string;
+    downloadSvg: string;
+    preparing: string;
+    downloadFailed: string;
   };
   recent: {
     kicker: string;
@@ -174,6 +178,10 @@ const en: Copy = {
     empty: "QR code preview is coming in the next update.",
     label: (shortUrl) => `QR code for ${shortUrl}`,
     renderFailed: "Could not draw the QR code. The short link still works.",
+    downloadPng: "PNG",
+    downloadSvg: "SVG",
+    preparing: "Preparing...",
+    downloadFailed: "Could not save the QR code. Try again.",
   },
   recent: {
     kicker: "This browser",
@@ -274,6 +282,10 @@ const id: Copy = {
     empty: "Pratinjau kode QR segera hadir.",
     label: (shortUrl) => `Kode QR untuk ${shortUrl}`,
     renderFailed: "Kode QR tidak bisa dibuat. Tautan pendek tetap bisa dipakai.",
+    downloadPng: "PNG",
+    downloadSvg: "SVG",
+    preparing: "Menyiapkan...",
+    downloadFailed: "Kode QR tidak bisa disimpan. Coba lagi.",
   },
   recent: {
     kicker: "Browser ini",

@@ -1531,6 +1531,9 @@ a {
 }
 
 .qr-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-self: start;
 }
 
@@ -1546,6 +1549,28 @@ a {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.qr-actions {
+  align-self: center;
+  width: min(200px, 100%);
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  animation: qr-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) 0.12s both;
+}
+
+.qr-actions .secondary-button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 10px;
+  padding-right: 10px;
+  white-space: nowrap;
+}
+
+.qr-actions .secondary-button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
 }
 
 @keyframes qr-in {
@@ -2095,6 +2120,10 @@ a {
           qrEmpty: "QR code preview is coming in the next update.",
           qrLabel: function (shortUrl) { return "QR code for " + shortUrl; },
           qrFailed: "Could not draw the QR code. The short link still works.",
+          downloadPng: "PNG",
+          downloadSvg: "SVG",
+          preparing: "Preparing...",
+          downloadFailed: "Could not save the QR code. Try again.",
           statusOnline: "API online",
           heroEyebrow: "Local-first URL shortener",
           heroLine1: "Long links,",
@@ -2166,6 +2195,10 @@ a {
           qrEmpty: "Pratinjau kode QR segera hadir.",
           qrLabel: function (shortUrl) { return "Kode QR untuk " + shortUrl; },
           qrFailed: "Kode QR tidak bisa dibuat. Tautan pendek tetap bisa dipakai.",
+          downloadPng: "PNG",
+          downloadSvg: "SVG",
+          preparing: "Menyiapkan...",
+          downloadFailed: "Kode QR tidak bisa disimpan. Coba lagi.",
           statusOnline: "API online",
           heroEyebrow: "Pemendek URL lokal",
           heroLine1: "Tautan panjang,",
@@ -2401,6 +2434,89 @@ a {
       var qrResultElement = document.getElementById("qr-result");
       var qrSlotElement = document.querySelector("#panel-qr .qr-slot");
 
+      var qrBusy = false;
+
+      function buildQr(data, size) {
+        return new window.QRCodeStyling({
+          type: "svg",
+          data: data,
+          width: size,
+          height: size,
+          margin: Math.round(24 * size / 200),
+          qrOptions: { errorCorrectionLevel: "M" },
+          dotsOptions: { type: "square", color: "#0f172a" },
+          backgroundOptions: { color: "#ffffff" }
+        });
+      }
+
+      async function renderQrBlob(shortUrl, format) {
+        var blob = await buildQr(shortUrl, 1024).getRawData(format);
+        if (!(blob instanceof Blob)) throw new Error("QR export returned no data");
+        return blob;
+      }
+
+      function downloadBlob(blob, fileName) {
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+
+      async function saveQrFile(shortUrl, format) {
+        var suggestedName = "qr-" + shortUrl.split("/").filter(Boolean).pop() + "." + format;
+        var picker = window.showSaveFilePicker;
+        if (!picker) {
+          downloadBlob(await renderQrBlob(shortUrl, format), suggestedName);
+          return true;
+        }
+        var handle;
+        try {
+          handle = await picker({
+            suggestedName: suggestedName,
+            types: [{
+              description: format === "png" ? "PNG image" : "SVG image",
+              accept: format === "png" ? { "image/png": [".png"] } : { "image/svg+xml": [".svg"] }
+            }]
+          });
+        } catch (error) {
+          if (error.name === "AbortError") return false;
+          throw error;
+        }
+        var blob = await renderQrBlob(shortUrl, format);
+        var writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return true;
+      }
+
+      function bindQrActions(container, link) {
+        var t = text();
+        var buttons = container.querySelectorAll("[data-qr-format]");
+        var errorElement = container.querySelector(".qr-download-error");
+        buttons.forEach(function (button) {
+          button.addEventListener("click", async function () {
+            if (qrBusy) return;
+            var label = button.querySelector(".qr-label");
+            var original = label.textContent;
+            qrBusy = true;
+            buttons.forEach(function (b) { b.setAttribute("aria-disabled", "true"); });
+            label.textContent = t.preparing;
+            errorElement.hidden = true;
+            try {
+              await saveQrFile(link.shortUrl, button.getAttribute("data-qr-format"));
+            } catch (error) {
+              errorElement.hidden = false;
+            } finally {
+              qrBusy = false;
+              label.textContent = original;
+              buttons.forEach(function (b) { b.removeAttribute("aria-disabled"); });
+            }
+          });
+        });
+      }
+
       function renderQr() {
         var link = state.result;
         qrSlotElement.hidden = !!link;
@@ -2418,24 +2534,23 @@ a {
                 '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
                 '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
               "</div>" +
-              '<div class="qr-preview"><div class="qr-canvas" role="img" aria-label="' + esc(t.qrLabel(link.shortUrl)) + '"></div></div>' +
+              '<div class="qr-preview">' +
+                '<div class="qr-canvas" role="img" aria-label="' + esc(t.qrLabel(link.shortUrl)) + '"></div>' +
+                '<div class="qr-actions">' +
+                  '<button class="secondary-button" type="button" data-qr-format="png"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="qr-label">' + esc(t.downloadPng) + "</span></button>" +
+                  '<button class="secondary-button" type="button" data-qr-format="svg"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="qr-label">' + esc(t.downloadSvg) + "</span></button>" +
+                "</div>" +
+                '<p class="field-error qr-download-error" role="alert" hidden>' + esc(t.downloadFailed) + "</p>" +
+              "</div>" +
             "</div>" +
           "</div>";
 
         var canvas = qrResultElement.querySelector(".qr-canvas");
         try {
-          new window.QRCodeStyling({
-            type: "svg",
-            data: link.shortUrl,
-            width: 200,
-            height: 200,
-            margin: 24,
-            qrOptions: { errorCorrectionLevel: "M" },
-            dotsOptions: { type: "square", color: "#0f172a" },
-            backgroundOptions: { color: "#ffffff" }
-          }).append(canvas);
+          buildQr(link.shortUrl, 200).append(canvas);
+          bindQrActions(qrResultElement, link);
         } catch (error) {
-          canvas.outerHTML = '<p class="field-error" role="alert">' + esc(t.qrFailed) + "</p>";
+          qrResultElement.querySelector(".qr-preview").innerHTML = '<p class="field-error" role="alert">' + esc(t.qrFailed) + "</p>";
         }
       }
 
