@@ -1,13 +1,14 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ApiError, apiBaseUrl, fetchHealth, generateShortUrl } from "./api";
+import { apiBaseUrl, fetchHealth } from "./api";
+import { GeneratorPanel } from "./GeneratorPanel";
+import { formatExpiry, linkExpiry, URL_TTL_DAYS } from "./generator";
 import {
-  dateLocale,
   detectLanguage,
   isLanguage,
   messages,
@@ -16,11 +17,8 @@ import {
   type Language,
 } from "./i18n";
 import {
-  IconAlert,
-  IconArrowRight,
   IconCheck,
   IconChevron,
-  IconClock,
   IconCopy,
   IconExternal,
   IconGlobe,
@@ -39,14 +37,13 @@ const AUTH_USER_KEY = "snip.auth.username";
 const AUTH_PASS_KEY = "snip.auth.password";
 const THEME_KEY = "snip.theme";
 const LANGUAGE_KEY = "snip.lang";
+const TAB_KEY = "snip.tab.v1";
 const DEFAULT_USERNAME = import.meta.env.VITE_DEFAULT_AUTH_USERNAME ?? "admin";
 const DEFAULT_PASSWORD = import.meta.env.VITE_DEFAULT_AUTH_PASSWORD ?? "admin";
-const URL_TTL_DAYS = (() => {
-  const parsed = Number(import.meta.env.VITE_URL_TTL_DAYS);
-  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 30;
-})();
 
 type Theme = "light" | "dark";
+type TabId = "link" | "qr";
+const TAB_IDS: TabId[] = ["link", "qr"];
 
 function readSession(key: string): string | null {
   try {
@@ -100,6 +97,10 @@ function initialLanguage(): Language {
   return isLanguage(stored) ? stored : detectLanguage();
 }
 
+function initialTab(): TabId {
+  return readLocal(TAB_KEY) === "qr" ? "qr" : "link";
+}
+
 function loadRecent(): ShortLink[] {
   try {
     const raw = localStorage.getItem(RECENT_KEY);
@@ -134,137 +135,6 @@ function saveRecent(links: ShortLink[]) {
   } catch {
     // Non-critical: recent links are a convenience only.
   }
-}
-
-function isValidDestination(value: string): boolean {
-  try {
-    const parsed = new URL(value);
-    return (
-      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-      (parsed.hostname === "localhost" || parsed.hostname.includes("."))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function normalizeInput(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed || /^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-  // Let users paste example.com or localhost:3000 without a scheme.
-  if (/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(trimmed)) {
-    return trimmed;
-  }
-  return `https://${trimmed}`;
-}
-
-type ExpiryChoice = "1" | "7" | "30" | "custom";
-type FieldErrors = { url?: string; customCode?: string; expiry?: string };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const MAX_EXPIRY_DAYS = 30;
-const CUSTOM_CODE_MAX = 64;
-const CUSTOM_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$/;
-const RESERVED_CODES = new Set([
-  "health",
-  "metrics",
-  "v1",
-  "api",
-  "assets",
-  "favicon.ico",
-  "robots.txt",
-]);
-const DEFAULT_EXPIRY: ExpiryChoice = "30";
-const EXPIRY_CHOICES: ExpiryChoice[] = ["1", "7", "30", "custom"];
-const SHORT_PREFIX = apiBaseUrl().replace(/^https?:\/\//, "") + "/";
-
-function validateCustomCode(
-  value: string,
-  errors: Copy["errors"],
-): string | undefined {
-  if (!value) {
-    return undefined;
-  }
-  if (RESERVED_CODES.has(value.toLowerCase())) {
-    return errors.codeReserved;
-  }
-  if (value.length < 4 || value.length > CUSTOM_CODE_MAX) {
-    return errors.codeLength;
-  }
-  if (!CUSTOM_CODE_PATTERN.test(value)) {
-    return errors.codeChars;
-  }
-  return undefined;
-}
-
-function expiryFromChoice(
-  choice: ExpiryChoice,
-  customValue: string,
-  now: Date,
-): Date {
-  if (choice === "custom") {
-    return new Date(customValue);
-  }
-  const days = choice === DEFAULT_EXPIRY ? URL_TTL_DAYS : Number(choice);
-  return new Date(now.getTime() + days * DAY_MS);
-}
-
-function validateExpiry(
-  choice: ExpiryChoice,
-  customValue: string,
-  now: Date,
-  errors: Copy["errors"],
-): string | undefined {
-  if (choice !== "custom") {
-    return undefined;
-  }
-  const date = new Date(customValue);
-  if (Number.isNaN(date.getTime())) {
-    return errors.expiryInvalid;
-  }
-  if (date.getTime() <= now.getTime()) {
-    return errors.expiryPast;
-  }
-  if (date.getTime() > now.getTime() + MAX_EXPIRY_DAYS * DAY_MS) {
-    return errors.expiryTooLate;
-  }
-  return undefined;
-}
-
-function toLocalInputValue(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function formatExpiry(date: Date, language: Language): string {
-  return date.toLocaleString(dateLocale(language), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function linkExpiry(link: ShortLink): Date {
-  return link.expiresAt
-    ? new Date(link.expiresAt)
-    : new Date(new Date(link.createdAt).getTime() + URL_TTL_DAYS * DAY_MS);
-}
-
-function fieldForEntity(entity: string | undefined): keyof FieldErrors | undefined {
-  if (entity === "url") {
-    return "url";
-  }
-  if (entity === "short_code") {
-    return "customCode";
-  }
-  if (entity === "expires_at") {
-    return "expiry";
-  }
-  return undefined;
 }
 
 const LANGUAGE_OPTIONS: { value: Language; label: string; Flag: typeof FlagUS }[] = [
@@ -424,7 +294,8 @@ function LanguageMenu({
 export default function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [language, setLanguage] = useState<Language>(initialLanguage);
-  const [url, setUrl] = useState("");
+  const [tab, setTab] = useState<TabId>(initialTab);
+  const [indicator, setIndicator] = useState({ x: 0, w: 0 });
   const [username, setUsername] = useState(
     () => readSession(AUTH_USER_KEY) ?? DEFAULT_USERNAME,
   );
@@ -432,24 +303,13 @@ export default function App() {
     () => readSession(AUTH_PASS_KEY) ?? DEFAULT_PASSWORD,
   );
   const [showAuth, setShowAuth] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [customCode, setCustomCode] = useState("");
-  const [expiryChoice, setExpiryChoice] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
-  const [customExpiry, setCustomExpiry] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<ShortLink | null>(null);
   const [recent, setRecent] = useState<ShortLink[]>(loadRecent);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [healthState, setHealthState] = useState<HealthState>("checking");
-  const urlRef = useRef<HTMLInputElement>(null);
-  const customCodeRef = useRef<HTMLInputElement>(null);
-  const customExpiryRef = useRef<HTMLInputElement>(null);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  const copy = messages[language];
+  const copy: Copy = messages[language];
   const ttlLabel = copy.ttl(URL_TTL_DAYS);
-  const expiryPreview = expiryFromChoice(expiryChoice, customExpiry, new Date());
-  const expiryPreviewValid = !Number.isNaN(expiryPreview.getTime());
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -468,6 +328,19 @@ export default function App() {
     description?.setAttribute("content", copy.meta.description);
   }, [language, copy]);
 
+  useLayoutEffect(() => {
+    function measure() {
+      const index = TAB_IDS.indexOf(tab);
+      const element = tabRefs.current[index];
+      if (element) {
+        setIndicator({ x: element.offsetLeft, w: element.offsetWidth });
+      }
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [tab, language]);
+
   function chooseTheme(next: Theme) {
     setTheme(next);
     writeLocal(THEME_KEY, next);
@@ -476,6 +349,35 @@ export default function App() {
   function chooseLanguage(next: Language) {
     setLanguage(next);
     writeLocal(LANGUAGE_KEY, next);
+  }
+
+  function chooseTab(next: TabId) {
+    setTab(next);
+    writeLocal(TAB_KEY, next);
+  }
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = TAB_IDS.length;
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight":
+        next = (index + 1) % count;
+        break;
+      case "ArrowLeft":
+        next = (index - 1 + count) % count;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = count - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    chooseTab(TAB_IDS[next]);
+    tabRefs.current[next]?.focus();
   }
 
   useEffect(() => {
@@ -550,95 +452,6 @@ export default function App() {
     }
   }
 
-  function focusField(field: keyof FieldErrors) {
-    const target = {
-      url: urlRef,
-      customCode: customCodeRef,
-      expiry: customExpiryRef,
-    }[field];
-    target.current?.focus();
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const destination = normalizeInput(url);
-    const code = customCode.trim();
-    const now = new Date();
-
-    const errors: FieldErrors = {
-      url: !destination
-        ? copy.errors.empty
-        : isValidDestination(destination)
-          ? undefined
-          : copy.errors.invalidUrl,
-      customCode: validateCustomCode(code, copy.errors),
-      expiry: validateExpiry(expiryChoice, customExpiry, now, copy.errors),
-    };
-
-    if (errors.url || errors.customCode || errors.expiry) {
-      setFieldErrors(errors);
-      setError(null);
-      focusField(
-        errors.url ? "url" : errors.customCode ? "customCode" : "expiry",
-      );
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    setFieldErrors({});
-    setCopiedUrl(null);
-
-    const expiry = expiryFromChoice(expiryChoice, customExpiry, now);
-
-    try {
-      const shortUrl = await generateShortUrl(
-        destination,
-        { username, password },
-        {
-          customCode: code || undefined,
-          expiresAt:
-            expiryChoice === DEFAULT_EXPIRY
-              ? undefined
-              : Math.floor(expiry.getTime() / 1000),
-        },
-      );
-      const link: ShortLink = {
-        shortUrl,
-        actualUrl: destination,
-        createdAt: new Date().toISOString(),
-        expiresAt: expiry.toISOString(),
-      };
-      setResult(link);
-      addRecent(link);
-      setUrl("");
-      setCustomCode("");
-      setExpiryChoice(DEFAULT_EXPIRY);
-      setCustomExpiry("");
-    } catch (caught) {
-      if (caught instanceof ApiError) {
-        if (caught.status === 401) {
-          setShowAuth(true);
-          setError(copy.errors.unauthorized);
-        } else {
-          const item = caught.errors[0];
-          const message = item?.cause ?? caught.message;
-          const field = fieldForEntity(item?.entity);
-          if (field) {
-            setFieldErrors({ [field]: message });
-            focusField(field);
-          } else {
-            setError(message);
-          }
-        }
-      } else {
-        setError(copy.errors.unreachable(apiBaseUrl()));
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="app">
       <div className="aurora aurora-a" aria-hidden="true" />
@@ -708,277 +521,55 @@ export default function App() {
         </section>
 
         <section className="panel">
-          <form className="shorten-form" onSubmit={handleSubmit}>
-            <div className="field-head">
-              <label htmlFor="destination">{copy.form.destination}</label>
-              <span className="field-meta">{copy.form.meta}</span>
-            </div>
-            <div
-              className={`input-row ${fieldErrors.url ? "input-row-error" : ""}`}
-            >
-              <span className="input-icon">
-                <IconLink size={19} />
-              </span>
-              <input
-                id="destination"
-                ref={urlRef}
-                type="text"
-                inputMode="url"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="https://example.com/a/very/long/path"
-                value={url}
-                onChange={(event) => {
-                  setUrl(event.target.value);
-                  if (fieldErrors.url) {
-                    setFieldErrors((current) => ({ ...current, url: undefined }));
-                  }
+          <div className="mode-tabs" role="tablist" aria-label={copy.tabs.aria}>
+            <span
+              className="mode-indicator"
+              aria-hidden="true"
+              style={{ transform: `translateX(${indicator.x}px)`, width: indicator.w }}
+            />
+            {TAB_IDS.map((id, index) => (
+              <button
+                key={id}
+                ref={(element) => {
+                  tabRefs.current[index] = element;
                 }}
-                aria-invalid={fieldErrors.url ? "true" : "false"}
-                aria-describedby={
-                  fieldErrors.url ? "url-hint url-error" : "url-hint"
-                }
-              />
-              <button className="primary-button" type="submit" disabled={loading}>
-                {loading ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" />
-                    {copy.form.shortening}
-                  </>
-                ) : (
-                  <>
-                    {copy.form.submit}
-                    <IconArrowRight size={18} />
-                  </>
-                )}
-              </button>
-            </div>
-            {fieldErrors.url && (
-              <p id="url-error" className="field-error" role="alert">
-                {fieldErrors.url}
-              </p>
-            )}
-            <p id="url-hint" className="hint">
-              {copy.form.hint(ttlLabel)}
-            </p>
-
-            <div className="options-grid">
-              <div className={`field ${fieldErrors.customCode ? "field-invalid" : ""}`}>
-                <div className="field-head">
-                  <label htmlFor="custom-code">{copy.form.customCode}</label>
-                  <span className="field-meta">
-                    {copy.form.customCodeCount(customCode.trim().length)}
-                  </span>
-                </div>
-                <div className="code-input">
-                  <span className="code-prefix" aria-hidden="true">
-                    {SHORT_PREFIX}
-                  </span>
-                  <input
-                    id="custom-code"
-                    ref={customCodeRef}
-                    type="text"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    maxLength={CUSTOM_CODE_MAX}
-                    value={customCode}
-                    onChange={(event) => {
-                      setCustomCode(event.target.value);
-                      if (fieldErrors.customCode) {
-                        setFieldErrors((current) => ({
-                          ...current,
-                          customCode: undefined,
-                        }));
-                      }
-                    }}
-                    onBlur={() =>
-                      setFieldErrors((current) => ({
-                        ...current,
-                        customCode: validateCustomCode(
-                          customCode.trim(),
-                          copy.errors,
-                        ),
-                      }))
-                    }
-                    aria-invalid={fieldErrors.customCode ? "true" : "false"}
-                    aria-describedby={
-                      fieldErrors.customCode
-                        ? "custom-code-hint custom-code-error"
-                        : "custom-code-hint"
-                    }
-                  />
-                </div>
-                {fieldErrors.customCode && (
-                  <p id="custom-code-error" className="field-error" role="alert">
-                    {fieldErrors.customCode}
-                  </p>
-                )}
-                <p id="custom-code-hint" className="hint">
-                  {copy.form.customCodeHelp}
-                </p>
-              </div>
-
-              <div className={`field ${fieldErrors.expiry ? "field-invalid" : ""}`}>
-                <span id="expiry-label" className="field-label">
-                  {copy.form.expiry}
-                </span>
-                <div
-                  className="choice-group"
-                  role="radiogroup"
-                  aria-labelledby="expiry-label"
-                >
-                  {EXPIRY_CHOICES.map((choice) => (
-                    <label className="choice" key={choice}>
-                      <input
-                        type="radio"
-                        name="expiry"
-                        value={choice}
-                        checked={expiryChoice === choice}
-                        onChange={() => {
-                          setExpiryChoice(choice);
-                          if (fieldErrors.expiry) {
-                            setFieldErrors((current) => ({
-                              ...current,
-                              expiry: undefined,
-                            }));
-                          }
-                        }}
-                      />
-                      <span>
-                        {choice === "custom"
-                          ? copy.form.expiryCustom
-                          : copy.ttl(Number(choice))}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-
-                {expiryChoice === "custom" && (
-                  <div className="field">
-                    <label htmlFor="custom-expiry">
-                      {copy.form.expiryCustomLabel}
-                    </label>
-                    <input
-                      id="custom-expiry"
-                      ref={customExpiryRef}
-                      type="datetime-local"
-                      min={toLocalInputValue(new Date())}
-                      max={toLocalInputValue(
-                        new Date(Date.now() + MAX_EXPIRY_DAYS * DAY_MS),
-                      )}
-                      value={customExpiry}
-                      onChange={(event) => {
-                        setCustomExpiry(event.target.value);
-                        if (fieldErrors.expiry) {
-                          setFieldErrors((current) => ({
-                            ...current,
-                            expiry: undefined,
-                          }));
-                        }
-                      }}
-                      onBlur={() =>
-                        setFieldErrors((current) => ({
-                          ...current,
-                          expiry: validateExpiry(
-                            expiryChoice,
-                            customExpiry,
-                            new Date(),
-                            copy.errors,
-                          ),
-                        }))
-                      }
-                      aria-invalid={fieldErrors.expiry ? "true" : "false"}
-                      aria-describedby={
-                        fieldErrors.expiry
-                          ? "custom-expiry-hint custom-expiry-error"
-                          : "custom-expiry-hint"
-                      }
-                    />
-                    <p id="custom-expiry-hint" className="hint">
-                      {copy.form.expiryHelp}
-                    </p>
-                  </div>
-                )}
-
-                {expiryPreviewValid && (
-                  <p className="expiry-summary">
-                    {copy.form.expirySummary(
-                      formatExpiry(expiryPreview, language),
-                    )}
-                  </p>
-                )}
-                {fieldErrors.expiry && (
-                  <p id="custom-expiry-error" className="field-error" role="alert">
-                    {fieldErrors.expiry}
-                  </p>
-                )}
-              </div>
-            </div>
-          </form>
-
-          {error && (
-            <div className="alert" role="alert">
-              <IconAlert size={18} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {result && (
-            <div className="result" aria-live="polite">
-              <div className="result-top">
-                <span className="result-badge">
-                  <IconCheck size={14} />
-                  {copy.result.ready}
-                </span>
-                <span className="result-expiry">
-                  <IconClock size={14} />
-                  {copy.result.expires(
-                    formatExpiry(linkExpiry(result), language),
-                  )}
-                </span>
-              </div>
-
-              <a
-                className="short-link"
-                href={result.shortUrl}
-                target="_blank"
-                rel="noreferrer"
+                id={`tab-${id}`}
+                className="mode-tab"
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                aria-controls={`panel-${id}`}
+                tabIndex={tab === id ? 0 : -1}
+                onClick={() => chooseTab(id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
-                {result.shortUrl}
-              </a>
-              <p className="destination" title={result.actualUrl}>
-                {result.actualUrl}
-              </p>
+                {copy.tabs[id]}
+              </button>
+            ))}
+          </div>
 
-              <div className="result-actions">
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => void copyShortLink(result.shortUrl)}
-                >
-                  {copiedUrl === result.shortUrl ? (
-                    <IconCheck size={17} />
-                  ) : (
-                    <IconCopy size={17} />
-                  )}
-                  {copiedUrl === result.shortUrl
-                    ? copy.result.copied
-                    : copy.result.copy}
-                </button>
-                <a
-                  className="ghost-button"
-                  href={result.shortUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {copy.result.open}
-                  <IconExternal size={16} />
-                </a>
-              </div>
+          {TAB_IDS.map((id) => (
+            <div
+              key={id}
+              id={`panel-${id}`}
+              className="tab-panel"
+              role="tabpanel"
+              aria-labelledby={`tab-${id}`}
+              hidden={tab !== id}
+            >
+              <GeneratorPanel
+                mode={id}
+                copy={copy}
+                language={language}
+                username={username}
+                password={password}
+                copiedUrl={copiedUrl}
+                onCopy={(value) => void copyShortLink(value)}
+                onCreated={addRecent}
+                onUnauthorized={() => setShowAuth(true)}
+              />
             </div>
-          )}
+          ))}
 
           <div className="auth">
             <button

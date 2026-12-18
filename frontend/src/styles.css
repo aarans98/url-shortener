@@ -1395,6 +1395,82 @@ a {
   }
 }
 
+.mode-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin-bottom: 22px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-inset);
+}
+
+.mode-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--segment-active-bg);
+  box-shadow: var(--segment-shadow);
+  pointer-events: none;
+  transition:
+    transform 200ms ease-out,
+    width 200ms ease-out;
+}
+
+.mode-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 200ms ease-out;
+}
+
+.mode-tab:hover,
+.mode-tab[aria-selected="true"] {
+  color: var(--text);
+}
+
+.mode-tab:focus-visible {
+  outline: 2px solid var(--violet-soft);
+  outline-offset: 2px;
+}
+
+.tab-panel:not([hidden]) {
+  animation: panel-in 220ms ease-out both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.qr-slot {
+  margin-top: 22px;
+  padding: 28px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.95rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

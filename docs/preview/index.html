@@ -1445,6 +1445,82 @@ a {
   }
 }
 
+.mode-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  margin-bottom: 22px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-inset);
+}
+
+.mode-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 999px;
+  background: var(--segment-active-bg);
+  box-shadow: var(--segment-shadow);
+  pointer-events: none;
+  transition:
+    transform 200ms ease-out,
+    width 200ms ease-out;
+}
+
+.mode-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 200ms ease-out;
+}
+
+.mode-tab:hover,
+.mode-tab[aria-selected="true"] {
+  color: var(--text);
+}
+
+.mode-tab:focus-visible {
+  outline: 2px solid var(--violet-soft);
+  outline-offset: 2px;
+}
+
+.tab-panel:not([hidden]) {
+  animation: panel-in 220ms ease-out both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.qr-slot {
+  margin-top: 22px;
+  padding: 28px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.95rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1694,6 +1770,13 @@ a {
       </section>
 
       <section class="panel">
+        <div class="mode-tabs" role="tablist" aria-label="Choose what to create" data-i18n-aria="tabsAria">
+          <span class="mode-indicator" id="mode-indicator" aria-hidden="true"></span>
+          <button class="mode-tab" type="button" role="tab" id="tab-link" data-tab="link" aria-selected="true" aria-controls="panel-link" data-i18n="tabLink">Short link</button>
+          <button class="mode-tab" type="button" role="tab" id="tab-qr" data-tab="qr" aria-selected="false" aria-controls="panel-qr" tabindex="-1" data-i18n="tabQr">QR code</button>
+        </div>
+
+        <div class="tab-panel" id="panel-link" role="tabpanel" aria-labelledby="tab-link">
         <form class="shorten-form" id="shorten-form" novalidate>
           <div class="field-head">
             <label for="destination" data-i18n="destination">Destination URL</label>
@@ -1775,6 +1858,11 @@ a {
         </div>
 
         <div id="result" aria-live="polite"></div>
+        </div>
+
+        <div class="tab-panel" id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
+          <div class="qr-slot" data-i18n="qrEmpty">QR code preview is coming in the next update.</div>
+        </div>
 
         <div class="auth">
           <button class="auth-toggle" type="button" id="auth-toggle" aria-expanded="false">
@@ -1844,6 +1932,75 @@ a {
 
       var ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
       var MAX_RECENT = 6;
+
+      var MODE_TAB_KEY = "snip.tab.v1";
+      var modeTabs = Array.prototype.slice.call(document.querySelectorAll(".mode-tab"));
+      var modeIndicator = document.getElementById("mode-indicator");
+      var modePanels = {
+        link: document.getElementById("panel-link"),
+        qr: document.getElementById("panel-qr")
+      };
+
+      function placeModeIndicator() {
+        var active = document.querySelector('.mode-tab[aria-selected="true"]');
+        if (!active) {
+          return;
+        }
+        modeIndicator.style.transform = "translateX(" + active.offsetLeft + "px)";
+        modeIndicator.style.width = active.offsetWidth + "px";
+      }
+
+      function chooseMode(name, moveFocus) {
+        modeTabs.forEach(function (tab) {
+          var selected = tab.getAttribute("data-tab") === name;
+          tab.setAttribute("aria-selected", selected ? "true" : "false");
+          tab.tabIndex = selected ? 0 : -1;
+          if (selected && moveFocus) {
+            tab.focus();
+          }
+        });
+        Object.keys(modePanels).forEach(function (key) {
+          modePanels[key].hidden = key !== name;
+        });
+        try {
+          localStorage.setItem(MODE_TAB_KEY, name);
+        } catch (error) {
+          // Storage may be blocked; the tab still switches for this visit.
+        }
+        placeModeIndicator();
+      }
+
+      modeTabs.forEach(function (tab, index) {
+        tab.addEventListener("click", function () {
+          chooseMode(tab.getAttribute("data-tab"), false);
+        });
+        tab.addEventListener("keydown", function (event) {
+          var next;
+          if (event.key === "ArrowRight") {
+            next = (index + 1) % modeTabs.length;
+          } else if (event.key === "ArrowLeft") {
+            next = (index - 1 + modeTabs.length) % modeTabs.length;
+          } else if (event.key === "Home") {
+            next = 0;
+          } else if (event.key === "End") {
+            next = modeTabs.length - 1;
+          } else {
+            return;
+          }
+          event.preventDefault();
+          chooseMode(modeTabs[next].getAttribute("data-tab"), true);
+        });
+      });
+
+      window.addEventListener("resize", placeModeIndicator);
+
+      var savedMode = null;
+      try {
+        savedMode = localStorage.getItem(MODE_TAB_KEY);
+      } catch (error) {
+        // Storage may be blocked; default to the short link tab.
+      }
+      chooseMode(savedMode === "qr" ? "qr" : "link", false);
       var TTL_DAYS = 30;
       var API_BASE = "http://localhost:8080";
       var THEME_KEY = "snip.theme";
@@ -1885,6 +2042,10 @@ a {
           language: "Language",
           previewPillTitle: "Static UI preview. Run the Docker stack for real API calls.",
           previewPill: "Static preview",
+          tabsAria: "Choose what to create",
+          tabLink: "Short link",
+          tabQr: "QR code",
+          qrEmpty: "QR code preview is coming in the next update.",
           statusOnline: "API online",
           heroEyebrow: "Local-first URL shortener",
           heroLine1: "Long links,",
@@ -1950,6 +2111,10 @@ a {
           language: "Bahasa",
           previewPillTitle: "Pratinjau UI statis. Jalankan stack Docker untuk panggilan API sungguhan.",
           previewPill: "Pratinjau statis",
+          tabsAria: "Pilih yang ingin dibuat",
+          tabLink: "Tautan pendek",
+          tabQr: "Kode QR",
+          qrEmpty: "Pratinjau kode QR segera hadir.",
           statusOnline: "API online",
           heroEyebrow: "Pemendek URL lokal",
           heroLine1: "Tautan panjang,",

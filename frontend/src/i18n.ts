@@ -65,6 +65,14 @@ export type Copy = {
     password: string;
     note: string;
   };
+  tabs: {
+    link: string;
+    qr: string;
+    aria: string;
+  };
+  qr: {
+    empty: string;
+  };
   recent: {
     kicker: string;
     title: string;
@@ -155,6 +163,14 @@ const en: Copy = {
     password: "Password",
     note: "Kept in this browser session only. API: ",
   },
+  tabs: {
+    link: "Short link",
+    qr: "QR code",
+    aria: "Choose what to create",
+  },
+  qr: {
+    empty: "QR code preview is coming in the next update.",
+  },
   recent: {
     kicker: "This browser",
     title: "Recent links",
@@ -244,6 +260,14 @@ const id: Copy = {
     username: "Nama pengguna",
     password: "Kata sandi",
     note: "Hanya disimpan di sesi browser ini. API: ",
+  },
+  tabs: {
+    link: "Tautan pendek",
+    qr: "Kode QR",
+    aria: "Pilih yang ingin dibuat",
+  },
+  qr: {
+    empty: "Pratinjau kode QR segera hadir.",
   },
   recent: {
     kicker: "Browser ini",
