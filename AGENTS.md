@@ -27,6 +27,7 @@
 - Metrics are emitted only through `InstrumentationService` (`metrics/`). HTTP route labels are normalized by `HttpRoutes`; never tag raw paths, short codes, URLs, or exception messages. Failure details are recorded once at the `ApiException`/generic exception mappers, `notFound`, and `AuthFilter` (Spark `halt` bypasses the mapper). `RedisCacheStore` owns cache-failure counters; `InstrumentedCacheStore` owns hit/miss counters.
 - `/metrics` is public on the API port in the local stack for Prometheus; keep it internal or protect it at the edge in production. Prometheus scrapes `api:8080` every 15s; Grafana is provisioned from `monitoring/grafana` on host port `3001`.
 - Loki names the API service `api` (derived from the Compose service label) while Tempo uses `service.name=url-shortener-api`; Drilldown deep links therefore use `service/api` and trace panels use the Tempo name. Never promote per-request `request_id`/`trace_id`/`span_id` to Loki stream labels. `detected_level` is query-time only, so the Log Explorer level filter is a custom variable matched with `(?i)`. The `search` variable is a regex (default `.*`). Retention is 168h via the Loki compactor.
+- Every frontend change must include an animation: tab switches, result reveals, button feedback, list enter/exit, and similar. Keep motion short, use only `transform`/`opacity`, and respect `prefers-reduced-motion`.
 - When changing the React UI, keep `docs/preview/index.html` in sync: it is a standalone offline demo with an inline copy of `frontend/src/styles.css`, deployed by `.github/workflows/pages.yml`.
 - `.gitattributes` forces LF in the repo; do not convert shell scripts, Dockerfiles, YAML, or JSON to CRLF.
 - CI (`.github/workflows/ci.yml`) runs backend `mvn -B verify`, frontend `npm ci && npm run build`, then a Compose smoke test (`scripts/smoke-test.sh`, which now includes the `/metrics` assertion, plus `curl :3000/health`). Match these locally before pushing.
@@ -36,3 +37,11 @@ Always prefix supported CLI commands with `rtk` (e.g., `rtk git status`, `rtk gi
 
 ## Writing Guideline
 When generating or revising text, write in a way that feels natural, human, and context-aware rather than formulaic or AI-like. Preserve the original meaning, but replace generic, inflated, or promotional wording with clear, specific, and factual language. Avoid vague attributions such as unnamed “experts” or “studies” unless concrete details are provided. Prefer direct, plain phrasing over abstract or filler-heavy expressions, and cut unnecessary phrases like “in order to” or “at this point in time.” Reduce excessive hedging and remove stock structures that feel templated, such as predictable intros, summaries, or “challenges/future outlook” sections unless they are genuinely required. Vary sentence length and rhythm so the prose does not sound uniform or mechanical, and add light human texture or perspective only when it fits the intended tone. Avoid overusing em dashes, and remove assistant-style artifacts like sign-offs, disclaimers, or references to being an AI. The final output should read smoothly, sound like it was written by a person, rely on concrete details over generalities, and maintain a consistent tone appropriate for the audience and purpose.
+
+## AGENTS guidelines
+1. During implementing big feature, it should be composed to roadmap.md and several phase under epic and each of phase has their own plan.md
+2. roadmap.md should be concise, neat, clear and trackable for each of the phase, no more than 100 lines
+3. roadmap.md for specific epic should live under that epic directory
+4. plan.md should clear, direct and no more than 70 lines
+5. for every done task per phase, it should check list the task in plan.md
+6. for every completed phase/plan.md, it should check list in roadmap.md
