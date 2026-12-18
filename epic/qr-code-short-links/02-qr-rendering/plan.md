@@ -1,6 +1,6 @@
 # Plan 02: QR Rendering
 
-Status: Not started | Depends on: 01 | Blocks: 03, 04, 05
+Status: Code done; scan check pending | Depends on: 01 | Blocks: 03, 04, 05
 
 ## Goal
 
@@ -37,14 +37,18 @@ exact `shortUrl` the API returned, so it always matches the redirect target.
 
 ## Steps
 
-- [ ] Confirm library license, maintenance, and gzipped size; note result here.
-- [ ] Add dependency in `frontend/package.json` and lockfile with `npm install`.
-- [ ] Create a QR rendering helper in `frontend/src/` that takes `shortUrl` and
-      options and returns an SVG element or string.
-- [ ] Wire the QR tab result to the helper after a successful generate call.
-- [ ] Add reduced-motion safe styles for any preview transition.
+- [x] Confirm library license, maintenance, and gzipped size; note result here.
+      Result: `qr-code-styling` 1.9.2, MIT, last published 2025-04-11. Browser
+      bundle 48 kB raw, about 14 kB gzipped.
+- [x] Add dependency in `frontend/package.json` and lockfile with `npm install`
+      (pinned to `1.9.2`).
+- [x] Create a QR rendering helper in `frontend/src/qr.ts` (`createQrCode`) and
+      a `QrPreview` component that draws it into the result card.
+- [x] Wire the QR tab result to the helper after a successful generate call.
+- [x] Add reduced-motion safe styles for the QR reveal (`qr-in`, covered by the
+      global reduced-motion block).
 - [ ] Verify the rendered code decodes to the `shortUrl` with a scanner app.
-- [ ] Run `cd frontend && npm run build`.
+- [x] Run `cd frontend && npm run build`.
 
 ## Done when
 

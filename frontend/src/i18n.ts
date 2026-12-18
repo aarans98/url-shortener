@@ -72,6 +72,8 @@ export type Copy = {
   };
   qr: {
     empty: string;
+    label: (shortUrl: string) => string;
+    renderFailed: string;
   };
   recent: {
     kicker: string;
@@ -170,6 +172,8 @@ const en: Copy = {
   },
   qr: {
     empty: "QR code preview is coming in the next update.",
+    label: (shortUrl) => `QR code for ${shortUrl}`,
+    renderFailed: "Could not draw the QR code. The short link still works.",
   },
   recent: {
     kicker: "This browser",
@@ -268,6 +272,8 @@ const id: Copy = {
   },
   qr: {
     empty: "Pratinjau kode QR segera hadir.",
+    label: (shortUrl) => `Kode QR untuk ${shortUrl}`,
+    renderFailed: "Kode QR tidak bisa dibuat. Tautan pendek tetap bisa dipakai.",
   },
   recent: {
     kicker: "Browser ini",

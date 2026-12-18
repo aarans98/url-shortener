@@ -30,6 +30,7 @@ import {
   IconExternal,
   IconLink,
 } from "./icons";
+import { QrPreview } from "./QrPreview";
 import type { ShortLink } from "./types";
 
 type GeneratorPanelProps = {
@@ -384,31 +385,43 @@ export function GeneratorPanel({
             </span>
           </div>
 
-          <a className="short-link" href={result.shortUrl} target="_blank" rel="noreferrer">
-            {result.shortUrl}
-          </a>
-          <p className="destination" title={result.actualUrl}>
-            {result.actualUrl}
-          </p>
+          <div className="result-body">
+            <div className="result-text">
+              <a className="short-link" href={result.shortUrl} target="_blank" rel="noreferrer">
+                {result.shortUrl}
+              </a>
+              <p className="destination" title={result.actualUrl}>
+                {result.actualUrl}
+              </p>
 
-          <div className="result-actions">
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={() => onCopy(result.shortUrl)}
-            >
-              {copiedUrl === result.shortUrl ? <IconCheck size={17} /> : <IconCopy size={17} />}
-              {copiedUrl === result.shortUrl ? copy.result.copied : copy.result.copy}
-            </button>
-            <a className="ghost-button" href={result.shortUrl} target="_blank" rel="noreferrer">
-              {copy.result.open}
-              <IconExternal size={16} />
-            </a>
+              <div className="result-actions">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => onCopy(result.shortUrl)}
+                >
+                  {copiedUrl === result.shortUrl ? <IconCheck size={17} /> : <IconCopy size={17} />}
+                  {copiedUrl === result.shortUrl ? copy.result.copied : copy.result.copy}
+                </button>
+                <a className="ghost-button" href={result.shortUrl} target="_blank" rel="noreferrer">
+                  {copy.result.open}
+                  <IconExternal size={16} />
+                </a>
+              </div>
+            </div>
+
+            {mode === "qr" && (
+              <QrPreview
+                value={result.shortUrl}
+                label={copy.qr.label(result.shortUrl)}
+                failedText={copy.qr.renderFailed}
+              />
+            )}
           </div>
         </div>
       )}
 
-      {mode === "qr" && <div className="qr-slot">{copy.qr.empty}</div>}
+      {mode === "qr" && !result && <div className="qr-slot">{copy.qr.empty}</div>}
     </>
   );
 }
