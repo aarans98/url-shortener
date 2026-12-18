@@ -5,10 +5,12 @@ COPY pom.xml .
 COPY src ./src
 RUN mvn -B -q -DskipTests package
 
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre
 
-RUN apk add --no-cache curl \
-    && addgroup -S app && adduser -S app -G app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system app && useradd --system --gid app app
 WORKDIR /app
 
 # OpenTelemetry Java agent provides HTTP/JDBC/Jedis traces with minimal code changes.
