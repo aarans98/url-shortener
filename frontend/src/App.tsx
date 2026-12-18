@@ -30,7 +30,14 @@ import {
   FlagID,
   FlagUS,
 } from "./icons";
-import type { Health, ShortLink } from "./types";
+import { QrHistoryList } from "./QrHistoryList";
+import {
+  loadQrHistory,
+  mergeQrHistory,
+  saveQrHistory,
+  toQrHistoryEntry,
+} from "./qrHistory";
+import type { Health, QrHistoryEntry, ShortLink } from "./types";
 
 const RECENT_KEY = "snip.recent.v1";
 const AUTH_USER_KEY = "snip.auth.username";
@@ -304,6 +311,8 @@ export default function App() {
   );
   const [showAuth, setShowAuth] = useState(false);
   const [recent, setRecent] = useState<ShortLink[]>(loadRecent);
+  const [qrHistory, setQrHistory] = useState<QrHistoryEntry[]>(loadQrHistory);
+  const [qrReopen, setQrReopen] = useState<ShortLink | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [healthState, setHealthState] = useState<HealthState>("checking");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -440,6 +449,37 @@ export default function App() {
     saveRecent([]);
   }
 
+  function addQrHistory(link: ShortLink) {
+    setQrHistory((current) => {
+      const next = mergeQrHistory(current, toQrHistoryEntry(link));
+      saveQrHistory(next);
+      return next;
+    });
+  }
+
+  function removeQrHistory(shortUrl: string) {
+    setQrHistory((current) => {
+      const next = current.filter((entry) => entry.shortUrl !== shortUrl);
+      saveQrHistory(next);
+      return next;
+    });
+  }
+
+  function clearQrHistory() {
+    setQrHistory([]);
+    saveQrHistory([]);
+  }
+
+  function reopenQr(entry: QrHistoryEntry) {
+    setQrReopen({
+      shortUrl: entry.shortUrl,
+      actualUrl: entry.actualUrl,
+      createdAt: entry.createdAt,
+      expiresAt: entry.expiresAt,
+    });
+    chooseTab("qr");
+  }
+
   async function copyShortLink(value: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -565,9 +605,26 @@ export default function App() {
                 password={password}
                 copiedUrl={copiedUrl}
                 onCopy={(value) => void copyShortLink(value)}
-                onCreated={addRecent}
+                onCreated={(link) => {
+                  addRecent(link);
+                  if (id === "qr") addQrHistory(link);
+                }}
                 onUnauthorized={() => setShowAuth(true)}
+                pendingReopen={id === "qr" ? qrReopen : null}
+                onReopenConsumed={() => setQrReopen(null)}
               />
+              {id === "qr" && (
+                <QrHistoryList
+                  entries={qrHistory}
+                  copy={copy}
+                  language={language}
+                  copiedUrl={copiedUrl}
+                  onReopen={reopenQr}
+                  onRemove={removeQrHistory}
+                  onClear={clearQrHistory}
+                  onCopy={(value) => void copyShortLink(value)}
+                />
+              )}
             </div>
           ))}
 

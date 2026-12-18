@@ -10,6 +10,14 @@ export type ShortLink = {
   expiresAt?: string;
 };
 
+export type QrHistoryEntry = {
+  shortUrl: string;
+  shortCode: string;
+  actualUrl: string;
+  createdAt: string;
+  expiresAt?: string;
+};
+
 export type ApiErrorItem = {
   code: string;
   entity: string;

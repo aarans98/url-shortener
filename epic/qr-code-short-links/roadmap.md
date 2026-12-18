@@ -31,7 +31,7 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 | 01 | [Tabs and shared generator](01-tabs-and-shared-generator/plan.md) | Code done, manual check pending | none | 02 |
 | 02 | [QR rendering](02-qr-rendering/plan.md) | Code done, scan check pending | 01 | 03, 04, 05 |
 | 03 | [Download](03-download/plan.md) | Code done, manual check pending | 02 | 06 |
-| 04 | [QR history](04-qr-history/plan.md) | Not started | 02 | 06 |
+| 04 | [QR history](04-qr-history/plan.md) | Code done, manual check pending | 02 | 06 |
 | 05 | [Design options](05-design-options/plan.md) | Not started | 02 | 06 |
 | 06 | [Tests, docs, and preview](06-tests-docs-and-preview/plan.md) | Not started | 03, 04, 05 | none |
 
@@ -67,9 +67,10 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 
 ### 04 QR history
 
-- [ ] Stored history with cap and migration-safe reads
-- [ ] Re-open a past QR without a new API call
-- [ ] Expiry shown on past QR entries
+- [x] Stored history with cap and migration-safe reads
+- [x] Re-open a past QR without a new API call
+- [x] Expiry shown on past QR entries (Expired badge when past)
+- [ ] Manual check: reload keeps entries, cap works at 20, corrupt item skipped
 
 ### 05 Design options
 
