@@ -1521,6 +1521,51 @@ a {
   font-size: 0.95rem;
 }
 
+.result-body {
+  display: grid;
+  gap: 18px;
+}
+
+.result-text {
+  min-width: 0;
+}
+
+.qr-preview {
+  justify-self: start;
+}
+
+.qr-canvas {
+  width: min(200px, 100%);
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ffffff;
+  animation: qr-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.qr-canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@keyframes qr-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 720px) {
+  .result-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1668,6 +1713,7 @@ a {
       }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.9.2/lib/qr-code-styling.js"></script>
 </head>
 <body>
   <div class="app">
@@ -1862,6 +1908,7 @@ a {
 
         <div class="tab-panel" id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
           <div class="qr-slot" data-i18n="qrEmpty">QR code preview is coming in the next update.</div>
+          <div id="qr-result" hidden></div>
         </div>
 
         <div class="auth">
@@ -2046,6 +2093,8 @@ a {
           tabLink: "Short link",
           tabQr: "QR code",
           qrEmpty: "QR code preview is coming in the next update.",
+          qrLabel: function (shortUrl) { return "QR code for " + shortUrl; },
+          qrFailed: "Could not draw the QR code. The short link still works.",
           statusOnline: "API online",
           heroEyebrow: "Local-first URL shortener",
           heroLine1: "Long links,",
@@ -2115,6 +2164,8 @@ a {
           tabLink: "Tautan pendek",
           tabQr: "Kode QR",
           qrEmpty: "Pratinjau kode QR segera hadir.",
+          qrLabel: function (shortUrl) { return "Kode QR untuk " + shortUrl; },
+          qrFailed: "Kode QR tidak bisa dibuat. Tautan pendek tetap bisa dipakai.",
           statusOnline: "API online",
           heroEyebrow: "Pemendek URL lokal",
           heroLine1: "Tautan panjang,",
@@ -2347,7 +2398,49 @@ a {
       var ogTitleMeta = document.querySelector('meta[property="og:title"]');
       var ogDescriptionMeta = document.querySelector('meta[property="og:description"]');
 
+      var qrResultElement = document.getElementById("qr-result");
+      var qrSlotElement = document.querySelector("#panel-qr .qr-slot");
+
+      function renderQr() {
+        var link = state.result;
+        qrSlotElement.hidden = !!link;
+        qrResultElement.hidden = !link;
+        if (!link) {
+          qrResultElement.innerHTML = "";
+          return;
+        }
+
+        var t = text();
+        qrResultElement.innerHTML =
+          '<div class="result">' +
+            '<div class="result-body">' +
+              '<div class="result-text">' +
+                '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
+                '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
+              "</div>" +
+              '<div class="qr-preview"><div class="qr-canvas" role="img" aria-label="' + esc(t.qrLabel(link.shortUrl)) + '"></div></div>' +
+            "</div>" +
+          "</div>";
+
+        var canvas = qrResultElement.querySelector(".qr-canvas");
+        try {
+          new window.QRCodeStyling({
+            type: "svg",
+            data: link.shortUrl,
+            width: 200,
+            height: 200,
+            margin: 24,
+            qrOptions: { errorCorrectionLevel: "M" },
+            dotsOptions: { type: "square", color: "#0f172a" },
+            backgroundOptions: { color: "#ffffff" }
+          }).append(canvas);
+        } catch (error) {
+          canvas.outerHTML = '<p class="field-error" role="alert">' + esc(t.qrFailed) + "</p>";
+        }
+      }
+
       function renderResult() {
+        renderQr();
         var link = state.result;
         if (!link) {
           resultElement.hidden = true;

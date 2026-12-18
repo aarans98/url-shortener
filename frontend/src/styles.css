@@ -1471,6 +1471,51 @@ a {
   font-size: 0.95rem;
 }
 
+.result-body {
+  display: grid;
+  gap: 18px;
+}
+
+.result-text {
+  min-width: 0;
+}
+
+.qr-preview {
+  justify-self: start;
+}
+
+.qr-canvas {
+  width: min(200px, 100%);
+  overflow: hidden;
+  border-radius: 14px;
+  background: #ffffff;
+  animation: qr-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.qr-canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@keyframes qr-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 720px) {
+  .result-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

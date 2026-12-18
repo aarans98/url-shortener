@@ -29,7 +29,7 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 | Phase | Plan | Status | Depends on | Blocks |
 |-------|------|--------|------------|--------|
 | 01 | [Tabs and shared generator](01-tabs-and-shared-generator/plan.md) | Code done, manual check pending | none | 02 |
-| 02 | [QR rendering](02-qr-rendering/plan.md) | Not started | 01 | 03, 04, 05 |
+| 02 | [QR rendering](02-qr-rendering/plan.md) | Code done, scan check pending | 01 | 03, 04, 05 |
 | 03 | [Download](03-download/plan.md) | Not started | 02 | 06 |
 | 04 | [QR history](04-qr-history/plan.md) | Not started | 02 | 06 |
 | 05 | [Design options](05-design-options/plan.md) | Not started | 02 | 06 |
@@ -53,9 +53,10 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 
 ### 02 QR rendering
 
-- [ ] Client-side QR library chosen and bundle size checked
-- [ ] QR generated from the returned short URL
-- [ ] Default design and error correction level set
+- [x] Client-side QR library chosen and bundle size checked
+- [x] QR generated from the returned short URL
+- [x] Default design and error correction level set
+- [ ] Scan check: decodes to the short URL (manual)
 
 ### 03 Download
 
