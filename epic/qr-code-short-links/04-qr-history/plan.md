@@ -1,6 +1,6 @@
 # Plan 04: QR History
 
-Status: Not started | Depends on: 02 | Blocks: 06
+Status: Code done; manual check pending | Depends on: 02 | Blocks: 06
 
 ## Goal
 
@@ -32,12 +32,16 @@ without generating a new short URL.
 
 ## Steps
 
-- [ ] Add history storage key, types, and validated loader in `frontend/src/`.
-- [ ] Save an entry after each successful QR generate call.
-- [ ] Add the history list UI with select, copy, download, and clear actions.
-- [ ] Add expired state and EN/ID copy in `frontend/src/i18n.ts`.
+- [x] Add history storage key, types, and validated loader in `frontend/src/qrHistory.ts` (`QR_HISTORY_KEY = "snip.qrHistory.v1"`, cap 20).
+- [x] Save an entry after each successful QR generate call (App wires `onCreated` with mode-aware `addQrHistory`).
+- [x] Add the history list UI with select, copy, and clear actions (`QrHistoryList.tsx`). Download handled by reopening into the result card, which already has PNG/SVG buttons from phase 03.
+- [x] Add expired state and EN/ID copy in `frontend/src/i18n.ts` (`qrHistory` block).
 - [ ] Test: reload keeps entries, cap works at 20, corrupt item is skipped.
-- [ ] Run `cd frontend && npm run build`.
+- [x] Run `cd frontend && npm run build`.
+- [x] Mirror in `docs/preview/index.html` with seeded history and the same CSS.
+
+Deviation: per-row download buttons were not added; reopen uses the result
+card's PNG/SVG buttons. Saves vertical space and reuses phase 03.
 
 ## Done when
 

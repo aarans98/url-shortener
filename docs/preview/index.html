@@ -1573,6 +1573,113 @@ a {
   cursor: progress;
 }
 
+.qr-history {
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  animation: qr-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.qr-history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.qr-history-head h2 { margin: 0; font-size: 1.05rem; }
+
+.qr-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.qr-history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-strong, var(--surface));
+  animation: qr-history-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes qr-history-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.qr-history-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.qr-history-main:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); }
+.qr-history-main:focus-visible { outline: 2px solid var(--focus, #6b8cff); outline-offset: 2px; }
+
+.qr-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.qr-thumb svg { display: block; width: 100%; height: 100%; }
+
+.qr-history-text { display: grid; gap: 2px; min-width: 0; }
+.qr-history-short { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-history-destination { color: var(--muted); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qr-history-meta { color: var(--muted); font-size: 0.8rem; }
+
+.qr-history-expired {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--danger-bg, rgba(220, 38, 38, 0.1));
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+  font-size: 0.75rem;
+}
+
+.qr-history-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.qr-history-actions button,
+.qr-history-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.qr-history-actions button:hover,
+.qr-history-actions a:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); color: var(--text); }
+
 @keyframes qr-in {
   from {
     opacity: 0;
@@ -1934,6 +2041,16 @@ a {
         <div class="tab-panel" id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
           <div class="qr-slot" data-i18n="qrEmpty">QR code preview is coming in the next update.</div>
           <div id="qr-result" hidden></div>
+          <section class="qr-history" id="qr-history" aria-label="Past QR codes" hidden>
+            <div class="qr-history-head">
+              <div>
+                <p class="section-kicker" data-i18n="qrHistoryKicker">This browser</p>
+                <h2 data-i18n="qrHistoryTitle">Past QR codes</h2>
+              </div>
+              <button class="text-button" type="button" id="qr-history-clear" data-i18n="qrHistoryClear">Clear history</button>
+            </div>
+            <ul class="qr-history-list" id="qr-history-list"></ul>
+          </section>
         </div>
 
         <div class="auth">
@@ -2151,6 +2268,13 @@ a {
           recentKicker: "This browser",
           recentTitle: "Recent links",
           clear: "Clear all",
+          qrHistoryKicker: "This browser",
+          qrHistoryTitle: "Past QR codes",
+          qrHistoryClear: "Clear history",
+          qrHistoryClearConfirm: "Clear all saved QR codes? This cannot be undone.",
+          qrHistoryExpired: "Expired",
+          qrHistoryReopen: function (url) { return "Reopen QR code for " + url; },
+          qrHistoryRemove: function (url) { return "Remove QR code for " + url; },
           footerLocal: "Snip runs locally with Spark, PostgreSQL and Redis.",
           footerRetention: "302 redirects · 30-day retention",
           footnoteA: "Static preview: generation, copy and recent links run entirely in your browser. Start the real stack locally with ",
@@ -2226,6 +2350,13 @@ a {
           recentKicker: "Browser ini",
           recentTitle: "Tautan terbaru",
           clear: "Hapus semua",
+          qrHistoryKicker: "Browser ini",
+          qrHistoryTitle: "Kode QR sebelumnya",
+          qrHistoryClear: "Hapus riwayat",
+          qrHistoryClearConfirm: "Hapus semua kode QR tersimpan? Tindakan ini tidak bisa dibatalkan.",
+          qrHistoryExpired: "Kedaluwarsa",
+          qrHistoryReopen: function (url) { return "Buka ulang kode QR untuk " + url; },
+          qrHistoryRemove: function (url) { return "Hapus kode QR untuk " + url; },
           footerLocal: "Snip berjalan secara lokal dengan Spark, PostgreSQL, dan Redis.",
           footerRetention: "302 pengalihan · retensi 30 hari",
           footnoteA: "Pratinjau statis: pembuatan, penyalinan, dan tautan terbaru berjalan sepenuhnya di browser Anda. Jalankan stack asli secara lokal dengan ",
@@ -2379,6 +2510,22 @@ a {
             shortUrl: API_BASE + "/Zp3Lw8",
             actualUrl: "https://github.com/features/actions",
             createdAt: daysAgo(5)
+          }
+        ],
+        qrHistory: [
+          {
+            shortUrl: API_BASE + "/qrDemo",
+            shortCode: "qrDemo",
+            actualUrl: "https://docs.example.com/guide/quickstart",
+            createdAt: daysAgo(1),
+            expiresAt: new Date(Date.now() + 29 * 24 * 60 * 60 * 1000).toISOString()
+          },
+          {
+            shortUrl: API_BASE + "/past01",
+            shortCode: "past01",
+            actualUrl: "https://example.com/deprecated",
+            createdAt: daysAgo(10),
+            expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
           }
         ],
         copiedUrl: null,
@@ -2622,6 +2769,95 @@ a {
         }).join("");
       }
 
+      var qrHistoryElement = document.getElementById("qr-history");
+      var qrHistoryList = document.getElementById("qr-history-list");
+      var qrHistoryClear = document.getElementById("qr-history-clear");
+
+      function isHistoryExpired(entry) {
+        if (!entry.expiresAt) return false;
+        var when = new Date(entry.expiresAt).getTime();
+        return isFinite(when) && when < Date.now();
+      }
+
+      function renderQrHistory() {
+        if (!qrHistoryElement) return;
+        if (!state.qrHistory || state.qrHistory.length === 0) {
+          qrHistoryElement.hidden = true;
+          qrHistoryList.innerHTML = "";
+          return;
+        }
+        var t = text();
+        qrHistoryElement.hidden = false;
+        qrHistoryList.innerHTML = state.qrHistory.map(function (entry) {
+          var copied = state.copiedUrl === entry.shortUrl;
+          var expired = isHistoryExpired(entry);
+          var metaHtml = expired
+            ? '<span class="qr-history-expired">' + esc(t.qrHistoryExpired) + "</span>"
+            : esc(t.expires(formatExpiry(linkExpiry(entry))));
+          return (
+            '<li class="qr-history-row">' +
+              '<button class="qr-history-main" type="button" data-qr-reopen="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.qrHistoryReopen(entry.shortUrl)) + '">' +
+                '<span class="qr-thumb" data-qr-thumb="' + esc(entry.shortUrl) + '" role="img" aria-label="' + esc(t.qrLabel(entry.shortUrl)) + '"></span>' +
+                '<span class="qr-history-text">' +
+                  '<span class="qr-history-short">' + esc(entry.shortUrl.replace(/^https?:\/\//, "")) + "</span>" +
+                  '<span class="qr-history-destination" title="' + esc(entry.actualUrl) + '">' + esc(entry.actualUrl) + "</span>" +
+                  '<span class="qr-history-meta">' + metaHtml + "</span>" +
+                "</span>" +
+              "</button>" +
+              '<div class="qr-history-actions">' +
+                '<button type="button" data-copy="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.ariaCopy(entry.shortUrl)) + '">' +
+                  (copied ? icons.checkSmall : icons.copySmall) +
+                "</button>" +
+                '<a href="#" data-preview-link data-destination="' + esc(entry.actualUrl) + '" aria-label="' + esc(t.ariaOpen(entry.shortUrl)) + '">' +
+                  icons.external +
+                "</a>" +
+                '<button type="button" data-qr-history-remove="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.qrHistoryRemove(entry.shortUrl)) + '">' +
+                  icons.trash +
+                "</button>" +
+              "</div>" +
+            "</li>"
+          );
+        }).join("");
+        qrHistoryList.querySelectorAll("[data-qr-thumb]").forEach(function (node) {
+          try {
+            buildQr(node.getAttribute("data-qr-thumb"), 56).append(node);
+          } catch (error) {
+            // Silent: a missing thumbnail still leaves the row usable.
+          }
+        });
+      }
+
+      if (qrHistoryList) {
+        qrHistoryList.addEventListener("click", function (event) {
+          var reopen = event.target.closest("[data-qr-reopen]");
+          if (reopen) {
+            var shortUrl = reopen.getAttribute("data-qr-reopen");
+            var entry = state.qrHistory.find(function (item) { return item.shortUrl === shortUrl; });
+            if (entry) {
+              state.result = { shortUrl: entry.shortUrl, actualUrl: entry.actualUrl, createdAt: entry.createdAt, expiresAt: entry.expiresAt };
+              chooseMode("qr", false);
+              renderResult();
+            }
+            return;
+          }
+          var remove = event.target.closest("[data-qr-history-remove]");
+          if (remove) {
+            var removeUrl = remove.getAttribute("data-qr-history-remove");
+            state.qrHistory = state.qrHistory.filter(function (item) { return item.shortUrl !== removeUrl; });
+            renderQrHistory();
+          }
+        });
+      }
+
+      if (qrHistoryClear) {
+        qrHistoryClear.addEventListener("click", function () {
+          if (window.confirm(text().qrHistoryClearConfirm)) {
+            state.qrHistory = [];
+            renderQrHistory();
+          }
+        });
+      }
+
       function renderLoading(loading) {
         var t = text();
         submitButton.disabled = loading;
@@ -2794,6 +3030,7 @@ a {
         state.copiedUrl = value;
         renderResult();
         renderRecent();
+        renderQrHistory();
         showToast(text().copiedToast(value));
         window.setTimeout(function () {
           if (state.copiedUrl === value) {
@@ -2809,6 +3046,19 @@ a {
           return entry.shortUrl !== link.shortUrl;
         })).slice(0, MAX_RECENT);
         renderRecent();
+        var currentTab = document.querySelector('.mode-tab[aria-selected="true"]');
+        if (currentTab && currentTab.getAttribute("data-tab") === "qr") {
+          state.qrHistory = [{
+            shortUrl: link.shortUrl,
+            shortCode: link.shortUrl.split("/").filter(Boolean).pop(),
+            actualUrl: link.actualUrl,
+            createdAt: link.createdAt,
+            expiresAt: link.expiresAt
+          }].concat((state.qrHistory || []).filter(function (entry) {
+            return entry.shortUrl !== link.shortUrl;
+          })).slice(0, 20);
+          renderQrHistory();
+        }
       }
 
       function updateThemeControls() {
@@ -2893,6 +3143,7 @@ a {
         hideToast();
         renderResult();
         renderRecent();
+        renderQrHistory();
         renderLoading(submitButton.disabled);
       }
 

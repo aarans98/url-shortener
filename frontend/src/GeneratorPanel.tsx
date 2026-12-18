@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiBaseUrl, generateShortUrl } from "./api";
 import {
   CUSTOM_CODE_MAX,
@@ -43,6 +43,8 @@ type GeneratorPanelProps = {
   onCopy: (value: string) => void;
   onCreated: (link: ShortLink) => void;
   onUnauthorized: () => void;
+  pendingReopen?: ShortLink | null;
+  onReopenConsumed?: () => void;
 };
 
 export function GeneratorPanel({
@@ -55,6 +57,8 @@ export function GeneratorPanel({
   onCopy,
   onCreated,
   onUnauthorized,
+  pendingReopen,
+  onReopenConsumed,
 }: GeneratorPanelProps) {
   const [url, setUrl] = useState("");
   const [customCode, setCustomCode] = useState("");
@@ -67,6 +71,15 @@ export function GeneratorPanel({
   const urlRef = useRef<HTMLInputElement>(null);
   const customCodeRef = useRef<HTMLInputElement>(null);
   const customExpiryRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (pendingReopen) {
+      setResult(pendingReopen);
+      setError(null);
+      setFieldErrors({});
+      onReopenConsumed?.();
+    }
+  }, [pendingReopen, onReopenConsumed]);
 
   const ttlLabel = copy.ttl(URL_TTL_DAYS);
   const expiryPreview = expiryFromChoice(expiryChoice, customExpiry, new Date());

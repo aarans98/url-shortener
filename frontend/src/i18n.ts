@@ -84,6 +84,17 @@ export type Copy = {
     title: string;
     clear: string;
   };
+  qrHistory: {
+    kicker: string;
+    title: string;
+    clear: string;
+    clearConfirm: string;
+    expired: string;
+    aria: {
+      reopen: (url: string) => string;
+      remove: (url: string) => string;
+    };
+  };
   footer: {
     local: string;
     retention: (days: number) => string;
@@ -188,6 +199,17 @@ const en: Copy = {
     title: "Recent links",
     clear: "Clear all",
   },
+  qrHistory: {
+    kicker: "This browser",
+    title: "Past QR codes",
+    clear: "Clear history",
+    clearConfirm: "Clear all saved QR codes? This cannot be undone.",
+    expired: "Expired",
+    aria: {
+      reopen: (url) => `Reopen QR code for ${url}`,
+      remove: (url) => `Remove QR code for ${url}`,
+    },
+  },
   footer: {
     local: "Snip runs locally with Spark, PostgreSQL and Redis.",
     retention: (days) => `302 redirects · ${days}-day retention`,
@@ -291,6 +313,17 @@ const id: Copy = {
     kicker: "Browser ini",
     title: "Tautan terbaru",
     clear: "Hapus semua",
+  },
+  qrHistory: {
+    kicker: "Browser ini",
+    title: "Kode QR sebelumnya",
+    clear: "Hapus riwayat",
+    clearConfirm: "Hapus semua kode QR tersimpan? Tindakan ini tidak bisa dibatalkan.",
+    expired: "Kedaluwarsa",
+    aria: {
+      reopen: (url) => `Buka ulang kode QR untuk ${url}`,
+      remove: (url) => `Hapus kode QR untuk ${url}`,
+    },
   },
   footer: {
     local: "Snip berjalan secara lokal dengan Spark, PostgreSQL, dan Redis.",
