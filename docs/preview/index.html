@@ -413,6 +413,12 @@ a {
   display: none;
 }
 
+.language-option-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .language-option {
   display: flex;
   box-sizing: border-box;
@@ -661,6 +667,7 @@ a {
 
 .input-row-error {
   border-color: rgba(251, 113, 133, 0.6);
+  animation: shake 0.42s ease-in-out;
 }
 
 .input-icon {
@@ -1156,6 +1163,25 @@ a {
   background: var(--muted-2);
 }
 
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -1358,6 +1384,7 @@ a {
   font-size: 0.78rem;
   font-weight: 650;
   transition:
+    transform 0.18s ease,
     border-color 0.18s ease,
     background-color 0.18s ease,
     color 0.18s ease;
@@ -1367,10 +1394,27 @@ a {
   color: var(--text);
 }
 
+.choice:active span {
+  transform: scale(0.94);
+}
+
 .choice input:checked + span {
   border-color: rgba(139, 92, 246, 0.7);
   background: rgba(139, 92, 246, 0.16);
   color: var(--text);
+  animation: choice-select 0.32s ease;
+}
+
+@keyframes choice-select {
+  0% {
+    transform: scale(0.92);
+  }
+  60% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .choice input:focus-visible + span {

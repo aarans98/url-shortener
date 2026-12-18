@@ -39,6 +39,7 @@ export type Copy = {
   };
   errors: {
     empty: string;
+    invalidUrl: string;
     unauthorized: string;
     unreachable: (api: string) => string;
     copy: string;
@@ -126,6 +127,7 @@ const en: Copy = {
   },
   errors: {
     empty: "Paste a destination URL first.",
+    invalidUrl: "Hey, this doesn't look like a valid URL. Check it and try again.",
     unauthorized: "Unauthorized. Check the API credentials below.",
     unreachable: (api) =>
       `Could not reach the API at ${api}. Is the Docker stack running?`,
@@ -215,6 +217,7 @@ const id: Copy = {
   },
   errors: {
     empty: "Tempel URL tujuan terlebih dahulu.",
+    invalidUrl: "Hei, URL ini sepertinya tidak valid. Periksa lalu coba lagi.",
     unauthorized: "Tidak diizinkan. Periksa kredensial API di bawah.",
     unreachable: (api) =>
       `Tidak dapat menghubungi API di ${api}. Apakah stack Docker sudah berjalan?`,

@@ -137,3 +137,25 @@ export function IconGlobe({ size = 18, className }: IconProps) {
     </svg>
   );
 }
+
+export function FlagUS({ size = 16, className }: IconProps) {
+  const stripe = 16 / 13;
+  return (
+    <svg width={(size * 3) / 2} height={size} viewBox="0 0 24 16" className={className} aria-hidden="true">
+      <rect width="24" height="16" fill="#f8fafc" />
+      {Array.from({ length: 7 }, (_, index) => (
+        <rect key={index} y={index * 2 * stripe} width="24" height={stripe} fill="#dc2626" />
+      ))}
+      <rect width="10" height="8.6" fill="#1e3a8a" />
+    </svg>
+  );
+}
+
+export function FlagID({ size = 16, className }: IconProps) {
+  return (
+    <svg width={(size * 3) / 2} height={size} viewBox="0 0 24 16" className={className} aria-hidden="true">
+      <rect width="24" height="8" fill="#dc2626" />
+      <rect y="8" width="24" height="8" fill="#f8fafc" />
+    </svg>
+  );
+}

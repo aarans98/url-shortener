@@ -29,6 +29,8 @@ import {
   IconMoon,
   IconSun,
   IconTrash,
+  FlagID,
+  FlagUS,
 } from "./icons";
 import type { Health, ShortLink } from "./types";
 
@@ -131,6 +133,18 @@ function saveRecent(links: ShortLink[]) {
     localStorage.setItem(RECENT_KEY, JSON.stringify(links));
   } catch {
     // Non-critical: recent links are a convenience only.
+  }
+}
+
+function isValidDestination(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (parsed.hostname === "localhost" || parsed.hostname.includes("."))
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -253,9 +267,9 @@ function fieldForEntity(entity: string | undefined): keyof FieldErrors | undefin
   return undefined;
 }
 
-const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
-  { value: "en", label: "English" },
-  { value: "id", label: "Bahasa Indonesia" },
+const LANGUAGE_OPTIONS: { value: Language; label: string; Flag: typeof FlagUS }[] = [
+  { value: "en", label: "English", Flag: FlagUS },
+  { value: "id", label: "Bahasa Indonesia", Flag: FlagID },
 ];
 
 function LanguageMenu({
@@ -371,6 +385,7 @@ function LanguageMenu({
       >
         <IconGlobe size={15} />
         <span className="visually-hidden">{label}</span>
+        <current.Flag size={16} />
         <span className="language-current">{current.label}</span>
         <IconChevron size={14} className={`chevron ${open ? "chevron-open" : ""}`} />
       </button>
@@ -394,7 +409,10 @@ function LanguageMenu({
             onClick={() => choose(option.value)}
             onKeyDown={(event) => handleOptionKeyDown(event, index)}
           >
-            <span>{option.label}</span>
+            <span className="language-option-name">
+              <option.Flag size={16} />
+              {option.label}
+            </span>
             {option.value === language && <IconCheck size={14} />}
           </button>
         ))}
@@ -548,7 +566,11 @@ export default function App() {
     const now = new Date();
 
     const errors: FieldErrors = {
-      url: destination ? undefined : copy.errors.empty,
+      url: !destination
+        ? copy.errors.empty
+        : isValidDestination(destination)
+          ? undefined
+          : copy.errors.invalidUrl,
       customCode: validateCustomCode(code, copy.errors),
       expiry: validateExpiry(expiryChoice, customExpiry, now, copy.errors),
     };
