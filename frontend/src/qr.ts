@@ -1,4 +1,9 @@
 import QRCodeStyling from "qr-code-styling";
+import {
+  DEFAULT_QR_DESIGN,
+  LOGO_IMAGE_SIZE,
+  type QrDesign,
+} from "./qrDesign";
 
 export const QR_SIZE = 200;
 export const QR_EXPORT_SIZE = 1024;
@@ -27,16 +32,43 @@ const FORMAT_MIME: Record<QrFormat, string> = {
   svg: "image/svg+xml",
 };
 
-export function createQrCode(data: string, size = QR_SIZE): QRCodeStyling {
+export function createQrCode(
+  data: string,
+  size = QR_SIZE,
+  design: QrDesign = DEFAULT_QR_DESIGN,
+): QRCodeStyling {
+  const gradient = design.gradient
+    ? {
+        type: "linear" as const,
+        rotation: design.gradient.direction === "vertical" ? Math.PI / 2 : 0,
+        colorStops: [
+          { offset: 0, color: design.foreground },
+          { offset: 1, color: design.gradient.end },
+        ],
+      }
+    : undefined;
+
   return new QRCodeStyling({
     type: "svg",
     data,
     width: size,
     height: size,
     margin: Math.round((QR_MARGIN * size) / QR_SIZE),
-    qrOptions: { errorCorrectionLevel: "M" },
-    dotsOptions: { type: "square", color: "#0f172a" },
-    backgroundOptions: { color: "#ffffff" },
+    image: design.logo ?? undefined,
+    qrOptions: { errorCorrectionLevel: design.logo ? "H" : "M" },
+    imageOptions: {
+      hideBackgroundDots: true,
+      imageSize: LOGO_IMAGE_SIZE,
+      margin: 4,
+    },
+    dotsOptions: { type: design.dotStyle, color: design.foreground, gradient },
+    cornersSquareOptions: {
+      type: design.cornerSquareStyle,
+      color: design.foreground,
+      gradient,
+    },
+    cornersDotOptions: { type: design.cornerDotStyle, color: design.foreground, gradient },
+    backgroundOptions: { color: design.background },
   });
 }
 
@@ -44,8 +76,12 @@ export function shortCodeFrom(shortUrl: string): string {
   return new URL(shortUrl).pathname.split("/").filter(Boolean).pop() ?? "qr";
 }
 
-async function renderQrBlob(shortUrl: string, format: QrFormat): Promise<Blob> {
-  const blob = await createQrCode(shortUrl, QR_EXPORT_SIZE).getRawData(format);
+async function renderQrBlob(
+  shortUrl: string,
+  format: QrFormat,
+  design: QrDesign,
+): Promise<Blob> {
+  const blob = await createQrCode(shortUrl, QR_EXPORT_SIZE, design).getRawData(format);
   if (!(blob instanceof Blob)) throw new Error("QR export returned no data");
   return blob;
 }
@@ -60,12 +96,16 @@ function downloadBlob(blob: Blob, fileName: string) {
 }
 
 // Returns false when the user cancels the save dialog.
-export async function saveQrFile(shortUrl: string, format: QrFormat): Promise<boolean> {
+export async function saveQrFile(
+  shortUrl: string,
+  format: QrFormat,
+  design: QrDesign,
+): Promise<boolean> {
   const suggestedName = `qr-${shortCodeFrom(shortUrl)}.${format}`;
   const picker = (window as SaveFileWindow).showSaveFilePicker;
 
   if (!picker) {
-    downloadBlob(await renderQrBlob(shortUrl, format), suggestedName);
+    downloadBlob(await renderQrBlob(shortUrl, format, design), suggestedName);
     return true;
   }
 
@@ -85,7 +125,7 @@ export async function saveQrFile(shortUrl: string, format: QrFormat): Promise<bo
     throw error;
   }
 
-  const blob = await renderQrBlob(shortUrl, format);
+  const blob = await renderQrBlob(shortUrl, format, design);
   const writable = await handle.createWritable();
   await writable.write(blob);
   await writable.close();

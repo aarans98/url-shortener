@@ -37,6 +37,7 @@ import {
   saveQrHistory,
   toQrHistoryEntry,
 } from "./qrHistory";
+import { DEFAULT_QR_DESIGN, type QrDesign } from "./qrDesign";
 import type { Health, QrHistoryEntry, ShortLink } from "./types";
 
 const RECENT_KEY = "snip.recent.v1";
@@ -313,6 +314,7 @@ export default function App() {
   const [recent, setRecent] = useState<ShortLink[]>(loadRecent);
   const [qrHistory, setQrHistory] = useState<QrHistoryEntry[]>(loadQrHistory);
   const [qrReopen, setQrReopen] = useState<ShortLink | null>(null);
+  const [qrDesign, setQrDesign] = useState<QrDesign>(DEFAULT_QR_DESIGN);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [healthState, setHealthState] = useState<HealthState>("checking");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -449,9 +451,13 @@ export default function App() {
     saveRecent([]);
   }
 
-  function addQrHistory(link: ShortLink) {
+  function updateQrDesign(patch: Partial<QrDesign>) {
+    setQrDesign((current) => ({ ...current, ...patch }));
+  }
+
+  function addQrHistory(link: ShortLink, design: QrDesign) {
     setQrHistory((current) => {
-      const next = mergeQrHistory(current, toQrHistoryEntry(link));
+      const next = mergeQrHistory(current, toQrHistoryEntry(link, design));
       saveQrHistory(next);
       return next;
     });
@@ -477,6 +483,7 @@ export default function App() {
       createdAt: entry.createdAt,
       expiresAt: entry.expiresAt,
     });
+    setQrDesign(entry.design ?? DEFAULT_QR_DESIGN);
     chooseTab("qr");
   }
 
@@ -605,11 +612,13 @@ export default function App() {
                 password={password}
                 copiedUrl={copiedUrl}
                 onCopy={(value) => void copyShortLink(value)}
-                onCreated={(link) => {
+                onCreated={(link, design) => {
                   addRecent(link);
-                  if (id === "qr") addQrHistory(link);
+                  if (id === "qr") addQrHistory(link, design);
                 }}
                 onUnauthorized={() => setShowAuth(true)}
+                design={qrDesign}
+                onDesignChange={updateQrDesign}
                 pendingReopen={id === "qr" ? qrReopen : null}
                 onReopenConsumed={() => setQrReopen(null)}
               />

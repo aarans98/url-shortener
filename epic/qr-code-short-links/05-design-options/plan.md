@@ -1,6 +1,6 @@
 # Plan 05: Design Options
 
-Status: Not started | Depends on: 02 | Blocks: 06
+Status: Code done, scan test pending | Depends on: 02 | Blocks: 06
 
 ## Goal
 
@@ -40,14 +40,14 @@ controls. Users can then tweak it.
 
 ## Steps
 
-- [ ] Define the design settings type and default design.
-- [ ] Add controls panel with labels for all options in `frontend/src/`.
-- [ ] Add presets and reset.
-- [ ] Add contrast check and logo rules with clear messages under each control.
-- [ ] Add logo upload with size and type checks and a remove button.
-- [ ] Add EN/ID copy in `frontend/src/i18n.ts`.
+- [x] Define the design settings type and default design.
+- [x] Add controls panel with labels for all options in `frontend/src/`.
+- [x] Add presets and reset.
+- [x] Add contrast check and logo rules with clear messages under each control.
+- [x] Add logo upload with size and type checks and a remove button.
+- [x] Add EN/ID copy in `frontend/src/i18n.ts`.
 - [ ] Scan-test each preset on a phone and record results here.
-- [ ] Run `cd frontend && npm run build`.
+- [x] Run `cd frontend && npm run build`.
 
 ## Done when
 

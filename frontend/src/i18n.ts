@@ -1,3 +1,11 @@
+import type {
+  QrCornerDotStyle,
+  QrCornerSquareStyle,
+  QrDotStyle,
+  QrGradientDirection,
+  QrPresetId,
+} from "./qrDesign";
+
 export type Language = "en" | "id";
 
 export type HealthState = "checking" | "online" | "degraded" | "offline";
@@ -78,6 +86,38 @@ export type Copy = {
     downloadSvg: string;
     preparing: string;
     downloadFailed: string;
+  };
+  qrDesign: {
+    title: string;
+    reset: string;
+    presetsLabel: string;
+    presets: Record<QrPresetId, string>;
+    foreground: string;
+    background: string;
+    colorHint: string;
+    dotStyle: string;
+    dotStyles: Record<QrDotStyle, string>;
+    cornerSquareStyle: string;
+    cornerSquareStyles: Record<QrCornerSquareStyle, string>;
+    cornerDotStyle: string;
+    cornerDotStyles: Record<QrCornerDotStyle, string>;
+    gradient: string;
+    gradientToggle: string;
+    gradientEnd: string;
+    gradientDirection: string;
+    directions: Record<QrGradientDirection, string>;
+    logo: string;
+    logoHint: string;
+    logoChoose: string;
+    logoRemove: string;
+    logoTooLarge: string;
+    logoType: string;
+    logoFailed: string;
+    errors: {
+      hex: string;
+      contrast: (ratio: string) => string;
+    };
+    blockedSubmit: string;
   };
   recent: {
     kicker: string;
@@ -194,6 +234,60 @@ const en: Copy = {
     preparing: "Preparing...",
     downloadFailed: "Could not save the QR code. Try again.",
   },
+  qrDesign: {
+    title: "Style",
+    reset: "Reset",
+    presetsLabel: "Presets",
+    presets: {
+      clean: "Clean",
+      sunset: "Sunset",
+      night: "Night",
+      mint: "Mint",
+      bold: "Bold",
+    },
+    foreground: "Dot color",
+    background: "Background",
+    colorHint: "Hex, like #0f172a",
+    dotStyle: "Dot style",
+    dotStyles: {
+      square: "Square",
+      rounded: "Rounded",
+      dots: "Dots",
+      classy: "Classy",
+    },
+    cornerSquareStyle: "Corner square",
+    cornerSquareStyles: {
+      square: "Square",
+      "extra-rounded": "Rounded",
+      dot: "Dot",
+    },
+    cornerDotStyle: "Corner dot",
+    cornerDotStyles: {
+      square: "Square",
+      dot: "Dot",
+    },
+    gradient: "Gradient",
+    gradientToggle: "Two-color gradient",
+    gradientEnd: "Second color",
+    gradientDirection: "Direction",
+    directions: {
+      vertical: "Top to bottom",
+      horizontal: "Left to right",
+    },
+    logo: "Center logo",
+    logoHint: "PNG, JPEG, WebP, or GIF up to 1 MB. Stays in this browser.",
+    logoChoose: "Upload logo",
+    logoRemove: "Remove logo",
+    logoTooLarge: "This image is over 1 MB. Pick a smaller file.",
+    logoType: "Use a PNG, JPEG, WebP, or GIF image.",
+    logoFailed: "Could not read this image. Try another file.",
+    errors: {
+      hex: "Use a 6-digit hex color, like #0f172a.",
+      contrast: (ratio) =>
+        `Contrast is ${ratio}:1. Phone cameras need at least 4.5:1. Pick a darker dot color or a lighter background.`,
+    },
+    blockedSubmit: "Fix the design colors before creating a new QR code.",
+  },
   recent: {
     kicker: "This browser",
     title: "Recent links",
@@ -308,6 +402,60 @@ const id: Copy = {
     downloadSvg: "SVG",
     preparing: "Menyiapkan...",
     downloadFailed: "Kode QR tidak bisa disimpan. Coba lagi.",
+  },
+  qrDesign: {
+    title: "Gaya",
+    reset: "Atur ulang",
+    presetsLabel: "Preset",
+    presets: {
+      clean: "Bersih",
+      sunset: "Senja",
+      night: "Malam",
+      mint: "Mint",
+      bold: "Tebal",
+    },
+    foreground: "Warna titik",
+    background: "Warna latar",
+    colorHint: "Hex, misalnya #0f172a",
+    dotStyle: "Gaya titik",
+    dotStyles: {
+      square: "Kotak",
+      rounded: "Membulat",
+      dots: "Bulat",
+      classy: "Elegan",
+    },
+    cornerSquareStyle: "Sudut luar",
+    cornerSquareStyles: {
+      square: "Kotak",
+      "extra-rounded": "Membulat",
+      dot: "Bulat",
+    },
+    cornerDotStyle: "Titik sudut",
+    cornerDotStyles: {
+      square: "Kotak",
+      dot: "Bulat",
+    },
+    gradient: "Gradasi",
+    gradientToggle: "Gradasi dua warna",
+    gradientEnd: "Warna kedua",
+    gradientDirection: "Arah",
+    directions: {
+      vertical: "Atas ke bawah",
+      horizontal: "Kiri ke kanan",
+    },
+    logo: "Logo di tengah",
+    logoHint: "PNG, JPEG, WebP, atau GIF maksimal 1 MB. Tetap tersimpan di browser ini.",
+    logoChoose: "Unggah logo",
+    logoRemove: "Hapus logo",
+    logoTooLarge: "Gambar lebih dari 1 MB. Pilih file yang lebih kecil.",
+    logoType: "Gunakan gambar PNG, JPEG, WebP, atau GIF.",
+    logoFailed: "Gambar tidak bisa dibaca. Coba file lain.",
+    errors: {
+      hex: "Gunakan warna hex 6 digit, misalnya #0f172a.",
+      contrast: (ratio) =>
+        `Kontras ${ratio}:1. Kamera ponsel butuh minimal 4,5:1. Pilih warna titik yang lebih gelap atau latar yang lebih terang.`,
+    },
+    blockedSubmit: "Perbaiki warna desain sebelum membuat kode QR baru.",
   },
   recent: {
     kicker: "Browser ini",

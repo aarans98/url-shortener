@@ -1,3 +1,5 @@
+import type { QrDesign } from "./qrDesign";
+
 export type Credentials = {
   username: string;
   password: string;
@@ -16,6 +18,7 @@ export type QrHistoryEntry = {
   actualUrl: string;
   createdAt: string;
   expiresAt?: string;
+  design?: QrDesign;
 };
 
 export type ApiErrorItem = {

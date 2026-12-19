@@ -1,5 +1,6 @@
 import type { QrHistoryEntry } from "./types";
 import { shortCodeFrom } from "./qr";
+import { parseQrDesign, type QrDesign } from "./qrDesign";
 
 export const QR_HISTORY_KEY = "snip.qrHistory.v1";
 export const QR_HISTORY_MAX = 20;
@@ -21,6 +22,7 @@ export function loadQrHistory(): QrHistoryEntry[] {
           typeof candidate.createdAt === "string"
         );
       })
+      .map((item) => ({ ...item, design: parseQrDesign(item.design) }))
       .slice(0, QR_HISTORY_MAX);
   } catch {
     return [];
@@ -36,18 +38,22 @@ export function saveQrHistory(entries: QrHistoryEntry[]): boolean {
   }
 }
 
-export function toQrHistoryEntry(link: {
-  shortUrl: string;
-  actualUrl: string;
-  createdAt: string;
-  expiresAt?: string;
-}): QrHistoryEntry {
+export function toQrHistoryEntry(
+  link: {
+    shortUrl: string;
+    actualUrl: string;
+    createdAt: string;
+    expiresAt?: string;
+  },
+  design: QrDesign,
+): QrHistoryEntry {
   return {
     shortUrl: link.shortUrl,
     shortCode: shortCodeFrom(link.shortUrl),
     actualUrl: link.actualUrl,
     createdAt: link.createdAt,
     expiresAt: link.expiresAt,
+    design,
   };
 }
 
