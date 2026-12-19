@@ -30,7 +30,9 @@ import {
   IconExternal,
   IconLink,
 } from "./icons";
+import { QrDesignPanel } from "./QrDesignPanel";
 import { QrPreview } from "./QrPreview";
+import { isQrDesignBlocked, type QrDesign } from "./qrDesign";
 import type { ShortLink } from "./types";
 
 type GeneratorPanelProps = {
@@ -41,8 +43,10 @@ type GeneratorPanelProps = {
   password: string;
   copiedUrl: string | null;
   onCopy: (value: string) => void;
-  onCreated: (link: ShortLink) => void;
+  onCreated: (link: ShortLink, design: QrDesign) => void;
   onUnauthorized: () => void;
+  design: QrDesign;
+  onDesignChange: (patch: Partial<QrDesign>) => void;
   pendingReopen?: ShortLink | null;
   onReopenConsumed?: () => void;
 };
@@ -57,6 +61,8 @@ export function GeneratorPanel({
   onCopy,
   onCreated,
   onUnauthorized,
+  design,
+  onDesignChange,
   pendingReopen,
   onReopenConsumed,
 }: GeneratorPanelProps) {
@@ -81,6 +87,7 @@ export function GeneratorPanel({
     }
   }, [pendingReopen, onReopenConsumed]);
 
+  const designBlocked = mode === "qr" && isQrDesignBlocked(design);
   const ttlLabel = copy.ttl(URL_TTL_DAYS);
   const expiryPreview = expiryFromChoice(expiryChoice, customExpiry, new Date());
   const expiryPreviewValid = !Number.isNaN(expiryPreview.getTime());
@@ -119,6 +126,11 @@ export function GeneratorPanel({
       return;
     }
 
+    if (mode === "qr" && isQrDesignBlocked(design)) {
+      setError(copy.qrDesign.blockedSubmit);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setFieldErrors({});
@@ -144,7 +156,7 @@ export function GeneratorPanel({
         expiresAt: expiry.toISOString(),
       };
       setResult(link);
-      onCreated(link);
+      onCreated(link, design);
       setUrl("");
       setCustomCode("");
       setExpiryChoice(DEFAULT_EXPIRY);
@@ -424,10 +436,19 @@ export function GeneratorPanel({
             </div>
 
             {mode === "qr" && (
-              <QrPreview shortUrl={result.shortUrl} copy={copy.qr} />
+              <QrPreview
+                shortUrl={result.shortUrl}
+                design={design}
+                blocked={designBlocked}
+                copy={copy.qr}
+              />
             )}
           </div>
         </div>
+      )}
+
+      {mode === "qr" && result && (
+        <QrDesignPanel design={design} onChange={onDesignChange} copy={copy.qrDesign} />
       )}
 
       {mode === "qr" && !result && <div className="qr-slot">{copy.qr.empty}</div>}

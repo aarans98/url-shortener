@@ -32,7 +32,7 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 | 02 | [QR rendering](02-qr-rendering/plan.md) | Code done, scan check pending | 01 | 03, 04, 05 |
 | 03 | [Download](03-download/plan.md) | Code done, manual check pending | 02 | 06 |
 | 04 | [QR history](04-qr-history/plan.md) | Code done, manual check pending | 02 | 06 |
-| 05 | [Design options](05-design-options/plan.md) | Not started | 02 | 06 |
+| 05 | [Design options](05-design-options/plan.md) | Code done, scan test pending | 02 | 06 |
 | 06 | [Tests, docs, and preview](06-tests-docs-and-preview/plan.md) | Not started | 03, 04, 05 | none |
 
 ## Milestones
@@ -74,9 +74,10 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 
 ### 05 Design options
 
-- [ ] Color, dot, corner, and gradient controls
-- [ ] Preset styles for catchy looks
-- [ ] Custom center logo upload with contrast and scan checks
+- [x] Color, dot, corner, and gradient controls
+- [x] Preset styles for catchy looks
+- [x] Custom center logo upload with contrast and scan checks
+- [ ] Phone scan test for each preset (manual)
 
 ### 06 Tests, docs, and preview
 

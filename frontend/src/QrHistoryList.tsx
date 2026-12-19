@@ -19,7 +19,7 @@ type QrHistoryListProps = {
   onCopy: (shortUrl: string) => void;
 };
 
-function QrThumb({ shortUrl, label }: { shortUrl: string; label: string }) {
+function QrThumb({ entry, label }: { entry: QrHistoryEntry; label: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -27,11 +27,11 @@ function QrThumb({ shortUrl, label }: { shortUrl: string; label: string }) {
     if (!container) return;
     container.replaceChildren();
     try {
-      createQrCode(shortUrl, THUMB_SIZE).append(container);
+      createQrCode(entry.shortUrl, THUMB_SIZE, entry.design).append(container);
     } catch {
       // Thumbnail failures are silent; the row still shows link info.
     }
-  }, [shortUrl]);
+  }, [entry]);
 
   return (
     <div
@@ -83,10 +83,7 @@ export function QrHistoryList({
                 onClick={() => onReopen(entry)}
                 aria-label={copy.qrHistory.aria.reopen(entry.shortUrl)}
               >
-                <QrThumb
-                  shortUrl={entry.shortUrl}
-                  label={copy.qr.label(entry.shortUrl)}
-                />
+                <QrThumb entry={entry} label={copy.qr.label(entry.shortUrl)} />
                 <span className="qr-history-text">
                   <span className="qr-history-short">
                     {entry.shortUrl.replace(/^https?:\/\//, "")}
