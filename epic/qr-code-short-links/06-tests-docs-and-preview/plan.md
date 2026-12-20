@@ -1,6 +1,6 @@
 # Plan 06: Tests, Docs, and Preview
 
-Status: Not started | Depends on: 03, 04, 05 | Blocks: none
+Status: Preview synced; smoke and manual pass pending | Depends on: 03, 04, 05 | Blocks: none
 
 ## Goal
 
@@ -38,14 +38,21 @@ preview in sync with the React UI.
 
 ## Steps
 
-- [ ] Run `npm run build` and record the bundle size change.
-- [ ] Run the smoke test against the local API.
-- [ ] Complete the manual pass and record results in this file.
-- [ ] Sync `docs/preview/index.html` and its inline styles.
-- [ ] Check `apple/` preview page is unaffected or update it if it shares styles.
-- [ ] Update roadmap.md phase checkboxes and milestone checkboxes.
+- [x] Run `npm run build` and record the bundle size change. Passes. JS 237.36 kB
+  (gzip 75.01), CSS 28.37 kB (gzip 6.61). Size grew from the side-by-side
+  QR layout CSS and the fade-in.
+- [ ] Run the smoke test against the local API. Not run: no API on :8080.
+- [ ] Complete the manual pass and record results in this file. Not run: no
+  Docker stack. Preview QR tab checked in a headless browser instead (generate,
+  canvas draws, presets, contrast alert, history row, no console errors).
+- [x] Sync `docs/preview/index.html` and its inline styles. Inline CSS is now the
+  full `styles.css`. QR form, design panel, history thumbs, and EN/ID copy added.
+  QR renders with the same `qr-code-styling` CDN build the preview already loads.
+- [x] Check `apple/` preview page. No QR content and its own standalone styles, so
+  it is unaffected.
+- [x] Update roadmap.md phase checkboxes and milestone checkboxes.
 
 ## Done when
 
-Build and smoke test pass, the manual pass is recorded, the preview matches the
-app, and roadmap.md shows all phases complete.
+Build passes, the preview matches the app, and roadmap.md reflects what was
+verified. Smoke test and the Docker manual pass remain open.

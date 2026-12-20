@@ -749,6 +749,7 @@ a {
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .result-badge {
@@ -1219,12 +1220,6 @@ a {
     align-items: center;
   }
 
-  .result-top {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 7px;
-  }
-
   .auth-user {
     max-width: 80px;
   }
@@ -1524,6 +1519,39 @@ a {
   cursor: progress;
 }
 
+.generator-layout[data-mode="qr"] .result {
+  text-align: center;
+}
+
+.generator-layout[data-mode="qr"] .result-top {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.generator-layout[data-mode="qr"] .result-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.generator-layout[data-mode="qr"] .short-link {
+  font-size: clamp(0.98rem, 2.8vw, 1.1rem);
+  max-width: 100%;
+}
+
+.generator-layout[data-mode="qr"] .destination {
+  max-width: 100%;
+}
+
+.generator-layout[data-mode="qr"] .result-actions {
+  justify-content: center;
+}
+
+.generator-layout[data-mode="qr"] .qr-preview {
+  align-items: center;
+  justify-self: center;
+}
+
 .qr-design {
   margin-top: 18px;
   padding: 20px;
@@ -1818,7 +1846,63 @@ a {
   }
 }
 
+.generator-layout[data-mode="qr"] .generator-output {
+  animation: generator-output-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) 0.06s both;
+}
+
+@keyframes generator-output-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (min-width: 720px) {
+  .generator-layout[data-mode="qr"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: stretch;
+  }
+
+  .generator-layout[data-mode="qr"] .generator-input {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .generator-layout[data-mode="qr"] .generator-output {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .generator-layout[data-mode="qr"] > .qr-design {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 0;
+  }
+
+  .generator-layout[data-mode="qr"] .result {
+    position: sticky;
+    top: 24px;
+    margin-top: 0;
+  }
+
+  .generator-layout[data-mode="qr"] .options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .generator-layout[data-mode="qr"] .result-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .generator-layout[data-mode="qr"] .qr-slot {
+    margin-top: 0;
+  }
+
   .result-body {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;

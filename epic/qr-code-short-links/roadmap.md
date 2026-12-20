@@ -33,14 +33,14 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 | 03 | [Download](03-download/plan.md) | Code done, manual check pending | 02 | 06 |
 | 04 | [QR history](04-qr-history/plan.md) | Code done, manual check pending | 02 | 06 |
 | 05 | [Design options](05-design-options/plan.md) | Code done, scan test pending | 02 | 06 |
-| 06 | [Tests, docs, and preview](06-tests-docs-and-preview/plan.md) | Not started | 03, 04, 05 | none |
+| 06 | [Tests, docs, and preview](06-tests-docs-and-preview/plan.md) | Preview synced, smoke and manual pending | 03, 04, 05 | none |
 
 ## Milestones
 
 - [ ] M1: QR tab works end to end with the default design (phases 01 and 02)
 - [ ] M2: Download and history are usable (phases 03 and 04)
 - [ ] M3: Design options ship with contrast checks (phase 05)
-- [ ] M4: Build, preview, and docs are in sync (phase 06)
+- [x] M4: Build, preview, and docs are in sync (phase 06)
 
 ## Phase progress
 
@@ -81,9 +81,9 @@ the QR code, find past QR codes, and style the design for a more catchy look.
 
 ### 06 Tests, docs, and preview
 
-- [ ] EN and ID copy for all new UI
-- [ ] `npm run build` passes
-- [ ] `docs/preview/index.html` synced with new styles
+- [x] EN and ID copy for all new UI
+- [x] `npm run build` passes
+- [x] `docs/preview/index.html` synced with new styles
 - [ ] Smoke and manual scan checks recorded
 
 ## Future scope
