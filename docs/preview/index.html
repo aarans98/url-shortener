@@ -799,6 +799,7 @@ a {
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .result-badge {
@@ -1269,12 +1270,6 @@ a {
     align-items: center;
   }
 
-  .result-top {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 7px;
-  }
-
   .auth-user {
     max-width: 80px;
   }
@@ -1572,6 +1567,39 @@ a {
 .qr-actions .secondary-button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
+}
+
+.generator-layout[data-mode="qr"] .result {
+  text-align: center;
+}
+
+.generator-layout[data-mode="qr"] .result-top {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.generator-layout[data-mode="qr"] .result-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.generator-layout[data-mode="qr"] .short-link {
+  font-size: clamp(0.98rem, 2.8vw, 1.1rem);
+  max-width: 100%;
+}
+
+.generator-layout[data-mode="qr"] .destination {
+  max-width: 100%;
+}
+
+.generator-layout[data-mode="qr"] .result-actions {
+  justify-content: center;
+}
+
+.generator-layout[data-mode="qr"] .qr-preview {
+  align-items: center;
+  justify-self: center;
 }
 
 .qr-design {
@@ -1888,7 +1916,30 @@ a {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 28px;
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .generator-layout[data-mode="qr"] .generator-input {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .generator-layout[data-mode="qr"] .generator-output {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+
+  .generator-layout[data-mode="qr"] > .qr-design {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 0;
+  }
+
+  .generator-layout[data-mode="qr"] .result {
+    margin-top: 0;
   }
 
   .generator-layout[data-mode="qr"] .options-grid {
@@ -2338,8 +2389,8 @@ a {
           <div id="qr-result" hidden></div>
           <div class="qr-slot" data-i18n="qrEmpty">QR code preview is coming in the next update.</div>
         </div>
-        </div>
           <section class="qr-design" id="qr-design" aria-labelledby="qr-design-title" hidden></section>
+        </div>
           <section class="qr-history" id="qr-history" aria-label="Past QR codes" hidden>
             <div class="qr-history-head">
               <div>
