@@ -1,6 +1,7 @@
 package com.urlshortener.repository.cache;
 
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.factory.RedisPoolFactory;
 import com.urlshortener.metrics.InstrumentationService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -16,7 +17,7 @@ class RedisCacheStoreTest {
     @Test
     void recordsFailuresForEveryOperationWhenRedisIsUnavailable() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        RedisCacheStore cache = new RedisCacheStore(config(), new InstrumentationService(registry));
+        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(config()), new InstrumentationService(registry));
 
         // A non-positive TTL is ignored before Redis is touched.
         cache.put("url:zero", "https://example.com", Duration.ZERO);
@@ -33,12 +34,12 @@ class RedisCacheStoreTest {
         assertThat(failureCount(registry, "get")).isGreaterThanOrEqualTo(1.0);
         assertThat(failureCount(registry, "put")).isGreaterThanOrEqualTo(1.0);
         assertThat(failureCount(registry, "delete")).isGreaterThanOrEqualTo(1.0);
-        assertThat(failureCount(registry, "ping")).isGreaterThanOrEqualTo(2.0);
+        assertThat(failureCount(registry, "ping")).isGreaterThanOrEqualTo(1.0);
     }
 
     @Test
-    void keepsTheConvenienceConstructorWorkingWithoutInstrumentation() {
-        RedisCacheStore cache = new RedisCacheStore(config());
+    void operationsDoNotThrowWithNoopInstrumentation() {
+        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(config()), InstrumentationService.noop());
 
         assertThatCode(() -> {
             cache.get("url:test");

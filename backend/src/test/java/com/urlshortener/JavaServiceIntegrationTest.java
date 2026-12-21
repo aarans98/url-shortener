@@ -3,8 +3,10 @@ package com.urlshortener;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urlshortener.config.AppConfig;
+import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.cache.RedisCacheStore;
+import com.urlshortener.factory.RedisPoolFactory;
 import com.urlshortener.server.ServerFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -150,7 +152,7 @@ class JavaServiceIntegrationTest {
 
     @Test
     void redisCacheStoreReadsWritesDeletesAndDegradesAfterClose() {
-        RedisCacheStore cache = new RedisCacheStore(cacheConfig("", 1_000));
+        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(cacheConfig("", 1_000)), InstrumentationService.noop());
 
         assertThat(cache.ping()).isTrue();
         cache.put("url:test", "https://example.com", Duration.ofMinutes(5));
@@ -171,7 +173,7 @@ class JavaServiceIntegrationTest {
 
     @Test
     void redisCacheStoreSurvivesAuthenticationFailuresAndStillCloses() {
-        RedisCacheStore cache = new RedisCacheStore(cacheConfig("unused-password", 100));
+        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(cacheConfig("unused-password", 100)), InstrumentationService.noop());
 
         assertThat(cache.ping()).isFalse();
         assertThat(cache.get("url:test")).isEmpty();

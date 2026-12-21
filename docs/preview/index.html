@@ -2556,18 +2556,30 @@ a {
         trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M7 7l1 12h8l1-12"></path><path d="M10 11v4M14 11v4"></path></svg>'
       };
 
-      var ESCAPES = {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      };
-
-      function esc(value) {
-        return String(value).replace(/[&<>"']/g, function (character) {
-          return ESCAPES[character];
+      function el(tag, attributes, children) {
+        var node = document.createElement(tag);
+        Object.keys(attributes || {}).forEach(function (key) {
+          if (key === "text") node.textContent = attributes[key];
+          else node.setAttribute(key, attributes[key]);
         });
+        (children || []).forEach(function (child) {
+          node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+        });
+        return node;
+      }
+
+      function iconNode(markup) {
+        var holder = document.createElement("span");
+        holder.innerHTML = markup;
+        return holder.firstChild;
+      }
+
+      function codeNode(value) {
+        return el("code", { text: value });
+      }
+
+      function strongNode(value) {
+        return el("strong", { text: value });
       }
 
       var translations = {
@@ -2664,10 +2676,10 @@ a {
           footnoteA: "Static preview: generation, copy and recent links run entirely in your browser. Start the real stack locally with ",
           footnoteB: ", or open the repository in GitHub Codespaces for a live API and working 302 redirects.",
           noscript: "This is a static UI preview. Enable JavaScript to try the simulated interactions.",
-          copiedToast: function (value) { return "Copied <code>" + esc(value) + "</code> to the clipboard."; },
-          simulatedToast: function (shortUrl) { return "Simulated response: the live API would insert the row and return <code>" + esc(shortUrl) + "</code>. <strong>No request was sent.</strong>"; },
+          copiedToast: function (value) { return ["Copied ", codeNode(value), " to the clipboard."]; },
+          simulatedToast: function (shortUrl) { return ["Simulated response: the live API would insert the row and return ", codeNode(shortUrl), ". ", strongNode("No request was sent.")]; },
           clearedToast: "Recent links cleared. This only affects the preview.",
-          previewToast: function (destination) { return "Static preview: the live API returns <strong>302</strong> to <code>" + esc(destination) + "</code>."; },
+          previewToast: function (destination) { return ["Static preview: the live API returns ", strongNode("302"), " to ", codeNode(destination), "."]; },
           ariaCopy: function (url) { return "Copy " + url; },
           ariaOpen: function (url) { return "Open " + url; },
           ariaRemove: function (url) { return "Remove " + url; },
@@ -2780,10 +2792,10 @@ a {
           footnoteA: "Pratinjau statis: pembuatan, penyalinan, dan tautan terbaru berjalan sepenuhnya di browser Anda. Jalankan stack asli secara lokal dengan ",
           footnoteB: ", atau buka repositori di GitHub Codespaces untuk API langsung dan pengalihan 302 yang berfungsi.",
           noscript: "Ini adalah pratinjau UI statis. Aktifkan JavaScript untuk mencoba interaksi simulasi.",
-          copiedToast: function (value) { return "Tersalin <code>" + esc(value) + "</code> ke clipboard."; },
-          simulatedToast: function (shortUrl) { return "Respons simulasi: API asli akan menyimpan baris dan mengembalikan <code>" + esc(shortUrl) + "</code>. <strong>Tidak ada permintaan yang dikirim.</strong>"; },
+          copiedToast: function (value) { return ["Tersalin ", codeNode(value), " ke clipboard."]; },
+          simulatedToast: function (shortUrl) { return ["Respons simulasi: API asli akan menyimpan baris dan mengembalikan ", codeNode(shortUrl), ". ", strongNode("Tidak ada permintaan yang dikirim.")]; },
           clearedToast: "Tautan terbaru dihapus. Ini hanya memengaruhi pratinjau.",
-          previewToast: function (destination) { return "Pratinjau statis: API asli mengembalikan <strong>302</strong> ke <code>" + esc(destination) + "</code>."; },
+          previewToast: function (destination) { return ["Pratinjau statis: API asli mengembalikan ", strongNode("302"), " ke ", codeNode(destination), "."]; },
           ariaCopy: function (url) { return "Salin " + url; },
           ariaOpen: function (url) { return "Buka " + url; },
           ariaRemove: function (url) { return "Hapus " + url; },
@@ -3205,11 +3217,11 @@ a {
         var link = state.qrResult;
         var canvas = qrResultElement.querySelector(".qr-canvas");
         if (!link || !canvas) return;
-        canvas.innerHTML = "";
+        canvas.replaceChildren();
         try {
           buildQr(link.shortUrl, 200, state.qrDesign).append(canvas);
         } catch (error) {
-          canvas.innerHTML = '<p class="field-error" role="alert">' + esc(text().qrFailed) + "</p>";
+          canvas.replaceChildren(el("p", { class: "field-error", role: "alert", text: text().qrFailed }));
         }
       }
 
@@ -3219,100 +3231,124 @@ a {
         qrDesignElement.hidden = !link;
         qrResultElement.hidden = !link;
         if (!link) {
-          qrResultElement.innerHTML = "";
+          qrResultElement.replaceChildren();
           return;
         }
 
         var t = text();
-        qrResultElement.innerHTML =
-          '<div class="result">' +
-            '<div class="result-body">' +
-              '<div class="result-text">' +
-                '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
-                '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
-              "</div>" +
-              '<div class="qr-preview">' +
-                '<div class="qr-canvas" role="img" aria-label="' + esc(t.qrLabel(link.shortUrl)) + '"></div>' +
-                '<div class="qr-actions">' +
-                  '<button class="secondary-button" type="button" data-qr-format="png"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="qr-label">' + esc(t.downloadPng) + "</span></button>" +
-                  '<button class="secondary-button" type="button" data-qr-format="svg"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="qr-label">' + esc(t.downloadSvg) + "</span></button>" +
-                "</div>" +
-                '<p class="field-error qr-download-error" role="alert" hidden>' + esc(t.downloadFailed) + "</p>" +
-              "</div>" +
-            "</div>" +
-          "</div>";
+        var downloadIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
+        qrResultElement.replaceChildren(
+          el("div", { class: "result" }, [
+            el("div", { class: "result-body" }, [
+              el("div", { class: "result-text" }, [
+                el("a", { class: "short-link", href: "#", "data-preview-link": "", "data-destination": link.actualUrl, text: link.shortUrl }),
+                el("p", { class: "destination", title: link.actualUrl, text: link.actualUrl }),
+              ]),
+              el("div", { class: "qr-preview" }, [
+                el("div", { class: "qr-canvas", role: "img", "aria-label": t.qrLabel(link.shortUrl) }),
+                el("div", { class: "qr-actions" }, [
+                  el("button", { class: "secondary-button", type: "button", "data-qr-format": "png" }, [
+                    iconNode(downloadIcon),
+                    el("span", { class: "qr-label", text: t.downloadPng }),
+                  ]),
+                  el("button", { class: "secondary-button", type: "button", "data-qr-format": "svg" }, [
+                    iconNode(downloadIcon),
+                    el("span", { class: "qr-label", text: t.downloadSvg }),
+                  ]),
+                ]),
+                el("p", { class: "field-error qr-download-error", role: "alert", hidden: "", text: t.downloadFailed }),
+              ]),
+            ]),
+          ]),
+        );
 
         drawQr();
         bindQrActions(qrResultElement, link);
       }
 
       function choiceGroup(name, attribute, label, options, labels) {
-        return '<div class="field"><span class="field-label" id="' + name + '-label">' + esc(label) + "</span>" +
-          '<div class="choice-group" role="radiogroup" aria-labelledby="' + name + '-label">' +
-          options.map(function (option) {
-            return '<label class="choice"><input type="radio" name="' + name + '" value="' + option + '" data-qr-choice="' + attribute + '"><span>' + esc(labels[option]) + "</span></label>";
-          }).join("") +
-          "</div></div>";
+        return el("div", { class: "field" }, [
+          el("span", { class: "field-label", id: name + "-label", text: label }),
+          el("div", { class: "choice-group", role: "radiogroup", "aria-labelledby": name + "-label" },
+            options.map(function (option) {
+              return el("label", { class: "choice" }, [
+                el("input", { type: "radio", name: name, value: option, "data-qr-choice": attribute }),
+                el("span", { text: labels[option] }),
+              ]);
+            })),
+        ]);
       }
 
       function colorField(key, label, hint, id) {
-        return '<div class="field">' +
-          '<div class="field-head"><label for="' + id + '">' + esc(label) + '</label><span class="field-meta">' + esc(hint) + "</span></div>" +
-          '<div class="color-row">' +
-            '<input class="color-swatch" type="color" aria-label="' + esc(label) + '" data-qr-swatch="' + key + '">' +
-            '<input id="' + id + '" type="text" spellcheck="false" autocomplete="off" data-qr-field="' + key + '">' +
-          "</div>" +
-          '<p class="field-error" role="alert" data-qr-error="' + key + '" hidden></p>' +
-        "</div>";
+        return el("div", { class: "field" }, [
+          el("div", { class: "field-head" }, [
+            el("label", { for: id, text: label }),
+            el("span", { class: "field-meta", text: hint }),
+          ]),
+          el("div", { class: "color-row" }, [
+            el("input", { class: "color-swatch", type: "color", "aria-label": label, "data-qr-swatch": key }),
+            el("input", { id: id, type: "text", spellcheck: "false", autocomplete: "off", "data-qr-field": key }),
+          ]),
+          el("p", { class: "field-error", role: "alert", "data-qr-error": key, hidden: "" }),
+        ]);
       }
 
       function renderQrDesign() {
         var t = text().qrDesign;
         var presets = QR_PRESET_IDS.map(function (id) {
           var preset = QR_PRESETS[id];
-          return '<button class="qr-preset" type="button" data-qr-preset="' + id + '">' +
-            '<span class="qr-preset-swatch" aria-hidden="true" style="background:' + preset.background + '"><span style="background:' + preset.foreground + '"></span></span>' +
-            esc(t.presets[id]) + "</button>";
-        }).join("");
+          return el("button", { class: "qr-preset", type: "button", "data-qr-preset": id }, [
+            el("span", { class: "qr-preset-swatch", "aria-hidden": "true", style: "background:" + preset.background }, [
+              el("span", { style: "background:" + preset.foreground }),
+            ]),
+            t.presets[id],
+          ]);
+        });
         var presetDirections = QR_DIRECTIONS.reduce(function (map, value) { map[value] = t.directions[value]; return map; }, {});
 
-        qrDesignElement.innerHTML =
-          '<div class="qr-design-head">' +
-            '<h2 id="qr-design-title">' + esc(t.title) + "</h2>" +
-            '<button class="ghost-button" type="button" data-qr-reset>' + esc(t.reset) + "</button>" +
-          "</div>" +
-          '<div class="qr-presets" role="group" aria-label="' + esc(t.presetsLabel) + '">' + presets + "</div>" +
-          '<div class="qr-design-grid">' +
-            colorField("foreground", t.foreground, t.colorHint, "qr-foreground") +
-            colorField("background", t.background, t.colorHint, "qr-background") +
-            '<p class="field-error qr-design-wide" role="alert" data-qr-contrast hidden></p>' +
-            choiceGroup("qr-dot-style", "dotStyle", t.dotStyle, QR_DOT_STYLES, t.dotStyles) +
-            choiceGroup("qr-corner-square", "cornerSquareStyle", t.cornerSquareStyle, QR_CORNER_SQUARE_STYLES, t.cornerSquareStyles) +
-            choiceGroup("qr-corner-dot", "cornerDotStyle", t.cornerDotStyle, QR_CORNER_DOT_STYLES, t.cornerDotStyles) +
-            '<div class="field qr-design-wide">' +
-              '<span class="field-label">' + esc(t.gradient) + "</span>" +
-              '<div class="choice-group"><label class="choice"><input type="checkbox" data-qr-gradient-toggle><span>' + esc(t.gradientToggle) + "</span></label></div>" +
-              '<div data-qr-gradient-body hidden>' +
-                '<div class="color-row">' +
-                  '<input class="color-swatch" type="color" aria-label="' + esc(t.gradientEnd) + '" data-qr-swatch="gradientEnd">' +
-                  '<input type="text" aria-label="' + esc(t.gradientEnd) + '" spellcheck="false" autocomplete="off" data-qr-field="gradientEnd">' +
-                "</div>" +
-                '<p class="field-error" role="alert" data-qr-error="gradientEnd" hidden></p>' +
-                choiceGroup("qr-gradient-direction", "direction", t.gradientDirection, QR_DIRECTIONS, presetDirections) +
-              "</div>" +
-            "</div>" +
-            '<div class="field qr-design-wide">' +
-              '<span class="field-label">' + esc(t.logo) + "</span>" +
-              '<p class="hint">' + esc(t.logoHint) + "</p>" +
-              '<div class="qr-logo-row">' +
-                '<img class="qr-logo-thumb" src="" alt="" data-qr-logo-thumb hidden>' +
-                '<button class="secondary-button" type="button" data-qr-logo-choose>' + esc(t.logoChoose) + "</button>" +
-                '<button class="ghost-button" type="button" data-qr-logo-remove hidden>' + esc(t.logoRemove) + "</button>" +
-                '<input type="file" accept="' + LOGO_TYPES.join(",") + '" hidden data-qr-logo-input>' +
-              "</div>" +
-              '<p class="field-error" role="alert" data-qr-logo-error hidden></p>' +
-            "</div>" +
-          "</div>";
+        qrDesignElement.replaceChildren(
+          el("div", { class: "qr-design-head" }, [
+            el("h2", { id: "qr-design-title", text: t.title }),
+            el("button", { class: "ghost-button", type: "button", "data-qr-reset": "", text: t.reset }),
+          ]),
+          el("div", { class: "qr-presets", role: "group", "aria-label": t.presetsLabel }, presets),
+          el("div", { class: "qr-design-grid" }, [
+            colorField("foreground", t.foreground, t.colorHint, "qr-foreground"),
+            colorField("background", t.background, t.colorHint, "qr-background"),
+            el("p", { class: "field-error qr-design-wide", role: "alert", "data-qr-contrast": "", hidden: "" }),
+            choiceGroup("qr-dot-style", "dotStyle", t.dotStyle, QR_DOT_STYLES, t.dotStyles),
+            choiceGroup("qr-corner-square", "cornerSquareStyle", t.cornerSquareStyle, QR_CORNER_SQUARE_STYLES, t.cornerSquareStyles),
+            choiceGroup("qr-corner-dot", "cornerDotStyle", t.cornerDotStyle, QR_CORNER_DOT_STYLES, t.cornerDotStyles),
+            el("div", { class: "field qr-design-wide" }, [
+              el("span", { class: "field-label", text: t.gradient }),
+              el("div", { class: "choice-group" }, [
+                el("label", { class: "choice" }, [
+                  el("input", { type: "checkbox", "data-qr-gradient-toggle": "" }),
+                  el("span", { text: t.gradientToggle }),
+                ]),
+              ]),
+              el("div", { "data-qr-gradient-body": "", hidden: "" }, [
+                el("div", { class: "color-row" }, [
+                  el("input", { class: "color-swatch", type: "color", "aria-label": t.gradientEnd, "data-qr-swatch": "gradientEnd" }),
+                  el("input", { type: "text", "aria-label": t.gradientEnd, spellcheck: "false", autocomplete: "off", "data-qr-field": "gradientEnd" }),
+                ]),
+                el("p", { class: "field-error", role: "alert", "data-qr-error": "gradientEnd", hidden: "" }),
+                choiceGroup("qr-gradient-direction", "direction", t.gradientDirection, QR_DIRECTIONS, presetDirections),
+              ]),
+            ]),
+            el("div", { class: "field qr-design-wide" }, [
+              el("span", { class: "field-label", text: t.logo }),
+              el("p", { class: "hint", text: t.logoHint }),
+              el("div", { class: "qr-logo-row" }, [
+                el("img", { class: "qr-logo-thumb", src: "", alt: "", "data-qr-logo-thumb": "", hidden: "" }),
+                el("button", { class: "secondary-button", type: "button", "data-qr-logo-choose": "", text: t.logoChoose }),
+                el("button", { class: "ghost-button", type: "button", "data-qr-logo-remove": "", hidden: "", text: t.logoRemove }),
+                el("input", { type: "file", accept: LOGO_TYPES.join(","), hidden: "", "data-qr-logo-input": "" }),
+              ]),
+              el("p", { class: "field-error", role: "alert", "data-qr-logo-error": "", hidden: "" }),
+            ]),
+          ]),
+        );
         syncQrDesign();
       }
 
@@ -3463,9 +3499,7 @@ a {
       function renderQrLoading(loading) {
         var t = text();
         qrSubmit.disabled = loading;
-        qrSubmit.innerHTML = loading
-          ? '<span class="spinner" aria-hidden="true"></span> ' + esc(t.shortening)
-          : esc(t.submit) + " " + icons.arrow;
+        qrSubmit.replaceChildren(...submitLabel(loading, loading ? t.shortening : t.submit));
       }
 
       function addQrHistory(link, design) {
@@ -3486,67 +3520,65 @@ a {
         var link = state.result;
         if (!link) {
           resultElement.hidden = true;
-          resultElement.innerHTML = "";
+          resultElement.replaceChildren();
           return;
         }
 
         var t = text();
         var copied = state.copiedUrl === link.shortUrl;
         resultElement.hidden = false;
-        resultElement.innerHTML =
-          '<div class="result">' +
-            '<div class="result-top">' +
-              '<span class="result-badge">' + icons.check + " " + esc(t.linkReady) + "</span>" +
-              '<span class="result-expiry">' + icons.clock + " " + esc(t.expires(formatExpiry(linkExpiry(link)))) + "</span>" +
-            "</div>" +
-            '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
-            '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
-            '<div class="result-actions">' +
-              '<button class="secondary-button" type="button" data-copy="' + esc(link.shortUrl) + '">' +
-                (copied ? icons.check : icons.copy) +
-                esc(copied ? t.copied : t.copy) +
-              "</button>" +
-              '<a class="ghost-button" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' +
-                esc(t.open) + " " + icons.external +
-              "</a>" +
-            "</div>" +
-          "</div>";
+        resultElement.replaceChildren(
+          el("div", { class: "result" }, [
+            el("div", { class: "result-top" }, [
+              el("span", { class: "result-badge" }, [iconNode(icons.check), " " + t.linkReady]),
+              el("span", { class: "result-expiry" }, [iconNode(icons.clock), " " + t.expires(formatExpiry(linkExpiry(link)))]),
+            ]),
+            el("a", { class: "short-link", href: "#", "data-preview-link": "", "data-destination": link.actualUrl, text: link.shortUrl }),
+            el("p", { class: "destination", title: link.actualUrl, text: link.actualUrl }),
+            el("div", { class: "result-actions" }, [
+              el("button", { class: "secondary-button", type: "button", "data-copy": link.shortUrl }, [
+                iconNode(copied ? icons.check : icons.copy),
+                copied ? t.copied : t.copy,
+              ]),
+              el("a", { class: "ghost-button", href: "#", "data-preview-link": "", "data-destination": link.actualUrl }, [
+                t.open + " ",
+                iconNode(icons.external),
+              ]),
+            ]),
+          ]),
+        );
       }
 
       function renderRecent() {
         if (state.recent.length === 0) {
           recentElement.hidden = true;
-          recentList.innerHTML = "";
+          recentList.replaceChildren();
           return;
         }
 
         var t = text();
         recentElement.hidden = false;
-        recentList.innerHTML = state.recent.map(function (link) {
+        recentList.replaceChildren(...state.recent.map(function (link) {
           var copied = state.copiedUrl === link.shortUrl;
-          return (
-            '<li class="recent-row">' +
-              '<div class="recent-main">' +
-                '<a class="recent-short" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' +
-                  esc(link.shortUrl.replace(/^https?:\/\//, "")) +
-                "</a>" +
-                '<span class="recent-destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</span>" +
-                '<span class="recent-expiry">' + esc(t.expires(formatExpiry(linkExpiry(link)))) + "</span>" +
-              "</div>" +
-              '<div class="recent-actions">' +
-                '<button type="button" data-copy="' + esc(link.shortUrl) + '" aria-label="' + esc(t.ariaCopy(link.shortUrl)) + '">' +
-                  (copied ? icons.checkSmall : icons.copySmall) +
-                "</button>" +
-                '<a href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '" aria-label="' + esc(t.ariaOpen(link.shortUrl)) + '">' +
-                  icons.external +
-                "</a>" +
-                '<button type="button" data-remove="' + esc(link.shortUrl) + '" aria-label="' + esc(t.ariaRemove(link.shortUrl)) + '">' +
-                  icons.trash +
-                "</button>" +
-              "</div>" +
-            "</li>"
-          );
-        }).join("");
+          return el("li", { class: "recent-row" }, [
+            el("div", { class: "recent-main" }, [
+              el("a", { class: "recent-short", href: "#", "data-preview-link": "", "data-destination": link.actualUrl, text: link.shortUrl.replace(/^https?:\/\//, "") }),
+              el("span", { class: "recent-destination", title: link.actualUrl, text: link.actualUrl }),
+              el("span", { class: "recent-expiry", text: t.expires(formatExpiry(linkExpiry(link))) }),
+            ]),
+            el("div", { class: "recent-actions" }, [
+              el("button", { type: "button", "data-copy": link.shortUrl, "aria-label": t.ariaCopy(link.shortUrl) }, [
+                iconNode(copied ? icons.checkSmall : icons.copySmall),
+              ]),
+              el("a", { href: "#", "data-preview-link": "", "data-destination": link.actualUrl, "aria-label": t.ariaOpen(link.shortUrl) }, [
+                iconNode(icons.external),
+              ]),
+              el("button", { type: "button", "data-remove": link.shortUrl, "aria-label": t.ariaRemove(link.shortUrl) }, [
+                iconNode(icons.trash),
+              ]),
+            ]),
+          ]);
+        }));
       }
 
       var qrHistoryElement = document.getElementById("qr-history");
@@ -3563,41 +3595,39 @@ a {
         if (!qrHistoryElement) return;
         if (!state.qrHistory || state.qrHistory.length === 0) {
           qrHistoryElement.hidden = true;
-          qrHistoryList.innerHTML = "";
+          qrHistoryList.replaceChildren();
           return;
         }
         var t = text();
         qrHistoryElement.hidden = false;
-        qrHistoryList.innerHTML = state.qrHistory.map(function (entry) {
+        qrHistoryList.replaceChildren(...state.qrHistory.map(function (entry) {
           var copied = state.copiedUrl === entry.shortUrl;
           var expired = isHistoryExpired(entry);
-          var metaHtml = expired
-            ? '<span class="qr-history-expired">' + esc(t.qrHistoryExpired) + "</span>"
-            : esc(t.expires(formatExpiry(linkExpiry(entry))));
-          return (
-            '<li class="qr-history-row">' +
-              '<button class="qr-history-main" type="button" data-qr-reopen="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.qrHistoryReopen(entry.shortUrl)) + '">' +
-                '<span class="qr-thumb" data-qr-thumb="' + esc(entry.shortUrl) + '" role="img" aria-label="' + esc(t.qrLabel(entry.shortUrl)) + '"></span>' +
-                '<span class="qr-history-text">' +
-                  '<span class="qr-history-short">' + esc(entry.shortUrl.replace(/^https?:\/\//, "")) + "</span>" +
-                  '<span class="qr-history-destination" title="' + esc(entry.actualUrl) + '">' + esc(entry.actualUrl) + "</span>" +
-                  '<span class="qr-history-meta">' + metaHtml + "</span>" +
-                "</span>" +
-              "</button>" +
-              '<div class="qr-history-actions">' +
-                '<button type="button" data-copy="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.ariaCopy(entry.shortUrl)) + '">' +
-                  (copied ? icons.checkSmall : icons.copySmall) +
-                "</button>" +
-                '<a href="#" data-preview-link data-destination="' + esc(entry.actualUrl) + '" aria-label="' + esc(t.ariaOpen(entry.shortUrl)) + '">' +
-                  icons.external +
-                "</a>" +
-                '<button type="button" data-qr-history-remove="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.qrHistoryRemove(entry.shortUrl)) + '">' +
-                  icons.trash +
-                "</button>" +
-              "</div>" +
-            "</li>"
-          );
-        }).join("");
+          var meta = expired
+            ? el("span", { class: "qr-history-expired", text: t.qrHistoryExpired })
+            : t.expires(formatExpiry(linkExpiry(entry)));
+          return el("li", { class: "qr-history-row" }, [
+            el("button", { class: "qr-history-main", type: "button", "data-qr-reopen": entry.shortUrl, "aria-label": t.qrHistoryReopen(entry.shortUrl) }, [
+              el("span", { class: "qr-thumb", "data-qr-thumb": entry.shortUrl, role: "img", "aria-label": t.qrLabel(entry.shortUrl) }),
+              el("span", { class: "qr-history-text" }, [
+                el("span", { class: "qr-history-short", text: entry.shortUrl.replace(/^https?:\/\//, "") }),
+                el("span", { class: "qr-history-destination", title: entry.actualUrl, text: entry.actualUrl }),
+                el("span", { class: "qr-history-meta" }, [meta]),
+              ]),
+            ]),
+            el("div", { class: "qr-history-actions" }, [
+              el("button", { type: "button", "data-copy": entry.shortUrl, "aria-label": t.ariaCopy(entry.shortUrl) }, [
+                iconNode(copied ? icons.checkSmall : icons.copySmall),
+              ]),
+              el("a", { href: "#", "data-preview-link": "", "data-destination": entry.actualUrl, "aria-label": t.ariaOpen(entry.shortUrl) }, [
+                iconNode(icons.external),
+              ]),
+              el("button", { type: "button", "data-qr-history-remove": entry.shortUrl, "aria-label": t.qrHistoryRemove(entry.shortUrl) }, [
+                iconNode(icons.trash),
+              ]),
+            ]),
+          ]);
+        }));
         qrHistoryList.querySelectorAll("[data-qr-thumb]").forEach(function (node) {
           try {
             var thumbUrl = node.getAttribute("data-qr-thumb");
@@ -3644,9 +3674,7 @@ a {
       function renderLoading(loading) {
         var t = text();
         submitButton.disabled = loading;
-        submitButton.innerHTML = loading
-          ? '<span class="spinner" aria-hidden="true"></span> ' + esc(t.shortening)
-          : esc(t.submit) + " " + icons.arrow;
+        submitButton.replaceChildren(...submitLabel(loading, loading ? t.shortening : t.submit));
       }
 
       function showError(key) {
@@ -3748,8 +3776,13 @@ a {
         authChevron.classList.toggle("chevron-open", open);
       }
 
-      function showToast(html) {
-        toast.innerHTML = html;
+      function submitLabel(loading, label) {
+        if (loading) return [el("span", { class: "spinner", "aria-hidden": "true" }), " " + label];
+        return [label + " ", iconNode(icons.arrow)];
+      }
+
+      function showToast(content) {
+        toast.replaceChildren(...[].concat(content));
         toast.classList.add("toast-visible");
         window.clearTimeout(toastTimer);
         toastTimer = window.setTimeout(function () {
