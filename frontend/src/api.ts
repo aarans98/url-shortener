@@ -1,4 +1,5 @@
 import type { ApiErrorItem, Credentials, Health } from "./types";
+import { isHttpUrl } from "./url";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080"
@@ -94,7 +95,7 @@ export async function generateShortUrl(
   const body = (await response.json()) as GenerateEnvelope;
   const shortUrl = body?.data?.short_url;
 
-  if (typeof shortUrl !== "string" || shortUrl.length === 0) {
+  if (typeof shortUrl !== "string" || !isHttpUrl(shortUrl)) {
     throw new ApiError(500, [
       {
         code: "900500",

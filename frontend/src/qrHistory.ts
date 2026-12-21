@@ -1,6 +1,7 @@
 import type { QrHistoryEntry } from "./types";
 import { shortCodeFrom } from "./qr";
 import { parseQrDesign, type QrDesign } from "./qrDesign";
+import { isHttpUrl } from "./url";
 
 export const QR_HISTORY_KEY = "snip.qrHistory.v1";
 export const QR_HISTORY_MAX = 20;
@@ -17,6 +18,7 @@ export function loadQrHistory(): QrHistoryEntry[] {
         const candidate = item as QrHistoryEntry;
         return (
           typeof candidate.shortUrl === "string" &&
+          isHttpUrl(candidate.shortUrl) &&
           typeof candidate.shortCode === "string" &&
           typeof candidate.actualUrl === "string" &&
           typeof candidate.createdAt === "string"

@@ -98,8 +98,8 @@ docker compose up -d --build api web
 Want to see the interface without starting anything? There is a fully
 self-contained, static preview at
 [`docs/preview/index.html`](docs/preview/index.html). Generation, copy, the
-credentials panel, and recent links are simulated in the browser — no API, npm,
-or Docker required.
+credentials panel, recent links, and QR codes are simulated in the browser — no
+API, npm, or Docker required.
 
 - **Open locally:** double-click `docs/preview/index.html`.
 - **GitHub Pages:** the included workflow deploys the preview on pushes to
@@ -109,8 +109,9 @@ or Docker required.
   `https://htmlpreview.github.io/?https://raw.githubusercontent.com/<owner>/<repo>/main/docs/preview/index.html`.
 
 The preview mirrors the React component tree and contains a copy of
-`frontend/src/styles.css` inline, so it works offline and from any static host.
-Keep it in sync when the UI changes.
+`frontend/src/styles.css` inline, so it works from any static host. QR codes use
+`qr-code-styling` from jsDelivr, so the QR tab needs network access. Keep the
+preview in sync when the UI changes.
 
 ## Run in GitHub Codespaces
 

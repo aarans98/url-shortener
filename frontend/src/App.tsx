@@ -39,6 +39,7 @@ import {
 } from "./qrHistory";
 import { DEFAULT_QR_DESIGN, type QrDesign } from "./qrDesign";
 import type { Health, QrHistoryEntry, ShortLink } from "./types";
+import { isHttpUrl } from "./url";
 
 const RECENT_KEY = "snip.recent.v1";
 const AUTH_USER_KEY = "snip.auth.username";
@@ -127,6 +128,7 @@ function loadRecent(): ShortLink[] {
         const candidate = item as ShortLink;
         return (
           typeof candidate.shortUrl === "string" &&
+          isHttpUrl(candidate.shortUrl) &&
           typeof candidate.actualUrl === "string" &&
           typeof candidate.createdAt === "string"
         );

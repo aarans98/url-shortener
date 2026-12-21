@@ -799,6 +799,7 @@ a {
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .result-badge {
@@ -1269,12 +1270,6 @@ a {
     align-items: center;
   }
 
-  .result-top {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 7px;
-  }
-
   .auth-user {
     max-width: 80px;
   }
@@ -1549,6 +1544,7 @@ a {
   display: block;
   width: 100%;
   height: auto;
+  animation: qr-swap 0.22s ease both;
 }
 
 .qr-actions {
@@ -1573,6 +1569,155 @@ a {
   cursor: progress;
 }
 
+.generator-layout[data-mode="qr"] .result {
+  text-align: center;
+}
+
+.generator-layout[data-mode="qr"] .result-top {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.generator-layout[data-mode="qr"] .result-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.generator-layout[data-mode="qr"] .short-link {
+  font-size: clamp(0.98rem, 2.8vw, 1.1rem);
+  max-width: 100%;
+}
+
+.generator-layout[data-mode="qr"] .destination {
+  max-width: 100%;
+}
+
+.generator-layout[data-mode="qr"] .result-actions {
+  justify-content: center;
+}
+
+.generator-layout[data-mode="qr"] .qr-preview {
+  align-items: center;
+  justify-self: center;
+}
+
+.qr-design {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-softer);
+  animation: qr-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.qr-design-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.qr-design-head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.qr-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.qr-preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 650;
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.qr-preset:hover {
+  border-color: var(--neutral-btn-hover-border);
+  background: var(--surface-hover);
+}
+
+.qr-preset:active {
+  transform: scale(0.96);
+}
+
+.qr-preset-swatch {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+
+.qr-preset-swatch > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.qr-design-grid {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.qr-design-wide {
+  grid-column: 1 / -1;
+}
+
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-row input[type="text"] {
+  flex: 1 1 auto;
+}
+
+.color-row .color-swatch {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.qr-logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.qr-logo-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+}
+
 .qr-history {
   margin-top: 28px;
   padding: 20px;
@@ -1590,7 +1735,10 @@ a {
   margin-bottom: 14px;
 }
 
-.qr-history-head h2 { margin: 0; font-size: 1.05rem; }
+.qr-history-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
 
 .qr-history-list {
   list-style: none;
@@ -1612,8 +1760,14 @@ a {
 }
 
 @keyframes qr-history-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .qr-history-main {
@@ -1629,10 +1783,17 @@ a {
   color: inherit;
   cursor: pointer;
   border-radius: 10px;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
 
-.qr-history-main:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); }
-.qr-history-main:focus-visible { outline: 2px solid var(--focus, #6b8cff); outline-offset: 2px; }
+.qr-history-main:hover {
+  background: var(--hover, rgba(0, 0, 0, 0.04));
+}
+
+.qr-history-main:focus-visible {
+  outline: 2px solid var(--focus, #6b8cff);
+  outline-offset: 2px;
+}
 
 .qr-thumb {
   width: 56px;
@@ -1643,12 +1804,37 @@ a {
   flex-shrink: 0;
 }
 
-.qr-thumb svg { display: block; width: 100%; height: 100%; }
+.qr-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
-.qr-history-text { display: grid; gap: 2px; min-width: 0; }
-.qr-history-short { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qr-history-destination { color: var(--muted); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qr-history-meta { color: var(--muted); font-size: 0.8rem; }
+.qr-history-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qr-history-short {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qr-history-destination {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qr-history-meta {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
 
 .qr-history-expired {
   display: inline-block;
@@ -1660,7 +1846,11 @@ a {
   font-size: 0.75rem;
 }
 
-.qr-history-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.qr-history-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
 
 .qr-history-actions button,
 .qr-history-actions a {
@@ -1675,10 +1865,14 @@ a {
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .qr-history-actions button:hover,
-.qr-history-actions a:hover { background: var(--hover, rgba(0, 0, 0, 0.04)); color: var(--text); }
+.qr-history-actions a:hover {
+  background: var(--hover, rgba(0, 0, 0, 0.04));
+  color: var(--text);
+}
 
 @keyframes qr-in {
   from {
@@ -1691,10 +1885,82 @@ a {
   }
 }
 
+@keyframes qr-swap {
+  from {
+    opacity: 0.4;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.generator-layout[data-mode="qr"] .generator-output {
+  animation: generator-output-in 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) 0.06s both;
+}
+
+@keyframes generator-output-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (min-width: 720px) {
+  .generator-layout[data-mode="qr"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: stretch;
+  }
+
+  .generator-layout[data-mode="qr"] .generator-input {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .generator-layout[data-mode="qr"] .generator-output {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+  }
+
+  .generator-layout[data-mode="qr"] > .qr-design {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 0;
+  }
+
+  .generator-layout[data-mode="qr"] .result {
+    margin-top: 0;
+  }
+
+  .generator-layout[data-mode="qr"] .options-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .generator-layout[data-mode="qr"] .result-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .generator-layout[data-mode="qr"] .qr-slot {
+    margin-top: 0;
+  }
+
   .result-body {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+  }
+
+  .qr-design-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1708,7 +1974,6 @@ a {
     transition-duration: 0.001ms !important;
   }
 }
-
 
     /* ---------------------------------------------------------------------
        Static preview additions. Everything above this line mirrors
@@ -2039,8 +2304,93 @@ a {
         </div>
 
         <div class="tab-panel" id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
-          <div class="qr-slot" data-i18n="qrEmpty">QR code preview is coming in the next update.</div>
+        <div class="generator-layout" data-mode="qr">
+        <div class="generator-input">
+        <form class="shorten-form" id="shorten-form-qr" novalidate>
+          <div class="field-head">
+            <label for="destination-qr" data-i18n="destination">Destination URL</label>
+            <span class="field-meta">HTTP / HTTPS</span>
+          </div>
+          <div class="input-row" id="input-row-qr">
+            <span class="input-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.5 13.5l3-3"></path>
+                <path d="M7.8 11.2l-1.6 1.6a4.2 4.2 0 006 6l1.5-1.6"></path>
+                <path d="M16.2 12.8l1.6-1.6a4.2 4.2 0 00-6-6l-1.5 1.6"></path>
+              </svg>
+            </span>
+            <input
+              id="destination-qr"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="https://example.com/a/very/long/path"
+              aria-describedby="url-hint-qr url-error-qr"
+              aria-invalid="false-qr"
+            >
+            <button class="primary-button" id="submit-button-qr" type="submit">
+              <span data-i18n="submit">Shorten</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="M13 6l6 6-6 6"></path>
+              </svg>
+            </button>
+          </div>
+          <p id="url-error-qr" class="field-error" role="alert" hidden></p>
+          <p id="url-hint-qr" class="hint" data-i18n="hint">
+            Public links only. The destination is validated and the short link
+            expires in 30 days.
+          </p>
+
+          <div class="options-grid">
+            <div class="field" id="custom-code-field-qr">
+              <div class="field-head">
+                <label for="custom-code-qr" data-i18n="customCode">Custom code (optional)</label>
+                <span class="field-meta" id="custom-code-count-qr">0/64</span>
+              </div>
+              <div class="code-input">
+                <span class="code-prefix" aria-hidden="true">localhost:8080/</span>
+                <input id="custom-code-qr" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" aria-invalid="false-qr" aria-describedby="custom-code-hint-qr custom-code-error-qr">
+              </div>
+              <p id="custom-code-error-qr" class="field-error" role="alert" hidden></p>
+              <p id="custom-code-hint-qr" class="hint" data-i18n="customCodeHelp">4–64 characters. Start with a letter or digit, then use letters, digits, - or _.</p>
+            </div>
+
+            <div class="field" id="expiry-field-qr">
+              <span id="expiry-label-qr" class="field-label" data-i18n="expiry">Expiry</span>
+              <div class="choice-group" role="radiogroup" aria-labelledby="expiry-label">
+                <label class="choice"><input type="radio" name="expiry-qr" value="1"><span>1 day</span></label>
+                <label class="choice"><input type="radio" name="expiry-qr" value="7"><span>7 days</span></label>
+                <label class="choice"><input type="radio" name="expiry-qr" value="30" checked><span>30 days</span></label>
+                <label class="choice"><input type="radio" name="expiry-qr" value="custom"><span>Custom date and time</span></label>
+              </div>
+              <div class="field" id="custom-expiry-field-qr" hidden>
+                <label for="custom-expiry-qr" data-i18n="expiryCustomLabel">Expiry date and time</label>
+                <input id="custom-expiry-qr" type="datetime-local" aria-invalid="false-qr" aria-describedby="custom-expiry-hint-qr custom-expiry-error-qr">
+                <p id="custom-expiry-error-qr" class="field-error" role="alert" hidden></p>
+                <p id="custom-expiry-hint-qr" class="hint" data-i18n="expiryHelp">Must be in the future and within 30 days.</p>
+              </div>
+              <p id="expiry-summary-qr" class="expiry-summary" hidden></p>
+            </div>
+          </div>
+        </form>
+        <div class="alert" id="error-qr" role="alert" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4l8.5 15h-17L12 4z"></path>
+            <path d="M12 9v4"></path>
+            <path d="M12 16h.01"></path>
+          </svg>
+          <span id="error-text-qr"></span>
+        </div>
+        </div>
+        <div class="generator-output">
           <div id="qr-result" hidden></div>
+          <div class="qr-slot" data-i18n="qrEmpty">QR code preview is coming in the next update.</div>
+        </div>
+          <section class="qr-design" id="qr-design" aria-labelledby="qr-design-title" hidden></section>
+        </div>
           <section class="qr-history" id="qr-history" aria-label="Past QR codes" hidden>
             <div class="qr-history-head">
               <div>
@@ -2206,22 +2556,68 @@ a {
         trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M7 7l1 12h8l1-12"></path><path d="M10 11v4M14 11v4"></path></svg>'
       };
 
-      var ESCAPES = {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      };
-
-      function esc(value) {
-        return String(value).replace(/[&<>"']/g, function (character) {
-          return ESCAPES[character];
+      function el(tag, attributes, children) {
+        var node = document.createElement(tag);
+        Object.keys(attributes || {}).forEach(function (key) {
+          if (key === "text") node.textContent = attributes[key];
+          else node.setAttribute(key, attributes[key]);
         });
+        (children || []).forEach(function (child) {
+          node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+        });
+        return node;
+      }
+
+      function iconNode(markup) {
+        var holder = document.createElement("span");
+        holder.innerHTML = markup;
+        return holder.firstChild;
+      }
+
+      function codeNode(value) {
+        return el("code", { text: value });
+      }
+
+      function strongNode(value) {
+        return el("strong", { text: value });
       }
 
       var translations = {
         en: {
+          qrBlockedSubmit: "Fix the design colors before creating a new QR code.",
+          qrDesign: {
+            title: "Style",
+            reset: "Reset",
+            presetsLabel: "Presets",
+            presets: { clean: "Clean", sunset: "Sunset", night: "Night", mint: "Mint", bold: "Bold" },
+            foreground: "Dot color",
+            background: "Background",
+            colorHint: "Hex, like #0f172a",
+            dotStyle: "Dot style",
+            dotStyles: { square: "Square", rounded: "Rounded", dots: "Dots", classy: "Classy" },
+            cornerSquareStyle: "Corner square",
+            cornerSquareStyles: { square: "Square", "extra-rounded": "Rounded", dot: "Dot" },
+            cornerDotStyle: "Corner dot",
+            cornerDotStyles: { square: "Square", dot: "Dot" },
+            gradient: "Gradient",
+            gradientToggle: "Two-color gradient",
+            gradientEnd: "Second color",
+            gradientDirection: "Direction",
+            directions: { vertical: "Top to bottom", horizontal: "Left to right" },
+            logo: "Center logo",
+            logoHint: "PNG, JPEG, WebP, or GIF up to 1 MB. Stays in this browser.",
+            logoChoose: "Upload logo",
+            logoRemove: "Remove logo",
+            logoTooLarge: "This image is over 1 MB. Pick a smaller file.",
+            logoType: "Use a PNG, JPEG, WebP, or GIF image.",
+            logoFailed: "Could not read this image. Try another file.",
+            errors: {
+              hex: "Use a 6-digit hex color, like #0f172a.",
+              contrast: function (ratio) {
+                return "Contrast is " + ratio + ":1. Phone cameras need at least 4.5:1. Pick a darker dot color or a lighter background.";
+              }
+            }
+          },
           title: "Snip — URL shortener UI preview",
           description: "Static, self-contained preview of the Snip URL shortener UI. No API or build step required.",
           brandHome: "Snip home",
@@ -2280,10 +2676,10 @@ a {
           footnoteA: "Static preview: generation, copy and recent links run entirely in your browser. Start the real stack locally with ",
           footnoteB: ", or open the repository in GitHub Codespaces for a live API and working 302 redirects.",
           noscript: "This is a static UI preview. Enable JavaScript to try the simulated interactions.",
-          copiedToast: function (value) { return "Copied <code>" + esc(value) + "</code> to the clipboard."; },
-          simulatedToast: function (shortUrl) { return "Simulated response: the live API would insert the row and return <code>" + esc(shortUrl) + "</code>. <strong>No request was sent.</strong>"; },
+          copiedToast: function (value) { return ["Copied ", codeNode(value), " to the clipboard."]; },
+          simulatedToast: function (shortUrl) { return ["Simulated response: the live API would insert the row and return ", codeNode(shortUrl), ". ", strongNode("No request was sent.")]; },
           clearedToast: "Recent links cleared. This only affects the preview.",
-          previewToast: function (destination) { return "Static preview: the live API returns <strong>302</strong> to <code>" + esc(destination) + "</code>."; },
+          previewToast: function (destination) { return ["Static preview: the live API returns ", strongNode("302"), " to ", codeNode(destination), "."]; },
           ariaCopy: function (url) { return "Copy " + url; },
           ariaOpen: function (url) { return "Open " + url; },
           ariaRemove: function (url) { return "Remove " + url; },
@@ -2304,6 +2700,40 @@ a {
           expiryTooLate: "Expiry can be at most 30 days from now."
         },
         id: {
+          qrBlockedSubmit: "Perbaiki warna desain sebelum membuat kode QR baru.",
+          qrDesign: {
+            title: "Gaya",
+            reset: "Atur ulang",
+            presetsLabel: "Preset",
+            presets: { clean: "Bersih", sunset: "Senja", night: "Malam", mint: "Mint", bold: "Tebal" },
+            foreground: "Warna titik",
+            background: "Warna latar",
+            colorHint: "Hex, misalnya #0f172a",
+            dotStyle: "Gaya titik",
+            dotStyles: { square: "Kotak", rounded: "Membulat", dots: "Bulat", classy: "Elegan" },
+            cornerSquareStyle: "Sudut luar",
+            cornerSquareStyles: { square: "Kotak", "extra-rounded": "Membulat", dot: "Bulat" },
+            cornerDotStyle: "Titik sudut",
+            cornerDotStyles: { square: "Kotak", dot: "Bulat" },
+            gradient: "Gradasi",
+            gradientToggle: "Gradasi dua warna",
+            gradientEnd: "Warna kedua",
+            gradientDirection: "Arah",
+            directions: { vertical: "Atas ke bawah", horizontal: "Kiri ke kanan" },
+            logo: "Logo di tengah",
+            logoHint: "PNG, JPEG, WebP, atau GIF maksimal 1 MB. Tetap tersimpan di browser ini.",
+            logoChoose: "Unggah logo",
+            logoRemove: "Hapus logo",
+            logoTooLarge: "Gambar lebih dari 1 MB. Pilih file yang lebih kecil.",
+            logoType: "Gunakan gambar PNG, JPEG, WebP, atau GIF.",
+            logoFailed: "Gambar tidak bisa dibaca. Coba file lain.",
+            errors: {
+              hex: "Gunakan warna hex 6 digit, misalnya #0f172a.",
+              contrast: function (ratio) {
+                return "Kontras " + ratio + ":1. Kamera ponsel butuh minimal 4,5:1. Pilih warna titik yang lebih gelap atau latar yang lebih terang.";
+              }
+            }
+          },
           title: "Snip — Pratinjau UI pemendek URL",
           description: "Pratinjau statis dan mandiri untuk UI pemendek URL Snip. Tanpa API atau langkah build.",
           brandHome: "Beranda Snip",
@@ -2362,10 +2792,10 @@ a {
           footnoteA: "Pratinjau statis: pembuatan, penyalinan, dan tautan terbaru berjalan sepenuhnya di browser Anda. Jalankan stack asli secara lokal dengan ",
           footnoteB: ", atau buka repositori di GitHub Codespaces untuk API langsung dan pengalihan 302 yang berfungsi.",
           noscript: "Ini adalah pratinjau UI statis. Aktifkan JavaScript untuk mencoba interaksi simulasi.",
-          copiedToast: function (value) { return "Tersalin <code>" + esc(value) + "</code> ke clipboard."; },
-          simulatedToast: function (shortUrl) { return "Respons simulasi: API asli akan menyimpan baris dan mengembalikan <code>" + esc(shortUrl) + "</code>. <strong>Tidak ada permintaan yang dikirim.</strong>"; },
+          copiedToast: function (value) { return ["Tersalin ", codeNode(value), " ke clipboard."]; },
+          simulatedToast: function (shortUrl) { return ["Respons simulasi: API asli akan menyimpan baris dan mengembalikan ", codeNode(shortUrl), ". ", strongNode("Tidak ada permintaan yang dikirim.")]; },
           clearedToast: "Tautan terbaru dihapus. Ini hanya memengaruhi pratinjau.",
-          previewToast: function (destination) { return "Pratinjau statis: API asli mengembalikan <strong>302</strong> ke <code>" + esc(destination) + "</code>."; },
+          previewToast: function (destination) { return ["Pratinjau statis: API asli mengembalikan ", strongNode("302"), " ke ", codeNode(destination), "."]; },
           ariaCopy: function (url) { return "Salin " + url; },
           ariaOpen: function (url) { return "Buka " + url; },
           ariaRemove: function (url) { return "Hapus " + url; },
@@ -2490,6 +2920,104 @@ a {
         }).join("");
       }
 
+      var HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
+      var MIN_CONTRAST_RATIO = 4.5;
+      var LOGO_MAX_BYTES = 1024 * 1024;
+      var LOGO_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+      var DEFAULT_GRADIENT_END = "#7c3aed";
+      var QR_DESIGN_DEFAULT = {
+        foreground: "#0f172a",
+        background: "#ffffff",
+        dotStyle: "square",
+        cornerSquareStyle: "square",
+        cornerDotStyle: "square",
+        gradient: null,
+        logo: null
+      };
+      var QR_PRESETS = {
+        clean: QR_DESIGN_DEFAULT,
+        sunset: {
+          foreground: "#7c2d12",
+          background: "#fff7ed",
+          dotStyle: "rounded",
+          cornerSquareStyle: "extra-rounded",
+          cornerDotStyle: "dot",
+          gradient: { end: "#be185d", direction: "vertical" },
+          logo: null
+        },
+        night: {
+          foreground: "#1e1b4b",
+          background: "#e0e7ff",
+          dotStyle: "classy",
+          cornerSquareStyle: "extra-rounded",
+          cornerDotStyle: "square",
+          gradient: null,
+          logo: null
+        },
+        mint: {
+          foreground: "#064e3b",
+          background: "#ecfdf5",
+          dotStyle: "dots",
+          cornerSquareStyle: "extra-rounded",
+          cornerDotStyle: "dot",
+          gradient: null,
+          logo: null
+        },
+        bold: {
+          foreground: "#111827",
+          background: "#fde047",
+          dotStyle: "square",
+          cornerSquareStyle: "square",
+          cornerDotStyle: "square",
+          gradient: { end: "#1d4ed8", direction: "horizontal" },
+          logo: null
+        }
+      };
+      var QR_PRESET_IDS = ["clean", "sunset", "night", "mint", "bold"];
+      var QR_DOT_STYLES = ["square", "rounded", "dots", "classy"];
+      var QR_CORNER_SQUARE_STYLES = ["square", "extra-rounded", "dot"];
+      var QR_CORNER_DOT_STYLES = ["square", "dot"];
+      var QR_DIRECTIONS = ["vertical", "horizontal"];
+
+      function cloneDesign(design) {
+        return JSON.parse(JSON.stringify(design));
+      }
+
+      function hexLuminance(hex) {
+        function channel(value) {
+          var scaled = value / 255;
+          return scaled <= 0.03928 ? scaled / 12.92 : Math.pow((scaled + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * channel(parseInt(hex.slice(1, 3), 16)) +
+          0.7152 * channel(parseInt(hex.slice(3, 5), 16)) +
+          0.0722 * channel(parseInt(hex.slice(5, 7), 16));
+      }
+
+      function contrastRatio(first, second) {
+        var a = hexLuminance(first);
+        var b = hexLuminance(second);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      }
+
+      function checkQrDesign(design) {
+        var errors = {};
+        if (!HEX_PATTERN.test(design.foreground)) errors.foreground = true;
+        if (!HEX_PATTERN.test(design.background)) errors.background = true;
+        if (design.gradient && !HEX_PATTERN.test(design.gradient.end)) errors.gradientEnd = true;
+        if (errors.foreground || errors.background || errors.gradientEnd) return errors;
+        var colors = [design.foreground];
+        if (design.gradient) colors.push(design.gradient.end);
+        var lowest = Math.min.apply(null, colors.map(function (color) {
+          return contrastRatio(color, design.background);
+        }));
+        if (lowest < MIN_CONTRAST_RATIO) errors.contrast = lowest;
+        return errors;
+      }
+
+      function isQrDesignBlocked(design) {
+        return Object.keys(checkQrDesign(design)).length > 0;
+      }
+
       var firstLink = {
         shortUrl: API_BASE + "/K7mPq2",
         actualUrl: "https://example.com/a/very/long/path?utm_source=preview",
@@ -2528,6 +3056,11 @@ a {
             expiresAt: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
           }
         ],
+        qrResult: null,
+        qrDesign: cloneDesign(QR_DESIGN_DEFAULT),
+        qrExpiryChoice: DEFAULT_EXPIRY,
+        qrErrorKey: null,
+        qrFieldErrors: { url: null, customCode: null, expiry: null },
         copiedUrl: null,
         errorKey: null,
         expiryChoice: DEFAULT_EXPIRY,
@@ -2583,21 +3116,37 @@ a {
 
       var qrBusy = false;
 
-      function buildQr(data, size) {
-        return new window.QRCodeStyling({
+      function buildQr(data, size, design) {
+        var d = design || QR_DESIGN_DEFAULT;
+        var gradient = d.gradient ? {
+          type: "linear",
+          rotation: d.gradient.direction === "vertical" ? Math.PI / 2 : 0,
+          colorStops: [
+            { offset: 0, color: d.foreground },
+            { offset: 1, color: d.gradient.end }
+          ]
+        } : undefined;
+        var options = {
           type: "svg",
           data: data,
           width: size,
           height: size,
           margin: Math.round(24 * size / 200),
-          qrOptions: { errorCorrectionLevel: "M" },
-          dotsOptions: { type: "square", color: "#0f172a" },
-          backgroundOptions: { color: "#ffffff" }
-        });
+          qrOptions: { errorCorrectionLevel: d.logo ? "H" : "M" },
+          dotsOptions: { type: d.dotStyle, color: d.foreground, gradient: gradient },
+          cornersSquareOptions: { type: d.cornerSquareStyle, color: d.foreground, gradient: gradient },
+          cornersDotOptions: { type: d.cornerDotStyle, color: d.foreground, gradient: gradient },
+          backgroundOptions: { color: d.background }
+        };
+        if (d.logo) {
+          options.image = d.logo;
+          options.imageOptions = { hideBackgroundDots: true, imageSize: 0.2, margin: 4 };
+        }
+        return new window.QRCodeStyling(options);
       }
 
-      async function renderQrBlob(shortUrl, format) {
-        var blob = await buildQr(shortUrl, 1024).getRawData(format);
+      async function renderQrBlob(shortUrl, format, design) {
+        var blob = await buildQr(shortUrl, 1024, design).getRawData(format);
         if (!(blob instanceof Blob)) throw new Error("QR export returned no data");
         return blob;
       }
@@ -2611,11 +3160,11 @@ a {
         URL.revokeObjectURL(url);
       }
 
-      async function saveQrFile(shortUrl, format) {
+      async function saveQrFile(shortUrl, format, design) {
         var suggestedName = "qr-" + shortUrl.split("/").filter(Boolean).pop() + "." + format;
         var picker = window.showSaveFilePicker;
         if (!picker) {
-          downloadBlob(await renderQrBlob(shortUrl, format), suggestedName);
+          downloadBlob(await renderQrBlob(shortUrl, format, design), suggestedName);
           return true;
         }
         var handle;
@@ -2631,7 +3180,7 @@ a {
           if (error.name === "AbortError") return false;
           throw error;
         }
-        var blob = await renderQrBlob(shortUrl, format);
+        var blob = await renderQrBlob(shortUrl, format, design);
         var writable = await handle.createWritable();
         await writable.write(blob);
         await writable.close();
@@ -2652,7 +3201,7 @@ a {
             label.textContent = t.preparing;
             errorElement.hidden = true;
             try {
-              await saveQrFile(link.shortUrl, button.getAttribute("data-qr-format"));
+              await saveQrFile(link.shortUrl, button.getAttribute("data-qr-format"), state.qrDesign);
             } catch (error) {
               errorElement.hidden = false;
             } finally {
@@ -2664,109 +3213,372 @@ a {
         });
       }
 
+      function drawQr() {
+        var link = state.qrResult;
+        var canvas = qrResultElement.querySelector(".qr-canvas");
+        if (!link || !canvas) return;
+        canvas.replaceChildren();
+        try {
+          buildQr(link.shortUrl, 200, state.qrDesign).append(canvas);
+        } catch (error) {
+          canvas.replaceChildren(el("p", { class: "field-error", role: "alert", text: text().qrFailed }));
+        }
+      }
+
       function renderQr() {
-        var link = state.result;
+        var link = state.qrResult;
         qrSlotElement.hidden = !!link;
+        qrDesignElement.hidden = !link;
         qrResultElement.hidden = !link;
         if (!link) {
-          qrResultElement.innerHTML = "";
+          qrResultElement.replaceChildren();
           return;
         }
 
         var t = text();
-        qrResultElement.innerHTML =
-          '<div class="result">' +
-            '<div class="result-body">' +
-              '<div class="result-text">' +
-                '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
-                '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
-              "</div>" +
-              '<div class="qr-preview">' +
-                '<div class="qr-canvas" role="img" aria-label="' + esc(t.qrLabel(link.shortUrl)) + '"></div>' +
-                '<div class="qr-actions">' +
-                  '<button class="secondary-button" type="button" data-qr-format="png"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="qr-label">' + esc(t.downloadPng) + "</span></button>" +
-                  '<button class="secondary-button" type="button" data-qr-format="svg"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg><span class="qr-label">' + esc(t.downloadSvg) + "</span></button>" +
-                "</div>" +
-                '<p class="field-error qr-download-error" role="alert" hidden>' + esc(t.downloadFailed) + "</p>" +
-              "</div>" +
-            "</div>" +
-          "</div>";
+        var downloadIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>';
+        qrResultElement.replaceChildren(
+          el("div", { class: "result" }, [
+            el("div", { class: "result-body" }, [
+              el("div", { class: "result-text" }, [
+                el("a", { class: "short-link", href: "#", "data-preview-link": "", "data-destination": link.actualUrl, text: link.shortUrl }),
+                el("p", { class: "destination", title: link.actualUrl, text: link.actualUrl }),
+              ]),
+              el("div", { class: "qr-preview" }, [
+                el("div", { class: "qr-canvas", role: "img", "aria-label": t.qrLabel(link.shortUrl) }),
+                el("div", { class: "qr-actions" }, [
+                  el("button", { class: "secondary-button", type: "button", "data-qr-format": "png" }, [
+                    iconNode(downloadIcon),
+                    el("span", { class: "qr-label", text: t.downloadPng }),
+                  ]),
+                  el("button", { class: "secondary-button", type: "button", "data-qr-format": "svg" }, [
+                    iconNode(downloadIcon),
+                    el("span", { class: "qr-label", text: t.downloadSvg }),
+                  ]),
+                ]),
+                el("p", { class: "field-error qr-download-error", role: "alert", hidden: "", text: t.downloadFailed }),
+              ]),
+            ]),
+          ]),
+        );
 
-        var canvas = qrResultElement.querySelector(".qr-canvas");
-        try {
-          buildQr(link.shortUrl, 200).append(canvas);
-          bindQrActions(qrResultElement, link);
-        } catch (error) {
-          qrResultElement.querySelector(".qr-preview").innerHTML = '<p class="field-error" role="alert">' + esc(t.qrFailed) + "</p>";
+        drawQr();
+        bindQrActions(qrResultElement, link);
+      }
+
+      function choiceGroup(name, attribute, label, options, labels) {
+        return el("div", { class: "field" }, [
+          el("span", { class: "field-label", id: name + "-label", text: label }),
+          el("div", { class: "choice-group", role: "radiogroup", "aria-labelledby": name + "-label" },
+            options.map(function (option) {
+              return el("label", { class: "choice" }, [
+                el("input", { type: "radio", name: name, value: option, "data-qr-choice": attribute }),
+                el("span", { text: labels[option] }),
+              ]);
+            })),
+        ]);
+      }
+
+      function colorField(key, label, hint, id) {
+        return el("div", { class: "field" }, [
+          el("div", { class: "field-head" }, [
+            el("label", { for: id, text: label }),
+            el("span", { class: "field-meta", text: hint }),
+          ]),
+          el("div", { class: "color-row" }, [
+            el("input", { class: "color-swatch", type: "color", "aria-label": label, "data-qr-swatch": key }),
+            el("input", { id: id, type: "text", spellcheck: "false", autocomplete: "off", "data-qr-field": key }),
+          ]),
+          el("p", { class: "field-error", role: "alert", "data-qr-error": key, hidden: "" }),
+        ]);
+      }
+
+      function renderQrDesign() {
+        var t = text().qrDesign;
+        var presets = QR_PRESET_IDS.map(function (id) {
+          var preset = QR_PRESETS[id];
+          return el("button", { class: "qr-preset", type: "button", "data-qr-preset": id }, [
+            el("span", { class: "qr-preset-swatch", "aria-hidden": "true", style: "background:" + preset.background }, [
+              el("span", { style: "background:" + preset.foreground }),
+            ]),
+            t.presets[id],
+          ]);
+        });
+        var presetDirections = QR_DIRECTIONS.reduce(function (map, value) { map[value] = t.directions[value]; return map; }, {});
+
+        qrDesignElement.replaceChildren(
+          el("div", { class: "qr-design-head" }, [
+            el("h2", { id: "qr-design-title", text: t.title }),
+            el("button", { class: "ghost-button", type: "button", "data-qr-reset": "", text: t.reset }),
+          ]),
+          el("div", { class: "qr-presets", role: "group", "aria-label": t.presetsLabel }, presets),
+          el("div", { class: "qr-design-grid" }, [
+            colorField("foreground", t.foreground, t.colorHint, "qr-foreground"),
+            colorField("background", t.background, t.colorHint, "qr-background"),
+            el("p", { class: "field-error qr-design-wide", role: "alert", "data-qr-contrast": "", hidden: "" }),
+            choiceGroup("qr-dot-style", "dotStyle", t.dotStyle, QR_DOT_STYLES, t.dotStyles),
+            choiceGroup("qr-corner-square", "cornerSquareStyle", t.cornerSquareStyle, QR_CORNER_SQUARE_STYLES, t.cornerSquareStyles),
+            choiceGroup("qr-corner-dot", "cornerDotStyle", t.cornerDotStyle, QR_CORNER_DOT_STYLES, t.cornerDotStyles),
+            el("div", { class: "field qr-design-wide" }, [
+              el("span", { class: "field-label", text: t.gradient }),
+              el("div", { class: "choice-group" }, [
+                el("label", { class: "choice" }, [
+                  el("input", { type: "checkbox", "data-qr-gradient-toggle": "" }),
+                  el("span", { text: t.gradientToggle }),
+                ]),
+              ]),
+              el("div", { "data-qr-gradient-body": "", hidden: "" }, [
+                el("div", { class: "color-row" }, [
+                  el("input", { class: "color-swatch", type: "color", "aria-label": t.gradientEnd, "data-qr-swatch": "gradientEnd" }),
+                  el("input", { type: "text", "aria-label": t.gradientEnd, spellcheck: "false", autocomplete: "off", "data-qr-field": "gradientEnd" }),
+                ]),
+                el("p", { class: "field-error", role: "alert", "data-qr-error": "gradientEnd", hidden: "" }),
+                choiceGroup("qr-gradient-direction", "direction", t.gradientDirection, QR_DIRECTIONS, presetDirections),
+              ]),
+            ]),
+            el("div", { class: "field qr-design-wide" }, [
+              el("span", { class: "field-label", text: t.logo }),
+              el("p", { class: "hint", text: t.logoHint }),
+              el("div", { class: "qr-logo-row" }, [
+                el("img", { class: "qr-logo-thumb", src: "", alt: "", "data-qr-logo-thumb": "", hidden: "" }),
+                el("button", { class: "secondary-button", type: "button", "data-qr-logo-choose": "", text: t.logoChoose }),
+                el("button", { class: "ghost-button", type: "button", "data-qr-logo-remove": "", hidden: "", text: t.logoRemove }),
+                el("input", { type: "file", accept: LOGO_TYPES.join(","), hidden: "", "data-qr-logo-input": "" }),
+              ]),
+              el("p", { class: "field-error", role: "alert", "data-qr-logo-error": "", hidden: "" }),
+            ]),
+          ]),
+        );
+        syncQrDesign();
+      }
+
+      function syncQrDesign() {
+        var design = state.qrDesign;
+        var errors = checkQrDesign(design);
+        var t = text().qrDesign;
+        var gradient = design.gradient;
+
+        function q(selector) { return qrDesignElement.querySelector(selector); }
+        function qAll(selector) { return qrDesignElement.querySelectorAll(selector); }
+        function setValue(element, value) {
+          if (element.value !== value) element.value = value;
+        }
+        function validColor(value) {
+          return HEX_PATTERN.test(value) ? value : "#000000";
+        }
+
+        ["foreground", "background"].forEach(function (key) {
+          var field = q('[data-qr-field="' + key + '"]');
+          setValue(field, design[key]);
+          field.setAttribute("aria-invalid", String(Boolean(errors[key])));
+          setValue(q('[data-qr-swatch="' + key + '"]'), validColor(design[key]));
+          q('[data-qr-error="' + key + '"]').hidden = !errors[key];
+        });
+
+        q("[data-qr-gradient-toggle]").checked = Boolean(gradient);
+        q("[data-qr-gradient-body]").hidden = !gradient;
+        if (gradient) {
+          var endField = q('[data-qr-field="gradientEnd"]');
+          setValue(endField, gradient.end);
+          endField.setAttribute("aria-invalid", String(Boolean(errors.gradientEnd)));
+          setValue(q('[data-qr-swatch="gradientEnd"]'), validColor(gradient.end));
+        }
+        q('[data-qr-error="gradientEnd"]').hidden = !(gradient && errors.gradientEnd);
+
+        qAll("[data-qr-choice]").forEach(function (radio) {
+          var key = radio.getAttribute("data-qr-choice");
+          var current = key === "direction" ? (gradient ? gradient.direction : null) : design[key];
+          radio.checked = radio.value === current;
+        });
+
+        var contrast = q("[data-qr-contrast]");
+        contrast.hidden = errors.contrast === undefined;
+        contrast.textContent = errors.contrast === undefined
+          ? ""
+          : t.errors.contrast(errors.contrast.toFixed(2));
+
+        var thumb = q("[data-qr-logo-thumb]");
+        thumb.hidden = !design.logo;
+        if (design.logo && thumb.getAttribute("src") !== design.logo) thumb.setAttribute("src", design.logo);
+        q("[data-qr-logo-remove]").hidden = !design.logo;
+      }
+
+      function updateQrDesign() {
+        syncQrDesign();
+        drawQr();
+      }
+
+      function setQrDesignColor(field, value) {
+        if (field === "gradientEnd") {
+          if (state.qrDesign.gradient) state.qrDesign.gradient.end = value;
+        } else {
+          state.qrDesign[field] = value;
         }
       }
 
+      function setQrLogoError(message) {
+        var element = qrDesignElement.querySelector("[data-qr-logo-error]");
+        element.textContent = message;
+        element.hidden = !message;
+      }
+
+      function readQrLogo(input) {
+        var file = input.files && input.files[0];
+        input.value = "";
+        if (!file) return;
+        var t = text().qrDesign;
+        if (LOGO_TYPES.indexOf(file.type) === -1) {
+          setQrLogoError(t.logoType);
+          return;
+        }
+        if (file.size > LOGO_MAX_BYTES) {
+          setQrLogoError(t.logoTooLarge);
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          setQrLogoError("");
+          state.qrDesign.logo = String(reader.result);
+          updateQrDesign();
+        };
+        reader.onerror = function () { setQrLogoError(t.logoFailed); };
+        reader.readAsDataURL(file);
+      }
+
+      function setQrFieldError(name, key) {
+        state.qrFieldErrors[name] = key;
+        qrFieldMessages[name].textContent = key ? text()[key] : "";
+        qrFieldMessages[name].hidden = !key;
+        qrFieldControls[name].setAttribute("aria-invalid", String(Boolean(key)));
+        if (name === "url") {
+          qrInputRow.classList.toggle("input-row-error", Boolean(key));
+        } else {
+          qrFieldWrappers[name].classList.toggle("field-invalid", Boolean(key));
+        }
+      }
+
+      function showQrError(key) {
+        state.qrErrorKey = key;
+        qrErrorText.textContent = text()[key];
+        qrErrorBox.hidden = false;
+      }
+
+      function clearQrError() {
+        state.qrErrorKey = null;
+        qrErrorText.textContent = "";
+        qrErrorBox.hidden = true;
+      }
+
+      function renderQrCodeCount() {
+        qrCustomCodeCount.textContent = text().customCodeCount(qrCustomCode.value.trim().length);
+      }
+
+      function renderQrExpiry() {
+        var t = text();
+        var isCustom = state.qrExpiryChoice === "custom";
+        qrCustomExpiryField.hidden = !isCustom;
+        if (isCustom) {
+          var now = new Date();
+          qrCustomExpiry.min = toLocalInputValue(now);
+          qrCustomExpiry.max = toLocalInputValue(new Date(now.getTime() + MAX_EXPIRY_DAYS * DAY_MS));
+        }
+        qrExpiryRadios.forEach(function (radio) {
+          radio.checked = radio.value === state.qrExpiryChoice;
+          radio.nextElementSibling.textContent = radio.value === "custom" ? t.expiryCustom : t.ttl(Number(radio.value));
+        });
+        var effective = expiryFromChoice(state.qrExpiryChoice, qrCustomExpiry.value, new Date());
+        if (isNaN(effective.getTime())) {
+          qrExpirySummary.hidden = true;
+          qrExpirySummary.textContent = "";
+        } else {
+          qrExpirySummary.hidden = false;
+          qrExpirySummary.textContent = t.expirySummary(formatExpiry(effective));
+        }
+      }
+
+      function renderQrLoading(loading) {
+        var t = text();
+        qrSubmit.disabled = loading;
+        qrSubmit.replaceChildren(...submitLabel(loading, loading ? t.shortening : t.submit));
+      }
+
+      function addQrHistory(link, design) {
+        state.qrHistory = [{
+          shortUrl: link.shortUrl,
+          shortCode: link.shortUrl.split("/").filter(Boolean).pop(),
+          actualUrl: link.actualUrl,
+          createdAt: link.createdAt,
+          expiresAt: link.expiresAt,
+          design: cloneDesign(design)
+        }].concat(state.qrHistory.filter(function (entry) {
+          return entry.shortUrl !== link.shortUrl;
+        })).slice(0, 20);
+        renderQrHistory();
+      }
+
       function renderResult() {
-        renderQr();
         var link = state.result;
         if (!link) {
           resultElement.hidden = true;
-          resultElement.innerHTML = "";
+          resultElement.replaceChildren();
           return;
         }
 
         var t = text();
         var copied = state.copiedUrl === link.shortUrl;
         resultElement.hidden = false;
-        resultElement.innerHTML =
-          '<div class="result">' +
-            '<div class="result-top">' +
-              '<span class="result-badge">' + icons.check + " " + esc(t.linkReady) + "</span>" +
-              '<span class="result-expiry">' + icons.clock + " " + esc(t.expires(formatExpiry(linkExpiry(link)))) + "</span>" +
-            "</div>" +
-            '<a class="short-link" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' + esc(link.shortUrl) + "</a>" +
-            '<p class="destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</p>" +
-            '<div class="result-actions">' +
-              '<button class="secondary-button" type="button" data-copy="' + esc(link.shortUrl) + '">' +
-                (copied ? icons.check : icons.copy) +
-                esc(copied ? t.copied : t.copy) +
-              "</button>" +
-              '<a class="ghost-button" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' +
-                esc(t.open) + " " + icons.external +
-              "</a>" +
-            "</div>" +
-          "</div>";
+        resultElement.replaceChildren(
+          el("div", { class: "result" }, [
+            el("div", { class: "result-top" }, [
+              el("span", { class: "result-badge" }, [iconNode(icons.check), " " + t.linkReady]),
+              el("span", { class: "result-expiry" }, [iconNode(icons.clock), " " + t.expires(formatExpiry(linkExpiry(link)))]),
+            ]),
+            el("a", { class: "short-link", href: "#", "data-preview-link": "", "data-destination": link.actualUrl, text: link.shortUrl }),
+            el("p", { class: "destination", title: link.actualUrl, text: link.actualUrl }),
+            el("div", { class: "result-actions" }, [
+              el("button", { class: "secondary-button", type: "button", "data-copy": link.shortUrl }, [
+                iconNode(copied ? icons.check : icons.copy),
+                copied ? t.copied : t.copy,
+              ]),
+              el("a", { class: "ghost-button", href: "#", "data-preview-link": "", "data-destination": link.actualUrl }, [
+                t.open + " ",
+                iconNode(icons.external),
+              ]),
+            ]),
+          ]),
+        );
       }
 
       function renderRecent() {
         if (state.recent.length === 0) {
           recentElement.hidden = true;
-          recentList.innerHTML = "";
+          recentList.replaceChildren();
           return;
         }
 
         var t = text();
         recentElement.hidden = false;
-        recentList.innerHTML = state.recent.map(function (link) {
+        recentList.replaceChildren(...state.recent.map(function (link) {
           var copied = state.copiedUrl === link.shortUrl;
-          return (
-            '<li class="recent-row">' +
-              '<div class="recent-main">' +
-                '<a class="recent-short" href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '">' +
-                  esc(link.shortUrl.replace(/^https?:\/\//, "")) +
-                "</a>" +
-                '<span class="recent-destination" title="' + esc(link.actualUrl) + '">' + esc(link.actualUrl) + "</span>" +
-                '<span class="recent-expiry">' + esc(t.expires(formatExpiry(linkExpiry(link)))) + "</span>" +
-              "</div>" +
-              '<div class="recent-actions">' +
-                '<button type="button" data-copy="' + esc(link.shortUrl) + '" aria-label="' + esc(t.ariaCopy(link.shortUrl)) + '">' +
-                  (copied ? icons.checkSmall : icons.copySmall) +
-                "</button>" +
-                '<a href="#" data-preview-link data-destination="' + esc(link.actualUrl) + '" aria-label="' + esc(t.ariaOpen(link.shortUrl)) + '">' +
-                  icons.external +
-                "</a>" +
-                '<button type="button" data-remove="' + esc(link.shortUrl) + '" aria-label="' + esc(t.ariaRemove(link.shortUrl)) + '">' +
-                  icons.trash +
-                "</button>" +
-              "</div>" +
-            "</li>"
-          );
-        }).join("");
+          return el("li", { class: "recent-row" }, [
+            el("div", { class: "recent-main" }, [
+              el("a", { class: "recent-short", href: "#", "data-preview-link": "", "data-destination": link.actualUrl, text: link.shortUrl.replace(/^https?:\/\//, "") }),
+              el("span", { class: "recent-destination", title: link.actualUrl, text: link.actualUrl }),
+              el("span", { class: "recent-expiry", text: t.expires(formatExpiry(linkExpiry(link))) }),
+            ]),
+            el("div", { class: "recent-actions" }, [
+              el("button", { type: "button", "data-copy": link.shortUrl, "aria-label": t.ariaCopy(link.shortUrl) }, [
+                iconNode(copied ? icons.checkSmall : icons.copySmall),
+              ]),
+              el("a", { href: "#", "data-preview-link": "", "data-destination": link.actualUrl, "aria-label": t.ariaOpen(link.shortUrl) }, [
+                iconNode(icons.external),
+              ]),
+              el("button", { type: "button", "data-remove": link.shortUrl, "aria-label": t.ariaRemove(link.shortUrl) }, [
+                iconNode(icons.trash),
+              ]),
+            ]),
+          ]);
+        }));
       }
 
       var qrHistoryElement = document.getElementById("qr-history");
@@ -2783,44 +3595,44 @@ a {
         if (!qrHistoryElement) return;
         if (!state.qrHistory || state.qrHistory.length === 0) {
           qrHistoryElement.hidden = true;
-          qrHistoryList.innerHTML = "";
+          qrHistoryList.replaceChildren();
           return;
         }
         var t = text();
         qrHistoryElement.hidden = false;
-        qrHistoryList.innerHTML = state.qrHistory.map(function (entry) {
+        qrHistoryList.replaceChildren(...state.qrHistory.map(function (entry) {
           var copied = state.copiedUrl === entry.shortUrl;
           var expired = isHistoryExpired(entry);
-          var metaHtml = expired
-            ? '<span class="qr-history-expired">' + esc(t.qrHistoryExpired) + "</span>"
-            : esc(t.expires(formatExpiry(linkExpiry(entry))));
-          return (
-            '<li class="qr-history-row">' +
-              '<button class="qr-history-main" type="button" data-qr-reopen="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.qrHistoryReopen(entry.shortUrl)) + '">' +
-                '<span class="qr-thumb" data-qr-thumb="' + esc(entry.shortUrl) + '" role="img" aria-label="' + esc(t.qrLabel(entry.shortUrl)) + '"></span>' +
-                '<span class="qr-history-text">' +
-                  '<span class="qr-history-short">' + esc(entry.shortUrl.replace(/^https?:\/\//, "")) + "</span>" +
-                  '<span class="qr-history-destination" title="' + esc(entry.actualUrl) + '">' + esc(entry.actualUrl) + "</span>" +
-                  '<span class="qr-history-meta">' + metaHtml + "</span>" +
-                "</span>" +
-              "</button>" +
-              '<div class="qr-history-actions">' +
-                '<button type="button" data-copy="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.ariaCopy(entry.shortUrl)) + '">' +
-                  (copied ? icons.checkSmall : icons.copySmall) +
-                "</button>" +
-                '<a href="#" data-preview-link data-destination="' + esc(entry.actualUrl) + '" aria-label="' + esc(t.ariaOpen(entry.shortUrl)) + '">' +
-                  icons.external +
-                "</a>" +
-                '<button type="button" data-qr-history-remove="' + esc(entry.shortUrl) + '" aria-label="' + esc(t.qrHistoryRemove(entry.shortUrl)) + '">' +
-                  icons.trash +
-                "</button>" +
-              "</div>" +
-            "</li>"
-          );
-        }).join("");
+          var meta = expired
+            ? el("span", { class: "qr-history-expired", text: t.qrHistoryExpired })
+            : t.expires(formatExpiry(linkExpiry(entry)));
+          return el("li", { class: "qr-history-row" }, [
+            el("button", { class: "qr-history-main", type: "button", "data-qr-reopen": entry.shortUrl, "aria-label": t.qrHistoryReopen(entry.shortUrl) }, [
+              el("span", { class: "qr-thumb", "data-qr-thumb": entry.shortUrl, role: "img", "aria-label": t.qrLabel(entry.shortUrl) }),
+              el("span", { class: "qr-history-text" }, [
+                el("span", { class: "qr-history-short", text: entry.shortUrl.replace(/^https?:\/\//, "") }),
+                el("span", { class: "qr-history-destination", title: entry.actualUrl, text: entry.actualUrl }),
+                el("span", { class: "qr-history-meta" }, [meta]),
+              ]),
+            ]),
+            el("div", { class: "qr-history-actions" }, [
+              el("button", { type: "button", "data-copy": entry.shortUrl, "aria-label": t.ariaCopy(entry.shortUrl) }, [
+                iconNode(copied ? icons.checkSmall : icons.copySmall),
+              ]),
+              el("a", { href: "#", "data-preview-link": "", "data-destination": entry.actualUrl, "aria-label": t.ariaOpen(entry.shortUrl) }, [
+                iconNode(icons.external),
+              ]),
+              el("button", { type: "button", "data-qr-history-remove": entry.shortUrl, "aria-label": t.qrHistoryRemove(entry.shortUrl) }, [
+                iconNode(icons.trash),
+              ]),
+            ]),
+          ]);
+        }));
         qrHistoryList.querySelectorAll("[data-qr-thumb]").forEach(function (node) {
           try {
-            buildQr(node.getAttribute("data-qr-thumb"), 56).append(node);
+            var thumbUrl = node.getAttribute("data-qr-thumb");
+            var thumbEntry = state.qrHistory.find(function (item) { return item.shortUrl === thumbUrl; });
+            buildQr(thumbUrl, 56, thumbEntry && thumbEntry.design).append(node);
           } catch (error) {
             // Silent: a missing thumbnail still leaves the row usable.
           }
@@ -2834,9 +3646,10 @@ a {
             var shortUrl = reopen.getAttribute("data-qr-reopen");
             var entry = state.qrHistory.find(function (item) { return item.shortUrl === shortUrl; });
             if (entry) {
-              state.result = { shortUrl: entry.shortUrl, actualUrl: entry.actualUrl, createdAt: entry.createdAt, expiresAt: entry.expiresAt };
-              chooseMode("qr", false);
-              renderResult();
+              state.qrResult = { shortUrl: entry.shortUrl, actualUrl: entry.actualUrl, createdAt: entry.createdAt, expiresAt: entry.expiresAt };
+              state.qrDesign = cloneDesign(entry.design || QR_DESIGN_DEFAULT);
+              renderQr();
+              syncQrDesign();
             }
             return;
           }
@@ -2861,9 +3674,7 @@ a {
       function renderLoading(loading) {
         var t = text();
         submitButton.disabled = loading;
-        submitButton.innerHTML = loading
-          ? '<span class="spinner" aria-hidden="true"></span> ' + esc(t.shortening)
-          : esc(t.submit) + " " + icons.arrow;
+        submitButton.replaceChildren(...submitLabel(loading, loading ? t.shortening : t.submit));
       }
 
       function showError(key) {
@@ -2965,8 +3776,13 @@ a {
         authChevron.classList.toggle("chevron-open", open);
       }
 
-      function showToast(html) {
-        toast.innerHTML = html;
+      function submitLabel(loading, label) {
+        if (loading) return [el("span", { class: "spinner", "aria-hidden": "true" }), " " + label];
+        return [label + " ", iconNode(icons.arrow)];
+      }
+
+      function showToast(content) {
+        toast.replaceChildren(...[].concat(content));
         toast.classList.add("toast-visible");
         window.clearTimeout(toastTimer);
         toastTimer = window.setTimeout(function () {
@@ -3046,19 +3862,6 @@ a {
           return entry.shortUrl !== link.shortUrl;
         })).slice(0, MAX_RECENT);
         renderRecent();
-        var currentTab = document.querySelector('.mode-tab[aria-selected="true"]');
-        if (currentTab && currentTab.getAttribute("data-tab") === "qr") {
-          state.qrHistory = [{
-            shortUrl: link.shortUrl,
-            shortCode: link.shortUrl.split("/").filter(Boolean).pop(),
-            actualUrl: link.actualUrl,
-            createdAt: link.createdAt,
-            expiresAt: link.expiresAt
-          }].concat((state.qrHistory || []).filter(function (entry) {
-            return entry.shortUrl !== link.shortUrl;
-          })).slice(0, 20);
-          renderQrHistory();
-        }
       }
 
       function updateThemeControls() {
@@ -3144,7 +3947,18 @@ a {
         renderResult();
         renderRecent();
         renderQrHistory();
+        ["url", "customCode", "expiry"].forEach(function (name) {
+          setQrFieldError(name, state.qrFieldErrors[name]);
+        });
+        renderQrCodeCount();
+        renderQrExpiry();
+        if (state.qrErrorKey && !qrErrorBox.hidden) {
+          qrErrorText.textContent = t[state.qrErrorKey];
+        }
+        renderQrDesign();
+        renderQr();
         renderLoading(submitButton.disabled);
+        renderQrLoading(qrSubmit.disabled);
       }
 
       themeButtons.forEach(function (button) {
@@ -3298,6 +4112,181 @@ a {
           renderExpiry();
           showToast(text().simulatedToast(link.shortUrl));
         }, 650);
+      });
+
+      var qrDesignElement = document.getElementById("qr-design");
+      var qrForm = document.getElementById("shorten-form-qr");
+      var qrInput = document.getElementById("destination-qr");
+      var qrInputRow = document.getElementById("input-row-qr");
+      var qrSubmit = document.getElementById("submit-button-qr");
+      var qrErrorBox = document.getElementById("error-qr");
+      var qrErrorText = document.getElementById("error-text-qr");
+      var qrUrlError = document.getElementById("url-error-qr");
+      var qrCustomCode = document.getElementById("custom-code-qr");
+      var qrCustomCodeField = document.getElementById("custom-code-field-qr");
+      var qrCustomCodeCount = document.getElementById("custom-code-count-qr");
+      var qrCustomCodeError = document.getElementById("custom-code-error-qr");
+      var qrExpiryField = document.getElementById("expiry-field-qr");
+      var qrExpiryRadios = document.querySelectorAll('input[name="expiry-qr"]');
+      var qrCustomExpiryField = document.getElementById("custom-expiry-field-qr");
+      var qrCustomExpiry = document.getElementById("custom-expiry-qr");
+      var qrCustomExpiryError = document.getElementById("custom-expiry-error-qr");
+      var qrExpirySummary = document.getElementById("expiry-summary-qr");
+      var qrFieldControls = { url: qrInput, customCode: qrCustomCode, expiry: qrCustomExpiry };
+      var qrFieldMessages = { url: qrUrlError, customCode: qrCustomCodeError, expiry: qrCustomExpiryError };
+      var qrFieldWrappers = { customCode: qrCustomCodeField, expiry: qrExpiryField };
+
+      qrExpiryRadios.forEach(function (radio) {
+        radio.addEventListener("change", function () {
+          state.qrExpiryChoice = radio.value;
+          setQrFieldError("expiry", null);
+          renderQrExpiry();
+        });
+      });
+
+      qrCustomCode.addEventListener("input", function () {
+        setQrFieldError("customCode", null);
+        renderQrCodeCount();
+      });
+
+      qrCustomCode.addEventListener("blur", function () {
+        setQrFieldError("customCode", validateCustomCode(qrCustomCode.value.trim()));
+      });
+
+      qrCustomExpiry.addEventListener("input", function () {
+        setQrFieldError("expiry", null);
+        renderQrExpiry();
+      });
+
+      qrCustomExpiry.addEventListener("blur", function () {
+        setQrFieldError("expiry", validateExpiry(state.qrExpiryChoice, qrCustomExpiry.value, new Date()));
+      });
+
+      qrInput.addEventListener("input", function () {
+        setQrFieldError("url", null);
+        clearQrError();
+      });
+
+      qrForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        clearQrError();
+
+        var raw = qrInput.value.trim();
+        var code = qrCustomCode.value.trim();
+        var now = new Date();
+        var destination = raw;
+        var urlKey = null;
+
+        if (!raw) {
+          urlKey = "empty";
+        } else {
+          if (!/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(destination)) {
+            destination = "https://" + destination;
+          }
+          var parsed = null;
+          try {
+            parsed = new URL(destination);
+          } catch (ignored) {
+            parsed = null;
+          }
+          if (!parsed || !/^https?:$/.test(parsed.protocol) || !parsed.hostname) {
+            urlKey = "invalid";
+          }
+        }
+
+        var codeKey = validateCustomCode(code);
+        var expiryKey = validateExpiry(state.qrExpiryChoice, qrCustomExpiry.value, now);
+        setQrFieldError("url", urlKey);
+        setQrFieldError("customCode", codeKey);
+        setQrFieldError("expiry", expiryKey);
+
+        if (urlKey || codeKey || expiryKey) {
+          (urlKey ? qrInput : codeKey ? qrCustomCode : qrCustomExpiry).focus();
+          return;
+        }
+
+        if (isQrDesignBlocked(state.qrDesign)) {
+          showQrError("qrBlockedSubmit");
+          return;
+        }
+
+        if (!usernameInput.value.trim() || !passwordInput.value) {
+          setAuth(true);
+          showQrError("unauthorized");
+          return;
+        }
+
+        var expiry = expiryFromChoice(state.qrExpiryChoice, qrCustomExpiry.value, now);
+        renderQrLoading(true);
+        window.setTimeout(function () {
+          var link = {
+            shortUrl: API_BASE + "/" + (code || randomCode(6)),
+            actualUrl: destination,
+            createdAt: new Date().toISOString(),
+            expiresAt: expiry.toISOString()
+          };
+
+          state.qrResult = link;
+          addQrHistory(link, state.qrDesign);
+          renderQr();
+          renderQrLoading(false);
+          qrInput.value = "";
+          qrCustomCode.value = "";
+          qrCustomExpiry.value = "";
+          state.qrExpiryChoice = DEFAULT_EXPIRY;
+          renderQrCodeCount();
+          renderQrExpiry();
+          showToast(text().simulatedToast(link.shortUrl));
+        }, 650);
+      });
+
+      qrDesignElement.addEventListener("input", function (event) {
+        var target = event.target;
+        var field = target.getAttribute("data-qr-field") || target.getAttribute("data-qr-swatch");
+        if (!field) return;
+        setQrDesignColor(field, target.value.trim());
+        updateQrDesign();
+      });
+
+      qrDesignElement.addEventListener("change", function (event) {
+        var target = event.target;
+        if (target.hasAttribute("data-qr-logo-input")) {
+          readQrLogo(target);
+          return;
+        }
+        if (target.hasAttribute("data-qr-gradient-toggle")) {
+          state.qrDesign.gradient = target.checked ? { end: DEFAULT_GRADIENT_END, direction: "vertical" } : null;
+        } else if (target.hasAttribute("data-qr-choice")) {
+          var key = target.getAttribute("data-qr-choice");
+          if (key !== "direction") {
+            state.qrDesign[key] = target.value;
+          } else if (state.qrDesign.gradient) {
+            state.qrDesign.gradient.direction = target.value;
+          }
+        } else {
+          return;
+        }
+        updateQrDesign();
+      });
+
+      qrDesignElement.addEventListener("click", function (event) {
+        var button = event.target.closest("button");
+        if (!button) return;
+        if (button.hasAttribute("data-qr-logo-choose")) {
+          qrDesignElement.querySelector("[data-qr-logo-input]").click();
+          return;
+        }
+        if (button.hasAttribute("data-qr-preset")) {
+          state.qrDesign = cloneDesign(QR_PRESETS[button.getAttribute("data-qr-preset")]);
+        } else if (button.hasAttribute("data-qr-reset")) {
+          state.qrDesign = cloneDesign(QR_DESIGN_DEFAULT);
+        } else if (button.hasAttribute("data-qr-logo-remove")) {
+          state.qrDesign.logo = null;
+          setQrLogoError("");
+        } else {
+          return;
+        }
+        updateQrDesign();
       });
 
       input.addEventListener("input", function () {

@@ -187,131 +187,166 @@ export function GeneratorPanel({
 
   return (
     <>
-      <form className="shorten-form" onSubmit={handleSubmit}>
-        <div className="field-head">
-          <label htmlFor={`destination-${mode}`}>{copy.form.destination}</label>
-          <span className="field-meta">{copy.form.meta}</span>
-        </div>
-        <div className={`input-row ${fieldErrors.url ? "input-row-error" : ""}`}>
-          <span className="input-icon">
-            <IconLink size={19} />
-          </span>
-          <input
-            id={`destination-${mode}`}
-            ref={urlRef}
-            type="text"
-            inputMode="url"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="https://example.com/a/very/long/path"
-            value={url}
-            onChange={(event) => {
-              setUrl(event.target.value);
-              if (fieldErrors.url) {
-                setFieldErrors((current) => ({ ...current, url: undefined }));
+      <div className="generator-layout" data-mode={mode}>
+        <div className="generator-input">
+        <form className="shorten-form" onSubmit={handleSubmit}>
+          <div className="field-head">
+            <label htmlFor={`destination-${mode}`}>{copy.form.destination}</label>
+            <span className="field-meta">{copy.form.meta}</span>
+          </div>
+          <div className={`input-row ${fieldErrors.url ? "input-row-error" : ""}`}>
+            <span className="input-icon">
+              <IconLink size={19} />
+            </span>
+            <input
+              id={`destination-${mode}`}
+              ref={urlRef}
+              type="text"
+              inputMode="url"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://example.com/a/very/long/path"
+              value={url}
+              onChange={(event) => {
+                setUrl(event.target.value);
+                if (fieldErrors.url) {
+                  setFieldErrors((current) => ({ ...current, url: undefined }));
+                }
+              }}
+              aria-invalid={fieldErrors.url ? "true" : "false"}
+              aria-describedby={
+                fieldErrors.url ? `url-hint-${mode} url-error-${mode}` : `url-hint-${mode}`
               }
-            }}
-            aria-invalid={fieldErrors.url ? "true" : "false"}
-            aria-describedby={
-              fieldErrors.url ? `url-hint-${mode} url-error-${mode}` : `url-hint-${mode}`
-            }
-          />
-          <button className="primary-button" type="submit" disabled={loading}>
-            {loading ? (
-              <>
-                <span className="spinner" aria-hidden="true" />
-                {copy.form.shortening}
-              </>
-            ) : (
-              <>
-                {copy.form.submit}
-                <IconArrowRight size={18} />
-              </>
-            )}
-          </button>
-        </div>
-        {fieldErrors.url && (
-          <p id={`url-error-${mode}`} className="field-error" role="alert">
-            {fieldErrors.url}
+            />
+            <button className="primary-button" type="submit" disabled={loading}>
+              {loading ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  {copy.form.shortening}
+                </>
+              ) : (
+                <>
+                  {copy.form.submit}
+                  <IconArrowRight size={18} />
+                </>
+              )}
+            </button>
+          </div>
+          {fieldErrors.url && (
+            <p id={`url-error-${mode}`} className="field-error" role="alert">
+              {fieldErrors.url}
+            </p>
+          )}
+          <p id={`url-hint-${mode}`} className="hint">
+            {copy.form.hint(ttlLabel)}
           </p>
-        )}
-        <p id={`url-hint-${mode}`} className="hint">
-          {copy.form.hint(ttlLabel)}
-        </p>
 
-        <div className="options-grid">
-          <div className={`field ${fieldErrors.customCode ? "field-invalid" : ""}`}>
-            <div className="field-head">
-              <label htmlFor={`custom-code-${mode}`}>{copy.form.customCode}</label>
-              <span className="field-meta">
-                {copy.form.customCodeCount(customCode.trim().length)}
-              </span>
-            </div>
-            <div className="code-input">
-              <span className="code-prefix" aria-hidden="true">
-                {SHORT_PREFIX}
-              </span>
-              <input
-                id={`custom-code-${mode}`}
-                ref={customCodeRef}
-                type="text"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                maxLength={CUSTOM_CODE_MAX}
-                value={customCode}
-                onChange={(event) => {
-                  setCustomCode(event.target.value);
-                  if (fieldErrors.customCode) {
+          <div className="options-grid">
+            <div className={`field ${fieldErrors.customCode ? "field-invalid" : ""}`}>
+              <div className="field-head">
+                <label htmlFor={`custom-code-${mode}`}>{copy.form.customCode}</label>
+                <span className="field-meta">
+                  {copy.form.customCodeCount(customCode.trim().length)}
+                </span>
+              </div>
+              <div className="code-input">
+                <span className="code-prefix" aria-hidden="true">
+                  {SHORT_PREFIX}
+                </span>
+                <input
+                  id={`custom-code-${mode}`}
+                  ref={customCodeRef}
+                  type="text"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  maxLength={CUSTOM_CODE_MAX}
+                  value={customCode}
+                  onChange={(event) => {
+                    setCustomCode(event.target.value);
+                    if (fieldErrors.customCode) {
+                      setFieldErrors((current) => ({
+                        ...current,
+                        customCode: undefined,
+                      }));
+                    }
+                  }}
+                  onBlur={() =>
                     setFieldErrors((current) => ({
                       ...current,
-                      customCode: undefined,
-                    }));
+                      customCode: validateCustomCode(customCode.trim(), copy.errors),
+                    }))
                   }
-                }}
-                onBlur={() =>
-                  setFieldErrors((current) => ({
-                    ...current,
-                    customCode: validateCustomCode(customCode.trim(), copy.errors),
-                  }))
-                }
-                aria-invalid={fieldErrors.customCode ? "true" : "false"}
-                aria-describedby={
-                  fieldErrors.customCode
-                    ? `custom-code-hint-${mode} custom-code-error-${mode}`
-                    : `custom-code-hint-${mode}`
-                }
-              />
-            </div>
-            {fieldErrors.customCode && (
-              <p id={`custom-code-error-${mode}`} className="field-error" role="alert">
-                {fieldErrors.customCode}
+                  aria-invalid={fieldErrors.customCode ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.customCode
+                      ? `custom-code-hint-${mode} custom-code-error-${mode}`
+                      : `custom-code-hint-${mode}`
+                  }
+                />
+              </div>
+              {fieldErrors.customCode && (
+                <p id={`custom-code-error-${mode}`} className="field-error" role="alert">
+                  {fieldErrors.customCode}
+                </p>
+              )}
+              <p id={`custom-code-hint-${mode}`} className="hint">
+                {copy.form.customCodeHelp}
               </p>
-            )}
-            <p id={`custom-code-hint-${mode}`} className="hint">
-              {copy.form.customCodeHelp}
-            </p>
-          </div>
+            </div>
 
-          <div className={`field ${fieldErrors.expiry ? "field-invalid" : ""}`}>
-            <span id={`expiry-label-${mode}`} className="field-label">
-              {copy.form.expiry}
-            </span>
-            <div
-              className="choice-group"
-              role="radiogroup"
-              aria-labelledby={`expiry-label-${mode}`}
-            >
-              {EXPIRY_CHOICES.map((choice) => (
-                <label className="choice" key={choice}>
+            <div className={`field ${fieldErrors.expiry ? "field-invalid" : ""}`}>
+              <span id={`expiry-label-${mode}`} className="field-label">
+                {copy.form.expiry}
+              </span>
+              <div
+                className="choice-group"
+                role="radiogroup"
+                aria-labelledby={`expiry-label-${mode}`}
+              >
+                {EXPIRY_CHOICES.map((choice) => (
+                  <label className="choice" key={choice}>
+                    <input
+                      type="radio"
+                      name={`expiry-${mode}`}
+                      value={choice}
+                      checked={expiryChoice === choice}
+                      onChange={() => {
+                        setExpiryChoice(choice);
+                        if (fieldErrors.expiry) {
+                          setFieldErrors((current) => ({
+                            ...current,
+                            expiry: undefined,
+                          }));
+                        }
+                      }}
+                    />
+                    <span>
+                      {choice === "custom"
+                        ? copy.form.expiryCustom
+                        : copy.ttl(Number(choice))}
+                    </span>
+                  </label>
+                ))}
+              </div>
+
+              {expiryChoice === "custom" && (
+                <div className="field">
+                  <label htmlFor={`custom-expiry-${mode}`}>
+                    {copy.form.expiryCustomLabel}
+                  </label>
                   <input
-                    type="radio"
-                    name={`expiry-${mode}`}
-                    value={choice}
-                    checked={expiryChoice === choice}
-                    onChange={() => {
-                      setExpiryChoice(choice);
+                    id={`custom-expiry-${mode}`}
+                    ref={customExpiryRef}
+                    type="datetime-local"
+                    min={toLocalInputValue(new Date())}
+                    max={toLocalInputValue(
+                      new Date(Date.now() + MAX_EXPIRY_DAYS * DAY_MS),
+                    )}
+                    value={customExpiry}
+                    onChange={(event) => {
+                      setCustomExpiry(event.target.value);
                       if (fieldErrors.expiry) {
                         setFieldErrors((current) => ({
                           ...current,
@@ -319,139 +354,108 @@ export function GeneratorPanel({
                         }));
                       }
                     }}
-                  />
-                  <span>
-                    {choice === "custom"
-                      ? copy.form.expiryCustom
-                      : copy.ttl(Number(choice))}
-                  </span>
-                </label>
-              ))}
-            </div>
-
-            {expiryChoice === "custom" && (
-              <div className="field">
-                <label htmlFor={`custom-expiry-${mode}`}>
-                  {copy.form.expiryCustomLabel}
-                </label>
-                <input
-                  id={`custom-expiry-${mode}`}
-                  ref={customExpiryRef}
-                  type="datetime-local"
-                  min={toLocalInputValue(new Date())}
-                  max={toLocalInputValue(
-                    new Date(Date.now() + MAX_EXPIRY_DAYS * DAY_MS),
-                  )}
-                  value={customExpiry}
-                  onChange={(event) => {
-                    setCustomExpiry(event.target.value);
-                    if (fieldErrors.expiry) {
+                    onBlur={() =>
                       setFieldErrors((current) => ({
                         ...current,
-                        expiry: undefined,
-                      }));
+                        expiry: validateExpiry(
+                          expiryChoice,
+                          customExpiry,
+                          new Date(),
+                          copy.errors,
+                        ),
+                      }))
                     }
-                  }}
-                  onBlur={() =>
-                    setFieldErrors((current) => ({
-                      ...current,
-                      expiry: validateExpiry(
-                        expiryChoice,
-                        customExpiry,
-                        new Date(),
-                        copy.errors,
-                      ),
-                    }))
-                  }
-                  aria-invalid={fieldErrors.expiry ? "true" : "false"}
-                  aria-describedby={
-                    fieldErrors.expiry
-                      ? `custom-expiry-hint-${mode} custom-expiry-error-${mode}`
-                      : `custom-expiry-hint-${mode}`
-                  }
-                />
-                <p id={`custom-expiry-hint-${mode}`} className="hint">
-                  {copy.form.expiryHelp}
+                    aria-invalid={fieldErrors.expiry ? "true" : "false"}
+                    aria-describedby={
+                      fieldErrors.expiry
+                        ? `custom-expiry-hint-${mode} custom-expiry-error-${mode}`
+                        : `custom-expiry-hint-${mode}`
+                    }
+                  />
+                  <p id={`custom-expiry-hint-${mode}`} className="hint">
+                    {copy.form.expiryHelp}
+                  </p>
+                </div>
+              )}
+
+              {expiryPreviewValid && (
+                <p className="expiry-summary">
+                  {copy.form.expirySummary(formatExpiry(expiryPreview, language))}
                 </p>
-              </div>
-            )}
-
-            {expiryPreviewValid && (
-              <p className="expiry-summary">
-                {copy.form.expirySummary(formatExpiry(expiryPreview, language))}
-              </p>
-            )}
-            {fieldErrors.expiry && (
-              <p id={`custom-expiry-error-${mode}`} className="field-error" role="alert">
-                {fieldErrors.expiry}
-              </p>
-            )}
+              )}
+              {fieldErrors.expiry && (
+                <p id={`custom-expiry-error-${mode}`} className="field-error" role="alert">
+                  {fieldErrors.expiry}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
 
-      {error && (
-        <div className="alert" role="alert">
-          <IconAlert size={18} />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {result && (
-        <div className="result" aria-live="polite">
-          <div className="result-top">
-            <span className="result-badge">
-              <IconCheck size={14} />
-              {copy.result.ready}
-            </span>
-            <span className="result-expiry">
-              <IconClock size={14} />
-              {copy.result.expires(formatExpiry(linkExpiry(result), language))}
-            </span>
+        {error && (
+          <div className="alert" role="alert">
+            <IconAlert size={18} />
+            <span>{error}</span>
           </div>
-
-          <div className="result-body">
-            <div className="result-text">
-              <a className="short-link" href={result.shortUrl} target="_blank" rel="noreferrer">
-                {result.shortUrl}
-              </a>
-              <p className="destination" title={result.actualUrl}>
-                {result.actualUrl}
-              </p>
-
-              <div className="result-actions">
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => onCopy(result.shortUrl)}
-                >
-                  {copiedUrl === result.shortUrl ? <IconCheck size={17} /> : <IconCopy size={17} />}
-                  {copiedUrl === result.shortUrl ? copy.result.copied : copy.result.copy}
-                </button>
-                <a className="ghost-button" href={result.shortUrl} target="_blank" rel="noreferrer">
-                  {copy.result.open}
-                  <IconExternal size={16} />
-                </a>
-              </div>
+        )}
+        </div>
+        <div className="generator-output">
+        {result && (
+          <div className="result" aria-live="polite">
+            <div className="result-top">
+              <span className="result-badge">
+                <IconCheck size={14} />
+                {copy.result.ready}
+              </span>
+              <span className="result-expiry">
+                <IconClock size={14} />
+                {copy.result.expires(formatExpiry(linkExpiry(result), language))}
+              </span>
             </div>
 
-            {mode === "qr" && (
-              <QrPreview
-                shortUrl={result.shortUrl}
-                design={design}
-                blocked={designBlocked}
-                copy={copy.qr}
-              />
-            )}
+            <div className="result-body">
+              <div className="result-text">
+                <a className="short-link" href={result.shortUrl} target="_blank" rel="noreferrer">
+                  {result.shortUrl}
+                </a>
+                <p className="destination" title={result.actualUrl}>
+                  {result.actualUrl}
+                </p>
+
+                <div className="result-actions">
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => onCopy(result.shortUrl)}
+                  >
+                    {copiedUrl === result.shortUrl ? <IconCheck size={17} /> : <IconCopy size={17} />}
+                    {copiedUrl === result.shortUrl ? copy.result.copied : copy.result.copy}
+                  </button>
+                  <a className="ghost-button" href={result.shortUrl} target="_blank" rel="noreferrer">
+                    {copy.result.open}
+                    <IconExternal size={16} />
+                  </a>
+                </div>
+              </div>
+
+              {mode === "qr" && (
+                <QrPreview
+                  shortUrl={result.shortUrl}
+                  design={design}
+                  blocked={designBlocked}
+                  copy={copy.qr}
+                />
+              )}
+            </div>
           </div>
+        )}
+
+        {mode === "qr" && !result && <div className="qr-slot">{copy.qr.empty}</div>}
         </div>
-      )}
-
-      {mode === "qr" && result && (
-        <QrDesignPanel design={design} onChange={onDesignChange} copy={copy.qrDesign} />
-      )}
-
-      {mode === "qr" && !result && <div className="qr-slot">{copy.qr.empty}</div>}
+        {mode === "qr" && result && (
+          <QrDesignPanel design={design} onChange={onDesignChange} copy={copy.qrDesign} />
+        )}
+      </div>
     </>
   );
 }

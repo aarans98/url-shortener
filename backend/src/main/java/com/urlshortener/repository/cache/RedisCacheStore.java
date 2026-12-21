@@ -1,12 +1,10 @@
 package com.urlshortener.repository.cache;
 
-import com.urlshortener.config.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.Jedis;
 import redis.clients.jedis.JedisPool;
-import redis.clients.jedis.JedisPoolConfig;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -25,37 +23,9 @@ public final class RedisCacheStore implements CacheStore {
     private final JedisPool pool;
     private final InstrumentationService instrumentation;
 
-    public RedisCacheStore(AppConfig config) {
-        this(config, InstrumentationService.noop());
-    }
-
-    public RedisCacheStore(AppConfig config, InstrumentationService instrumentation) {
+    public RedisCacheStore(JedisPool pool, InstrumentationService instrumentation) {
+        this.pool = pool;
         this.instrumentation = instrumentation;
-        JedisPoolConfig poolConfig = new JedisPoolConfig();
-        poolConfig.setMaxTotal(16);
-        poolConfig.setMaxIdle(8);
-        poolConfig.setMinIdle(1);
-        poolConfig.setMaxWaitMillis(config.redisTimeoutMs());
-        poolConfig.setTestOnBorrow(true);
-        poolConfig.setTestWhileIdle(true);
-        poolConfig.setMinEvictableIdleTimeMillis(60_000);
-        poolConfig.setTimeBetweenEvictionRunsMillis(30_000);
-
-        String password = config.redisPassword().isBlank() ? null : config.redisPassword();
-        this.pool = new JedisPool(
-                poolConfig,
-                config.redisHost(),
-                config.redisPort(),
-                config.redisTimeoutMs(),
-                password
-        );
-
-        if (ping()) {
-            LOGGER.info("Connected to Redis at {}:{}", config.redisHost(), config.redisPort());
-        } else {
-            LOGGER.warn("Redis is not reachable at {}:{}; running in database-only mode",
-                    config.redisHost(), config.redisPort());
-        }
     }
 
     @Override
