@@ -6,7 +6,7 @@
 
 ## Adding/changing an endpoint
 - Register routes in `Server.configureRoutes()` (keep registration order: exact routes such as `/health` and `/metrics` before `/:id` before `/*`). Add `before("/path", authFilter)` only for protected write routes; redirects stay public. See `Server.java`.
-- Controller pattern: `(Request, Response) -> Object`, set `res.type("application/json")`, return `Json.write(dto)` or throw an `ErrorUtils`/`ApiException` (`controller/UrlController.java`). Controllers do not call `Spark.*` statics.
+- Controller pattern: `(Request, Response) -> Object`, set `res.type("application/json")`, return `JsonUtils.write(dto)` or throw an `ErrorUtils`/`ApiException` (`controller/UrlController.java`). Controllers do not call `Spark.*` statics.
 - Wire new dependencies in `ServerFactory.create(...)` and pass through `Server` constructor. `Server.close()` is idempotent and closes `cleanupJob -> cacheStore -> dataSource -> metricsRuntime`; keep close order safe.
 
 ## Conventions

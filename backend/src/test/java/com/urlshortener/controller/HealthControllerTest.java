@@ -3,7 +3,7 @@ package com.urlshortener.controller;
 import com.urlshortener.api.dto.HealthResponse;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.util.Json;
+import com.urlshortener.util.JsonUtils;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +51,7 @@ class HealthControllerTest {
 
         String body = String.valueOf(controller.check(null, response));
 
-        HealthResponse health = Json.read(body, HealthResponse.class);
+        HealthResponse health = JsonUtils.read(body, HealthResponse.class);
         assertThat(response.status).isEqualTo(200);
         assertThat(health.status()).isEqualTo("UP");
         assertThat(health.database()).isEqualTo("UP");
@@ -63,7 +63,7 @@ class HealthControllerTest {
         HealthController controller = new HealthController(persistence, new FixedCache(false));
         TestResponse response = new TestResponse();
 
-        HealthResponse health = Json.read(String.valueOf(controller.check(null, response)), HealthResponse.class);
+        HealthResponse health = JsonUtils.read(String.valueOf(controller.check(null, response)), HealthResponse.class);
 
         assertThat(response.status).isEqualTo(200);
         assertThat(health.status()).isEqualTo("DEGRADED");
@@ -87,7 +87,7 @@ class HealthControllerTest {
         HealthController controller = new HealthController(downPersistence, new FixedCache(true));
         TestResponse response = new TestResponse();
 
-        HealthResponse health = Json.read(String.valueOf(controller.check(null, response)), HealthResponse.class);
+        HealthResponse health = JsonUtils.read(String.valueOf(controller.check(null, response)), HealthResponse.class);
 
         assertThat(response.status).isEqualTo(503);
         assertThat(health.status()).isEqualTo("DOWN");

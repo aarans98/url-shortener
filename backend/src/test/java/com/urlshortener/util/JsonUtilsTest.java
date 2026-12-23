@@ -11,23 +11,23 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class JsonTest {
+class JsonUtilsTest {
 
     @Test
     void writesAndReadsRecords() throws Exception {
-        String json = Json.write(new ShortUrlData("https://sho.rt/aB12Z9"));
+        String json = JsonUtils.write(new ShortUrlData("https://sho.rt/aB12Z9"));
 
         assertThat(json).isEqualTo("{\"short_url\":\"https://sho.rt/aB12Z9\"}");
-        assertThat(Json.read("{\"short_url\":\"https://sho.rt/x\"}", ShortUrlData.class).shortUrl())
+        assertThat(JsonUtils.read("{\"short_url\":\"https://sho.rt/x\"}", ShortUrlData.class).shortUrl())
                 .isEqualTo("https://sho.rt/x");
     }
 
     @Test
     void omitsNullsAndIgnoresUnknownProperties() throws Exception {
-        String json = Json.write(new HealthResponse("UP", "UP", null));
+        String json = JsonUtils.write(new HealthResponse("UP", "UP", null));
 
         assertThat(json).isEqualTo("{\"status\":\"UP\",\"database\":\"UP\"}");
-        assertThat(Json.read(
+        assertThat(JsonUtils.read(
                 "{\"status\":\"UP\",\"database\":\"UP\",\"cache\":\"UP\",\"extra\":\"ignored\"}",
                 HealthResponse.class
         ).cache()).isEqualTo("UP");
@@ -35,7 +35,7 @@ class JsonTest {
 
     @Test
     void rejectsMalformedJson() {
-        assertThatThrownBy(() -> Json.read("{not json", HealthResponse.class))
+        assertThatThrownBy(() -> JsonUtils.read("{not json", HealthResponse.class))
                 .isInstanceOf(JsonProcessingException.class);
     }
 
@@ -44,7 +44,7 @@ class JsonTest {
         Map<String, Object> recursive = new HashMap<>();
         recursive.put("self", recursive);
 
-        assertThatThrownBy(() -> Json.write(recursive))
+        assertThatThrownBy(() -> JsonUtils.write(recursive))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Unable to serialize response");
     }

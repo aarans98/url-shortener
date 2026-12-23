@@ -21,7 +21,7 @@ public final class ErrorWriter {
     }
 
     public static String body(ApiException exception) {
-        return Json.write(ErrorResponse.of(
+        return JsonUtils.write(ErrorResponse.of(
                 exception.code(),
                 exception.entity(),
                 exception.reason()

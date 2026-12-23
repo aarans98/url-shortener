@@ -3,7 +3,7 @@ package com.urlshortener.controller;
 import com.urlshortener.api.dto.HealthResponse;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.repository.UrlPersistence;
-import com.urlshortener.util.Json;
+import com.urlshortener.util.JsonUtils;
 import spark.Request;
 import spark.Response;
 
@@ -31,7 +31,7 @@ public final class HealthController {
 
         response.type("application/json");
         response.status(databaseUp ? 200 : 503);
-        return Json.write(new HealthResponse(
+        return JsonUtils.write(new HealthResponse(
                 status,
                 databaseUp ? STATUS_UP : STATUS_DOWN,
                 cacheUp ? STATUS_UP : STATUS_DOWN

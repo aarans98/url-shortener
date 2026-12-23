@@ -5,7 +5,7 @@ import com.urlshortener.api.dto.GenerateUrlResponse;
 import com.urlshortener.config.AppConfig;
 import com.urlshortener.service.UrlService;
 import com.urlshortener.util.ErrorUtils;
-import com.urlshortener.util.Json;
+import com.urlshortener.util.JsonUtils;
 import com.urlshortener.validator.GenerateUrlRequestValidator;
 import spark.Request;
 import spark.Response;
@@ -38,7 +38,7 @@ public final class UrlController {
         String idempotencyKey = normalizeIdempotencyKey(request.headers("Idempotency-Key"));
         String principal = resolvePrincipal(request.headers("Authorization"));
         String shortUrl = urlService.generate(payload, principal, idempotencyKey);
-        return Json.write(GenerateUrlResponse.of(shortUrl));
+        return JsonUtils.write(GenerateUrlResponse.of(shortUrl));
     }
 
     private static String normalizeIdempotencyKey(String value) {
