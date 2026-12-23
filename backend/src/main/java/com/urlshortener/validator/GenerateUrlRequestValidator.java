@@ -4,7 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.util.ErrorUtils;
-import com.urlshortener.util.Json;
+import com.urlshortener.util.JsonUtils;
 import spark.Request;
 import spark.utils.StringUtils;
 
@@ -60,7 +60,7 @@ public final class GenerateUrlRequestValidator {
 
     private static JsonNode parseNode(String body) {
         try {
-            return Json.readTree(body);
+            return JsonUtils.readTree(body);
         } catch (JsonProcessingException exception) {
             throw ErrorUtils.invalidUrlFormat(exception);
         }
