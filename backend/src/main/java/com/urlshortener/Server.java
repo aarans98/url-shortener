@@ -7,19 +7,14 @@ import com.urlshortener.filter.AuthFilter;
 import com.urlshortener.filter.RateLimitFilter;
 import com.urlshortener.logging.RequestLoggingFilter;
 import com.urlshortener.metrics.HttpMetricsFilter;
-import com.urlshortener.metrics.HttpRoutes;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.metrics.MetricsRegistryFactory;
-import com.urlshortener.model.ApiException;
 import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.server.ErrorHandler;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
-import com.urlshortener.util.ErrorUtils;
-import com.urlshortener.util.ErrorWriter;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import spark.Request;
-import spark.Response;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -27,7 +22,6 @@ import static spark.Spark.after;
 import static spark.Spark.afterAfter;
 import static spark.Spark.awaitInitialization;
 import static spark.Spark.before;
-import static spark.Spark.exception;
 import static spark.Spark.get;
 import static spark.Spark.ipAddress;
 import static spark.Spark.options;
@@ -55,6 +49,7 @@ public final class Server implements AutoCloseable {
     private final ExpiredUrlCleanupJob cleanupJob;
     private final InstrumentationService instrumentation;
     private final MetricsRegistryFactory.MetricsRuntime metricsRuntime;
+    private final ErrorHandler errorHandler;
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
     public Server(
@@ -79,6 +74,7 @@ public final class Server implements AutoCloseable {
         this.cleanupJob = cleanupJob;
         this.instrumentation = instrumentation;
         this.metricsRuntime = metricsRuntime;
+        this.errorHandler = new ErrorHandler(instrumentation);
     }
 
     // Backward-compatible constructor (no rate limit filter).
@@ -100,7 +96,7 @@ public final class Server implements AutoCloseable {
 
     public void start() {
         configureHttp();
-        configureErrorHandling();
+        errorHandler.register();
         configureRoutes();
 
         awaitInitialization();
@@ -146,36 +142,7 @@ public final class Server implements AutoCloseable {
             return metricsRuntime.registry().scrape();
         });
         get("/:id", urlController::redirect);
-        get("/*", this::notFound);
-    }
-
-    private void configureErrorHandling() {
-        exception(ApiException.class, (exception, request, response) -> {
-            ApiException apiException = (ApiException) exception;
-            instrumentation.httpRequestFailed(
-                    request.requestMethod(),
-                    HttpRoutes.normalize(request.pathInfo()),
-                    apiException.status(),
-                    apiException.code(),
-                    apiException.entity(),
-                    apiException.reason()
-            );
-            ErrorWriter.write(response, apiException);
-        });
-
-        exception(Exception.class, (exception, request, response) -> {
-            ApiException apiException = ErrorUtils.internalServerError();
-            instrumentation.httpRequestFailed(
-                    request.requestMethod(),
-                    HttpRoutes.normalize(request.pathInfo()),
-                    apiException.status(),
-                    apiException.code(),
-                    apiException.entity(),
-                    apiException.reason()
-            );
-            LOGGER.error("Unhandled error for {} {}", request.requestMethod(), request.pathInfo(), exception);
-            ErrorWriter.write(response, apiException);
-        });
+        get("/*", errorHandler::notFound);
     }
 
     private void configureCors() {
@@ -191,19 +158,6 @@ public final class Server implements AutoCloseable {
             response.status(204);
             return "";
         });
-    }
-
-    private Object notFound(Request request, Response response) {
-        ApiException error = ErrorUtils.routeNotFound();
-        instrumentation.httpRequestFailed(
-                request.requestMethod(),
-                HttpRoutes.normalize(request.pathInfo()),
-                error.status(),
-                error.code(),
-                error.entity(),
-                error.reason()
-        );
-        return ErrorWriter.write(response, error);
     }
 
     @Override
