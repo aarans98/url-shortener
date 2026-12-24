@@ -11,7 +11,6 @@ import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.repository.cache.InstrumentedCacheStore;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
@@ -105,7 +104,7 @@ class ApiIntegrationTest {
         createTable();
 
         persistence = new UrlPersistence(jdbi, instrumentation);
-        CacheStore cache = new InstrumentedCacheStore(new InMemoryCache(), instrumentation);
+        CacheStore cache = new InMemoryCache(instrumentation);
         UrlService urlService = new UrlService(
                 persistence,
                 cache,
@@ -504,10 +503,22 @@ class ApiIntegrationTest {
     private static final class InMemoryCache implements CacheStore {
 
         private final Map<String, String> values = new ConcurrentHashMap<>();
+        private final InstrumentationService instrumentation;
+
+        InMemoryCache(InstrumentationService instrumentation) {
+            this.instrumentation = instrumentation;
+        }
 
         @Override
         public Optional<String> get(String key) {
-            return Optional.ofNullable(values.get(key));
+            long start = System.nanoTime();
+            Optional<String> value = Optional.ofNullable(values.get(key));
+            instrumentation.cacheLookup(
+                    "get",
+                    value.isPresent(),
+                    Duration.ofNanos(Math.max(0, System.nanoTime() - start))
+            );
+            return value;
         }
 
         @Override
