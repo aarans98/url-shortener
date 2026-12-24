@@ -30,6 +30,17 @@ public final class RedisCacheStore implements CacheStore {
 
     @Override
     public Optional<String> get(String key) {
+        long start = System.nanoTime();
+        Optional<String> value = read(key);
+        instrumentation.cacheLookup(
+                "get",
+                value.isPresent(),
+                Duration.ofNanos(Math.max(0, System.nanoTime() - start))
+        );
+        return value;
+    }
+
+    private Optional<String> read(String key) {
         try (Jedis jedis = pool.getResource()) {
             return Optional.ofNullable(jedis.get(key));
         } catch (RuntimeException exception) {

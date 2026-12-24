@@ -10,7 +10,6 @@ import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.urlshortener.factory.DataSourceFactory;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.repository.cache.InstrumentedCacheStore;
 import com.urlshortener.repository.cache.RedisCacheStore;
 import com.urlshortener.factory.RedisPoolFactory;
 import com.urlshortener.service.Base62ShortCodeGenerator;
@@ -55,7 +54,7 @@ public final class ServerFactory {
             RedisCacheStore redis = new RedisCacheStore(jedisPool, instrumentation);
             logRedisReachability(config, redis);
             try {
-                CacheStore cache = new InstrumentedCacheStore(redis, instrumentation);
+                CacheStore cache = redis;
                 UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
 
                 UrlService urlService = new UrlService(

@@ -31,6 +31,8 @@ class RedisCacheStoreTest {
         cache.put("url:test", "https://example.com", Duration.ofMinutes(1));
         cache.delete("url:test");
 
+        assertThat(registry.get("urlshortener.cache.requests").tags("operation", "get", "result", "miss").counter().count())
+                .isEqualTo(1.0);
         assertThat(failureCount(registry, "get")).isGreaterThanOrEqualTo(1.0);
         assertThat(failureCount(registry, "put")).isGreaterThanOrEqualTo(1.0);
         assertThat(failureCount(registry, "delete")).isGreaterThanOrEqualTo(1.0);
