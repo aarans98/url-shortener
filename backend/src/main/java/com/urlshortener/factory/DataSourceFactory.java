@@ -1,6 +1,6 @@
 package com.urlshortener.factory;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;

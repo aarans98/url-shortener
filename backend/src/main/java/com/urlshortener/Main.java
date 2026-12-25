@@ -1,16 +1,15 @@
 package com.urlshortener;
 
-import com.urlshortener.config.AppConfig;
-import com.urlshortener.server.ServerFactory;
+import com.urlshortener.factory.ServerFactory;
 
 /**
  * Application entry point.
  *
  * <pre>
- * App -> ServerFactory (builds dependencies) -> Server (routes)
+ * Main -> ServerFactory (builds dependencies) -> Server (routes)
  * </pre>
  */
-public final class App {
+public final class Main {
 
     public static void main(String[] args) {
         start(AppConfig.fromEnvironment());

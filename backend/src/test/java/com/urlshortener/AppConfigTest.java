@@ -1,4 +1,4 @@
-package com.urlshortener.config;
+package com.urlshortener;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,21 +10,27 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AppConfigTest {
 
+    private static final Map<String, String> REQUIRED = Map.of(
+            "DB_PASSWORD", "test-db-password",
+            "BASIC_AUTH_USERNAME", "test-user",
+            "BASIC_AUTH_PASSWORD", "test-password"
+    );
+
     @Test
-    void appliesDefaultsWhenTheEnvironmentIsEmpty() {
-        AppConfig config = AppConfig.fromMap(Map.of());
+    void appliesDefaultsWhenOnlyRequiredSecretsAreProvided() {
+        AppConfig config = AppConfig.fromMap(REQUIRED);
 
         assertThat(config.port()).isEqualTo(8080);
         assertThat(config.databaseUrl()).isEqualTo("jdbc:postgresql://localhost:5432/urlshortener");
         assertThat(config.databaseUser()).isEqualTo("urlshortener");
-        assertThat(config.databasePassword()).isEqualTo("urlshortener");
+        assertThat(config.databasePassword()).isEqualTo("test-db-password");
         assertThat(config.databasePoolSize()).isEqualTo(10);
         assertThat(config.redisHost()).isEqualTo("localhost");
         assertThat(config.redisPort()).isEqualTo(6379);
         assertThat(config.redisPassword()).isEmpty();
         assertThat(config.redisTimeoutMs()).isEqualTo(250);
-        assertThat(config.basicAuthUsername()).isEqualTo("admin");
-        assertThat(config.basicAuthPassword()).isEqualTo("admin");
+        assertThat(config.basicAuthUsername()).isEqualTo("test-user");
+        assertThat(config.basicAuthPassword()).isEqualTo("test-password");
         assertThat(config.publicBaseUrl()).isEqualTo("http://localhost:8080");
         assertThat(config.urlTtlDays()).isEqualTo(30);
         assertThat(config.corsAllowedOrigin()).isEqualTo("http://localhost:3000");
@@ -40,27 +46,42 @@ class AppConfigTest {
     }
 
     @Test
+    void failsFastWhenRequiredSecretsAreMissing() {
+        assertThatThrownBy(() -> AppConfig.fromMap(Map.of()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Missing required env vars: [DB_PASSWORD, BASIC_AUTH_USERNAME, BASIC_AUTH_PASSWORD]");
+    }
+
+    @Test
+    void treatsBlankRequiredSecretsAsMissing() {
+        assertThatThrownBy(() -> AppConfig.fromMap(withRequired(Map.of("BASIC_AUTH_PASSWORD", "   "))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Missing required env vars: [BASIC_AUTH_PASSWORD]");
+    }
+
+    @Test
     void parsesEveryValueAndTrimsWhitespace() {
-        Map<String, String> environment = new HashMap<>();
-        environment.put("PORT", " 9090 ");
-        environment.put("DB_URL", " jdbc:h2:mem:test ");
-        environment.put("DB_USER", " user ");
-        environment.put("DB_PASSWORD", " secret ");
-        environment.put("DB_POOL_SIZE", "4");
-        environment.put("REDIS_HOST", " redis.internal ");
-        environment.put("REDIS_PORT", "6380");
-        environment.put("REDIS_PASSWORD", " redis-secret ");
-        environment.put("REDIS_TIMEOUT_MS", "900");
-        environment.put("BASIC_AUTH_USERNAME", " alice ");
-        environment.put("BASIC_AUTH_PASSWORD", " wonderland ");
-        environment.put("PUBLIC_BASE_URL", " https://short.example.com/// ");
-        environment.put("URL_TTL_DAYS", "7");
-        environment.put("CORS_ALLOWED_ORIGIN", " https://app.example.com/// ");
-        environment.put("CLEANUP_ENABLED", " false ");
-        environment.put("CLEANUP_INTERVAL_MINUTES", "15");
-        environment.put("CLEANUP_BATCH_SIZE", "250");
-        environment.put("SHORT_CODE_LENGTH", "5");
-        environment.put("SHORT_CODE_MAX_ATTEMPTS", "9");
+        Map<String, String> environment = withRequired(Map.ofEntries(
+                Map.entry("PORT", " 9090 "),
+                Map.entry("DB_URL", " jdbc:h2:mem:test "),
+                Map.entry("DB_USER", " user "),
+                Map.entry("DB_PASSWORD", " secret "),
+                Map.entry("DB_POOL_SIZE", "4"),
+                Map.entry("REDIS_HOST", " redis.internal "),
+                Map.entry("REDIS_PORT", "6380"),
+                Map.entry("REDIS_PASSWORD", " redis-secret "),
+                Map.entry("REDIS_TIMEOUT_MS", "900"),
+                Map.entry("BASIC_AUTH_USERNAME", " alice "),
+                Map.entry("BASIC_AUTH_PASSWORD", " wonderland "),
+                Map.entry("PUBLIC_BASE_URL", " https://short.example.com/// "),
+                Map.entry("URL_TTL_DAYS", "7"),
+                Map.entry("CORS_ALLOWED_ORIGIN", " https://app.example.com/// "),
+                Map.entry("CLEANUP_ENABLED", " false "),
+                Map.entry("CLEANUP_INTERVAL_MINUTES", "15"),
+                Map.entry("CLEANUP_BATCH_SIZE", "250"),
+                Map.entry("SHORT_CODE_LENGTH", "5"),
+                Map.entry("SHORT_CODE_MAX_ATTEMPTS", "9")
+        ));
 
         AppConfig config = AppConfig.fromMap(environment);
 
@@ -87,13 +108,11 @@ class AppConfigTest {
 
     @Test
     void treatsBlankValuesAsUnset() {
-        Map<String, String> environment = Map.of(
+        AppConfig config = AppConfig.fromMap(withRequired(Map.of(
                 "PORT", "   ",
                 "DB_URL", "",
                 "CLEANUP_ENABLED", "\t"
-        );
-
-        AppConfig config = AppConfig.fromMap(environment);
+        )));
 
         assertThat(config.port()).isEqualTo(8080);
         assertThat(config.databaseUrl()).isEqualTo("jdbc:postgresql://localhost:5432/urlshortener");
@@ -103,12 +122,12 @@ class AppConfigTest {
     @Test
     void acceptsAllBooleanSpellings() {
         for (String value : new String[]{"true", "TRUE", "1", "yes", "on"}) {
-            assertThat(AppConfig.fromMap(Map.of("CLEANUP_ENABLED", value)).cleanupEnabled())
+            assertThat(AppConfig.fromMap(withRequired(Map.of("CLEANUP_ENABLED", value))).cleanupEnabled())
                     .as("truthy value %s", value)
                     .isTrue();
         }
         for (String value : new String[]{"false", "FALSE", "0", "no", "off"}) {
-            assertThat(AppConfig.fromMap(Map.of("CLEANUP_ENABLED", value)).cleanupEnabled())
+            assertThat(AppConfig.fromMap(withRequired(Map.of("CLEANUP_ENABLED", value))).cleanupEnabled())
                     .as("falsy value %s", value)
                     .isFalse();
         }
@@ -116,7 +135,7 @@ class AppConfigTest {
 
     @Test
     void treatsNullValuesAsUnset() {
-        Map<String, String> environment = new HashMap<>();
+        Map<String, String> environment = withRequired(Map.of());
         environment.put("PORT", null);
         environment.put("DB_URL", null);
         environment.put("CLEANUP_ENABLED", null);
@@ -130,12 +149,12 @@ class AppConfigTest {
 
     @Test
     void rejectsInvalidIntegersAndBooleans() {
-        assertThatThrownBy(() -> AppConfig.fromMap(Map.of("PORT", "not-a-number")))
+        assertThatThrownBy(() -> AppConfig.fromMap(withRequired(Map.of("PORT", "not-a-number"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("PORT")
                 .hasMessageContaining("integer");
 
-        assertThatThrownBy(() -> AppConfig.fromMap(Map.of("CLEANUP_ENABLED", "maybe")))
+        assertThatThrownBy(() -> AppConfig.fromMap(withRequired(Map.of("CLEANUP_ENABLED", "maybe"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CLEANUP_ENABLED")
                 .hasMessageContaining("boolean");
@@ -143,11 +162,11 @@ class AppConfigTest {
 
     @Test
     void validatesRanges() {
-        Map<String, String> tooSmallPort = Map.of("PORT", "0");
-        Map<String, String> tooLargePool = Map.of("DB_POOL_SIZE", "101");
-        Map<String, String> tooShortCode = Map.of("SHORT_CODE_LENGTH", "3");
-        Map<String, String> tooLongCode = Map.of("SHORT_CODE_LENGTH", "7");
-        Map<String, String> tooManyAttempts = Map.of("SHORT_CODE_MAX_ATTEMPTS", "21");
+        Map<String, String> tooSmallPort = withRequired(Map.of("PORT", "0"));
+        Map<String, String> tooLargePool = withRequired(Map.of("DB_POOL_SIZE", "101"));
+        Map<String, String> tooShortCode = withRequired(Map.of("SHORT_CODE_LENGTH", "3"));
+        Map<String, String> tooLongCode = withRequired(Map.of("SHORT_CODE_LENGTH", "7"));
+        Map<String, String> tooManyAttempts = withRequired(Map.of("SHORT_CODE_MAX_ATTEMPTS", "21"));
 
         assertThatThrownBy(() -> AppConfig.fromMap(tooSmallPort))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -195,8 +214,9 @@ class AppConfigTest {
                 .isInstanceOf(NullPointerException.class);
     }
 
-    @Test
-    void readsTheProcessEnvironment() {
-        assertThat(AppConfig.fromEnvironment()).isNotNull();
+    private static Map<String, String> withRequired(Map<String, String> overrides) {
+        Map<String, String> environment = new HashMap<>(REQUIRED);
+        environment.putAll(overrides);
+        return environment;
     }
 }

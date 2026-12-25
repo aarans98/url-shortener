@@ -1,6 +1,6 @@
 package com.urlshortener.repository.cache;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.factory.RedisPoolFactory;
 import com.urlshortener.metrics.InstrumentationService;
 import io.micrometer.core.instrument.Counter;

@@ -2,7 +2,7 @@ package com.urlshortener.controller;
 
 import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.api.dto.GenerateUrlResponse;
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.service.UrlService;
 import com.urlshortener.util.ErrorUtils;
 import com.urlshortener.util.JsonUtils;

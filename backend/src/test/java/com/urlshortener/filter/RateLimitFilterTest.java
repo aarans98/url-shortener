@@ -90,7 +90,10 @@ class RateLimitFilterTest {
     @Test
     void usesConfiguredAppConfigValues() {
         RateLimitFilter filter = new RateLimitFilter(
-                com.urlshortener.config.AppConfig.fromMap(java.util.Map.of(
+                com.urlshortener.AppConfig.fromMap(java.util.Map.of(
+                        "DB_PASSWORD", "test-db-password",
+                        "BASIC_AUTH_USERNAME", "admin",
+                        "BASIC_AUTH_PASSWORD", "secret",
                         "RATE_LIMIT_ENABLED", "true",
                         "RATE_LIMIT_GENERATE_REQUESTS", "1",
                         "RATE_LIMIT_WINDOW_SECONDS", "60"

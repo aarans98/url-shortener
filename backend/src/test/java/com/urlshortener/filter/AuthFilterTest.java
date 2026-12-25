@@ -1,6 +1,6 @@
 package com.urlshortener.filter;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,10 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 class AuthFilterTest {
 
-    private final AppConfig config = AppConfig.fromMap(Map.of());
+    private final AppConfig config = AppConfig.fromMap(Map.of(
+            "DB_PASSWORD", "test-db-password",
+            "BASIC_AUTH_USERNAME", "admin",
+            "BASIC_AUTH_PASSWORD", "admin"));
     private final AuthFilter filter = new AuthFilter(config);
 
     @Test

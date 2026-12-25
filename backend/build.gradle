@@ -1,0 +1,123 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'jacoco'
+    id 'io.freefair.lombok' version '8.10'
+}
+
+group = 'com.urlshortener'
+version = '1.0.0'
+
+application {
+    mainClass = 'com.urlshortener.Main'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+ext {
+    sparkVersion = '2.9.4'
+    jdbiVersion = '3.49.6'
+    jacksonVersion = '2.17.1'
+    hikariVersion = '5.1.0'
+    postgresqlVersion = '42.7.3'
+    flywayVersion = '9.22.3'
+    jedisVersion = '3.9.0'
+    micrometerVersion = '1.14.2'
+    slf4jVersion = '2.0.13'
+    logbackVersion = '1.5.6'
+    gsonVersion = '2.11.0'
+    junitVersion = '5.10.2'
+    assertjVersion = '3.25.3'
+    mockitoVersion = '5.14.2'
+    h2Version = '2.2.224'
+    testcontainersVersion = '2.0.5'
+    jacocoVersion = '0.8.16'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation "com.sparkjava:spark-core:${sparkVersion}"
+    implementation "org.jdbi:jdbi3-core:${jdbiVersion}"
+    implementation "org.jdbi:jdbi3-sqlobject:${jdbiVersion}"
+    implementation "org.postgresql:postgresql:${postgresqlVersion}"
+    implementation "com.zaxxer:HikariCP:${hikariVersion}"
+    implementation "org.flywaydb:flyway-core:${flywayVersion}"
+    implementation "redis.clients:jedis:${jedisVersion}"
+    implementation "io.micrometer:micrometer-registry-prometheus:${micrometerVersion}"
+    implementation "com.google.code.gson:gson:${gsonVersion}"
+    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
+    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:${jacksonVersion}"
+    implementation "org.slf4j:slf4j-api:${slf4jVersion}"
+    implementation "ch.qos.logback:logback-classic:${logbackVersion}"
+    implementation 'net.logstash.logback:logstash-logback-encoder:8.0'
+
+    testImplementation "org.junit.jupiter:junit-jupiter:${junitVersion}"
+    testImplementation "org.assertj:assertj-core:${assertjVersion}"
+    testImplementation "org.mockito:mockito-junit-jupiter:${mockitoVersion}"
+    testImplementation "com.h2database:h2:${h2Version}"
+    testImplementation "org.testcontainers:testcontainers:${testcontainersVersion}"
+    testImplementation "org.testcontainers:testcontainers-postgresql:${testcontainersVersion}"
+    testImplementation "org.testcontainers:testcontainers-junit-jupiter:${testcontainersVersion}"
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jacoco {
+    toolVersion = jacocoVersion
+}
+
+def coverageExclusions = [
+        '**/factory/**',
+        '**/Main.class',
+        '**/Server.class',
+        '**/contracts/**',
+        '**/constants/**',
+        '**/annotations/**'
+]
+
+test {
+    finalizedBy jacocoTestReport
+}
+
+jacocoTestReport {
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, exclude: coverageExclusions)
+    }))
+}
+
+jacocoTestCoverageVerification {
+    classDirectories.setFrom(files(classDirectories.files.collect {
+        fileTree(dir: it, exclude: coverageExclusions)
+    }))
+    violationRules {
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'INSTRUCTION'
+                value = 'COVEREDRATIO'
+                minimum = 0.95
+            }
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.95
+            }
+            limit {
+                counter = 'BRANCH'
+                value = 'COVEREDRATIO'
+                minimum = 0.95
+            }
+        }
+    }
+}
+
+check.dependsOn jacocoTestCoverageVerification

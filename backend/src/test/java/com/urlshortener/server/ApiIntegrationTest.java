@@ -3,7 +3,7 @@ package com.urlshortener.server;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urlshortener.Server;
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;

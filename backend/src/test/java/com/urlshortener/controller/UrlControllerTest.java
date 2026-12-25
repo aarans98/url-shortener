@@ -1,6 +1,6 @@
 package com.urlshortener.controller;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.model.ApiException;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
@@ -27,7 +27,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UrlControllerTest {
 
-    private final AppConfig config = AppConfig.fromMap(Map.of());
+    private final AppConfig config = AppConfig.fromMap(Map.of(
+            "DB_PASSWORD", "test-db-password",
+            "BASIC_AUTH_USERNAME", "admin",
+            "BASIC_AUTH_PASSWORD", "secret"));
     private final AtomicInteger codes = new AtomicInteger();
     private Jdbi jdbi;
     private UrlController controller;

@@ -1,6 +1,6 @@
 package com.urlshortener.service;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.repository.UrlPersistence;
 import org.slf4j.Logger;

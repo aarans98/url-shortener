@@ -1,6 +1,6 @@
-package com.urlshortener.server;
+package com.urlshortener.factory;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

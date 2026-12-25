@@ -1,6 +1,5 @@
 package com.urlshortener;
 
-import com.urlshortener.config.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;

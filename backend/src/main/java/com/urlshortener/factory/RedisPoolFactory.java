@@ -1,6 +1,6 @@
 package com.urlshortener.factory;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
 

@@ -1,7 +1,7 @@
 package com.urlshortener.service;
 
 import com.urlshortener.api.dto.GenerateUrlRequest;
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.model.IdempotencyConflictException;
 import com.urlshortener.model.IdempotencyRecord;
 import com.urlshortener.model.ShortCodeCollisionException;

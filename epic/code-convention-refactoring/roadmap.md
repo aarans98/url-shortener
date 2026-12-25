@@ -1,0 +1,114 @@
+# Backend Roadmap
+
+## Goal
+
+Move the URL shortener backend from the current Maven + Jackson layout to the
+`java-service-scaffold` standard: Gradle, Gson, Lombok, manual wiring in one
+composition root, Flyway as a separate migration entry point, and containerised
+local runs. Public HTTP behaviour stays the same.
+
+Legend: `[ ]` not started, `[~]` in progress, `[x]` done. Iteration numbers match plan.md.
+
+## Phase 1: Now (scaffold migration)
+
+### Iteration 0: Baseline
+- [x] Run `mvn -B verify` in `backend/` and record test count and coverage
+- [x] Capture golden responses: generate, redirect, `/health`, `/metrics` metric names
+- [x] Save golden set under `epic/code-convention-refactoring/golden/`
+
+### Iteration 1: Gradle skeleton and wiring
+- [x] Add `build.gradle`, `settings.gradle`, Gradle wrapper
+- [x] Add Lombok, Gson, JaCoCo with 95% gate (instruction, line, branch)
+- [x] Add `Main`, `Server`, `factory/ServerFactory` (two overloads)
+- [x] Add `AppConfig`, `constants/ConfigConstants`
+- [x] Add `controller/HealthController` for `/health`
+- [~] Verify: `./gradlew build` green (all pass except `JavaServiceIntegrationTest`: Testcontainers cannot reach Postgres under Colima)
+- [x] Verify: `/health` returns 200 locally
+
+### Iteration 2: Config and secrets
+- [x] Remove hardcoded defaults for basic auth username and password
+- [x] Remove hardcoded default for DB password
+- [x] Required keys fail fast in `AppConfig.fromMap` (`IllegalStateException`, keys fixed in code, no `Set` parameter)
+- [x] Add `.env.example` with placeholders only
+- [x] Update `AppConfigTest` for required-key failure
+- [x] Verify: config tests green
+
+### Iteration 3: Database
+- [ ] Add `factory/DBFactory` (Hikari, Jdbi, SqlObjectPlugin)
+- [ ] Add `repository/UrlDBInterface` (SqlObject queries)
+- [ ] Add `repository/mapper/UrlMapper`
+- [ ] Add `repository/UrlRepository` (keep 23505 to collision translation)
+- [ ] Keep `ping()` non-throwing
+- [ ] Move Flyway out of server boot into `db/migration/flyway/Migration`
+- [ ] Verify: repository tests green (H2)
+- [ ] Verify: `Migration` applies V1..V4 to local Postgres
+
+### Iteration 4: Redis cache
+- [ ] Add `factory/RedisConnectionFactory`
+- [ ] Add `repository/RedisCacheRepository` (cache-aside, key `url:{code}`)
+- [ ] Keep `CacheStore` interface for test fakes
+- [ ] Swallow Redis errors; never break redirects
+- [ ] Record cache hit/miss and lookup latency
+- [ ] Verify: tests for cache-aside, Redis down, swallowed errors
+
+### Iteration 5: Service and HTTP contract
+- [ ] Move `UrlService`, `Base62ShortCodeGenerator` to `service/`
+- [ ] Move validators to `validators/`
+- [ ] Move DTOs to `contracts/`
+- [ ] Move `ApiException` and related to `exception/`
+- [ ] Move `ErrorUtils` to `utils/`
+- [ ] Gson writer with `@SerializedName` keeping field names and envelope
+- [ ] Verify: controller and API integration tests pass, assertions unchanged
+
+### Iteration 6: Interceptors and metrics
+- [ ] Replace `RequestLoggingFilter` with `interceptors/WideEventFilter`
+- [ ] Ensure only one request summary log line per request
+- [ ] Move `AuthFilter`, `RateLimitFilter`, `HttpMetricsFilter` to `interceptors/`
+- [ ] Move `InstrumentationService`, `MetricsRegistryFactory`, `HttpRoutes` to `instrumentation/`
+- [ ] Verify: `/metrics` names and labels match golden set
+
+### Iteration 7: Cleanup job and migration tests
+- [ ] Move `ExpiredUrlCleanupJob` to `service/`; keep config keys
+- [ ] Add `Migration` test confirming V1..V4 apply
+- [ ] Verify: `./gradlew test` green
+
+### Iteration 8: Containers and docs
+- [ ] Dockerfile: Gradle `installDist`, `eclipse-temurin:21-jre`, non-root user
+- [ ] Decide OpenTelemetry agent keep or drop (plan decision 4)
+- [ ] `docker-compose.yml`: postgres, redis, one-shot migrate, app
+- [ ] Add `.dockerignore`
+- [ ] Write `CLAUDE.md` (build, env keys, Docker, Agent Rules)
+- [ ] Remove `pom.xml`, `pmd-ruleset.xml`, `AGENTS.md` after merge
+- [ ] Verify: `docker compose config -q` passes
+- [ ] Verify: `docker compose up` reaches `/health` 200
+
+### Iteration 9: Final gate
+- [ ] `./gradlew build` with JaCoCo >= 95%
+- [ ] Smoke: generate, redirect, custom code, rate limit, auth failure, `/metrics`
+- [ ] Diff public responses against golden set; zero unexplained differences
+
+## Phase 2: Next (hardening)
+
+- [ ] Rate limit and auth tests against real Redis (Testcontainers or compose)
+- [ ] Review short code collision metrics; set alerting thresholds
+- [ ] Move expired URL cleanup to a scheduled job container (when traffic justifies)
+- [ ] Pin base images by digest
+
+## Phase 3: Later (features)
+
+- [ ] Custom domain per tenant on the public base URL
+- [ ] Click analytics export (Kafka or batch to warehouse)
+- [ ] Admin API for listing and disabling links
+- [ ] Read replica for redirect lookups when Postgres read load grows
+
+## Non-goals for the migration
+
+- No change to public routes, status codes, or the JSON envelope.
+- No framework swap (stay on Spark).
+- No new storage engine.
+
+## Success criteria
+
+- [ ] `./gradlew build` passes with JaCoCo 95% on instruction, line, and branch
+- [ ] `docker compose up` brings up Postgres, Redis, migrate job, and app; `GET /health` returns 200
+- [ ] Existing redirect and generate contract tests pass unchanged

@@ -2,12 +2,12 @@ package com.urlshortener;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.cache.RedisCacheStore;
 import com.urlshortener.factory.RedisPoolFactory;
-import com.urlshortener.server.ServerFactory;
+import com.urlshortener.factory.ServerFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -68,7 +68,7 @@ class JavaServiceIntegrationTest {
     @BeforeAll
     static void startTheRealService() {
         serverConfig = serverConfig(freePort());
-        runningServer = App.start(serverConfig);
+        runningServer = Main.start(serverConfig);
     }
 
     @AfterAll

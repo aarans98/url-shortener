@@ -1,17 +1,16 @@
-package com.urlshortener.server;
+package com.urlshortener.factory;
 
+import com.urlshortener.AppConfig;
 import com.urlshortener.Server;
-import com.urlshortener.config.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;
+import com.urlshortener.filter.RateLimitFilter;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.metrics.MetricsRegistryFactory;
-import com.urlshortener.factory.DataSourceFactory;
 import com.urlshortener.repository.UrlPersistence;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.repository.cache.RedisCacheStore;
-import com.urlshortener.factory.RedisPoolFactory;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
@@ -39,62 +38,67 @@ public final class ServerFactory {
     private ServerFactory() {
     }
 
-    @SuppressWarnings("PMD.CloseResource") // redis is closed on creation failure; Server owns it on success
     public static Server create(AppConfig config) {
         MetricsRegistryFactory.MetricsRuntime metricsRuntime = MetricsRegistryFactory.create();
-        InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
         HikariDataSource dataSource = DataSourceFactory.create(config, metricsRuntime);
         try {
             migrate(dataSource);
-
-            Jdbi jdbi = Jdbi.create(dataSource)
-                    .installPlugin(new SqlObjectPlugin());
-
-            JedisPool jedisPool = RedisPoolFactory.create(config);
-            RedisCacheStore redis = new RedisCacheStore(jedisPool, instrumentation);
-            logRedisReachability(config, redis);
-            try {
-                CacheStore cache = redis;
-                UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
-
-                UrlService urlService = new UrlService(
-                        persistence,
-                        cache,
-                        new Base62ShortCodeGenerator(config.shortCodeLength()),
-                        new UrlValidator(),
-                        config,
-                        Clock.systemUTC()
-                );
-
-                UrlController urlController = new UrlController(urlService, config);
-                HealthController healthController = new HealthController(persistence, cache);
-                AuthFilter authFilter = new AuthFilter(config, instrumentation);
-                com.urlshortener.filter.RateLimitFilter rateLimitFilter = new com.urlshortener.filter.RateLimitFilter(config, instrumentation);
-                ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config, instrumentation);
-
-                return new Server(
-                        config,
-                        urlController,
-                        healthController,
-                        authFilter,
-                        rateLimitFilter,
-                        cache,
-                        dataSource,
-                        cleanupJob,
-                        instrumentation,
-                        metricsRuntime
-                );
-            } catch (RuntimeException exception) {
-                try {
-                    redis.close();
-                } catch (RuntimeException closeException) {
-                    exception.addSuppressed(closeException);
-                }
-                throw exception;
-            }
+            return create(config, metricsRuntime, dataSource, RedisPoolFactory.create(config));
         } catch (RuntimeException exception) {
             dataSource.close();
             metricsRuntime.close();
+            throw exception;
+        }
+    }
+
+    @SuppressWarnings("PMD.CloseResource") // redis is closed on creation failure; Server owns it on success
+    public static Server create(AppConfig config,
+                                MetricsRegistryFactory.MetricsRuntime metricsRuntime,
+                                HikariDataSource dataSource,
+                                JedisPool jedisPool) {
+        InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
+        Jdbi jdbi = Jdbi.create(dataSource)
+                .installPlugin(new SqlObjectPlugin());
+
+        RedisCacheStore redis = new RedisCacheStore(jedisPool, instrumentation);
+        logRedisReachability(config, redis);
+        try {
+            CacheStore cache = redis;
+            UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
+
+            UrlService urlService = new UrlService(
+                    persistence,
+                    cache,
+                    new Base62ShortCodeGenerator(config.shortCodeLength()),
+                    new UrlValidator(),
+                    config,
+                    Clock.systemUTC()
+            );
+
+            UrlController urlController = new UrlController(urlService, config);
+            HealthController healthController = new HealthController(persistence, cache);
+            AuthFilter authFilter = new AuthFilter(config, instrumentation);
+            RateLimitFilter rateLimitFilter = new RateLimitFilter(config, instrumentation);
+            ExpiredUrlCleanupJob cleanupJob = new ExpiredUrlCleanupJob(persistence, config, instrumentation);
+
+            return new Server(
+                    config,
+                    urlController,
+                    healthController,
+                    authFilter,
+                    rateLimitFilter,
+                    cache,
+                    dataSource,
+                    cleanupJob,
+                    instrumentation,
+                    metricsRuntime
+            );
+        } catch (RuntimeException exception) {
+            try {
+                redis.close();
+            } catch (RuntimeException closeException) {
+                exception.addSuppressed(closeException);
+            }
             throw exception;
         }
     }

@@ -1,6 +1,6 @@
 package com.urlshortener.filter;
 
-import com.urlshortener.config.AppConfig;
+import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.HttpRoutes;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.model.ApiException;
