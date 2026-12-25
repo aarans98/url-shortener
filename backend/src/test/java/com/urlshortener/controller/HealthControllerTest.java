@@ -1,7 +1,7 @@
 package com.urlshortener.controller;
 
 import com.urlshortener.api.dto.HealthResponse;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.util.JsonUtils;
 import org.jdbi.v3.core.Jdbi;
@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HealthControllerTest {
 
     private Jdbi jdbi;
-    private UrlPersistence persistence;
+    private UrlRepository persistence;
 
     @BeforeEach
     void setUp() {
@@ -41,7 +41,7 @@ class HealthControllerTest {
                     """);
         });
 
-        persistence = new UrlPersistence(jdbi);
+        persistence = new UrlRepository(jdbi);
     }
 
     @Test
@@ -81,7 +81,7 @@ class HealthControllerTest {
         closedPool.setPassword("");
         closedPool.setMaximumPoolSize(1);
         Jdbi downJdbi = Jdbi.create(closedPool).installPlugin(new SqlObjectPlugin());
-        UrlPersistence downPersistence = new UrlPersistence(downJdbi);
+        UrlRepository downPersistence = new UrlRepository(downJdbi);
         closedPool.close();
 
         HealthController controller = new HealthController(downPersistence, new FixedCache(true));

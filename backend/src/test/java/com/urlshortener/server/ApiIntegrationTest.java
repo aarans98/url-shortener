@@ -9,7 +9,7 @@ import com.urlshortener.controller.UrlController;
 import com.urlshortener.filter.AuthFilter;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.metrics.MetricsRegistryFactory;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
@@ -56,7 +56,7 @@ class ApiIntegrationTest {
 
     private HikariDataSource dataSource;
     private Jdbi jdbi;
-    private UrlPersistence persistence;
+    private UrlRepository persistence;
     private Server server;
     private MetricsRegistryFactory.MetricsRuntime metricsRuntime;
     private PrometheusMeterRegistry registry;
@@ -103,7 +103,7 @@ class ApiIntegrationTest {
         jdbi = Jdbi.create(dataSource).installPlugin(new SqlObjectPlugin());
         createTable();
 
-        persistence = new UrlPersistence(jdbi, instrumentation);
+        persistence = new UrlRepository(jdbi, instrumentation);
         CacheStore cache = new InMemoryCache(instrumentation);
         UrlService urlService = new UrlService(
                 persistence,

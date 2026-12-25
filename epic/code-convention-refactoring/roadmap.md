@@ -34,22 +34,22 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` done. Iteration numbers matc
 - [x] Verify: config tests green
 
 ### Iteration 3: Database
-- [ ] Add `factory/DBFactory` (Hikari, Jdbi, SqlObjectPlugin)
-- [ ] Add `repository/UrlDBInterface` (SqlObject queries)
-- [ ] Add `repository/mapper/UrlMapper`
-- [ ] Add `repository/UrlRepository` (keep 23505 to collision translation)
-- [ ] Keep `ping()` non-throwing
-- [ ] Move Flyway out of server boot into `db/migration/flyway/Migration`
-- [ ] Verify: repository tests green (H2)
-- [ ] Verify: `Migration` applies V1..V4 to local Postgres
+- [x] Add `factory/DBFactory` (Hikari, Jdbi, SqlObjectPlugin)
+- [x] Add `repository/UrlDBInterface` (SqlObject queries)
+- [x] Add `repository/mapper/UrlMapper`
+- [x] Add `repository/UrlRepository` (keep 23505 to collision translation)
+- [x] Keep `ping()` non-throwing
+- [x] Move Flyway out of server boot into `db/migration/flyway/Migration`
+- [x] Verify: repository tests green (H2) (148 run, only `JavaServiceIntegrationTest` fails: no Docker in Gradle run)
+- [~] Verify: `Migration` applies V1..V4 to local Postgres (not run: credential access denied; run manually)
 
 ### Iteration 4: Redis cache
-- [ ] Add `factory/RedisConnectionFactory`
-- [ ] Add `repository/RedisCacheRepository` (cache-aside, key `url:{code}`)
-- [ ] Keep `CacheStore` interface for test fakes
-- [ ] Swallow Redis errors; never break redirects
-- [ ] Record cache hit/miss and lookup latency
-- [ ] Verify: tests for cache-aside, Redis down, swallowed errors
+- [x] Add `factory/RedisConnectionFactory`
+- [x] Add `repository/RedisCacheRepository` (cache-aside, key `url:{code}`)
+- [x] Keep `CacheStore` interface for test fakes
+- [x] Swallow Redis errors; never break redirects
+- [x] Record cache hit/miss and lookup latency
+- [~] Verify: tests for cache-aside, Redis down, swallowed errors (`RedisCacheRepositoryTest` green; cache-aside case in `JavaServiceIntegrationTest` not run)
 
 ### Iteration 5: Service and HTTP contract
 - [ ] Move `UrlService`, `Base62ShortCodeGenerator` to `service/`

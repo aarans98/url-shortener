@@ -2,7 +2,7 @@ package com.urlshortener.controller;
 
 import com.urlshortener.api.dto.HealthResponse;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.util.JsonUtils;
 import spark.Request;
 import spark.Response;
@@ -13,10 +13,10 @@ public final class HealthController {
     private static final String STATUS_DEGRADED = "DEGRADED";
     private static final String STATUS_DOWN = "DOWN";
 
-    private final UrlPersistence persistence;
+    private final UrlRepository persistence;
     private final CacheStore cache;
 
-    public HealthController(UrlPersistence persistence, CacheStore cache) {
+    public HealthController(UrlRepository persistence, CacheStore cache) {
         this.persistence = persistence;
         this.cache = cache;
     }

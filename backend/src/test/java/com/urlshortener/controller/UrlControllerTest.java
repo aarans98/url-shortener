@@ -2,7 +2,7 @@ package com.urlshortener.controller;
 
 import com.urlshortener.AppConfig;
 import com.urlshortener.model.ApiException;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.service.UrlService;
 import com.urlshortener.validator.UrlValidator;
@@ -68,7 +68,7 @@ class UrlControllerTest {
         });
 
         UrlService service = new UrlService(
-                new UrlPersistence(jdbi),
+                new UrlRepository(jdbi),
                 new NoopCache(),
                 () -> String.format("K%05d", codes.incrementAndGet()),
                 new UrlValidator(),

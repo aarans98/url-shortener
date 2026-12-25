@@ -1,6 +1,7 @@
-package com.urlshortener.repository.cache;
+package com.urlshortener.repository;
 
 import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.repository.cache.CacheStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.Jedis;
@@ -16,14 +17,14 @@ import java.util.Optional;
  * miss so redirects continue to be served from PostgreSQL. This is the
  * cache-aside pattern with graceful degradation.</p>
  */
-public final class RedisCacheStore implements CacheStore {
+public final class RedisCacheRepository implements CacheStore {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(RedisCacheStore.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(RedisCacheRepository.class);
 
     private final JedisPool pool;
     private final InstrumentationService instrumentation;
 
-    public RedisCacheStore(JedisPool pool, InstrumentationService instrumentation) {
+    public RedisCacheRepository(JedisPool pool, InstrumentationService instrumentation) {
         this.pool = pool;
         this.instrumentation = instrumentation;
     }

@@ -2,7 +2,7 @@ package com.urlshortener.service;
 
 import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.jdbi.v3.core.Jdbi;
@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 class ExpiredUrlCleanupJobTest {
 
     private Jdbi jdbi;
-    private UrlPersistence persistence;
+    private UrlRepository persistence;
 
     @BeforeEach
     void setUp() {
@@ -53,7 +53,7 @@ class ExpiredUrlCleanupJobTest {
                     """);
         });
 
-        persistence = new UrlPersistence(jdbi);
+        persistence = new UrlRepository(jdbi);
     }
 
     @Test
@@ -124,7 +124,7 @@ class ExpiredUrlCleanupJobTest {
     void recordsSuccessfulRunsAndDeletedRows() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         InstrumentationService instrumentation = new InstrumentationService(registry);
-        UrlPersistence instrumented = new UrlPersistence(jdbi, instrumentation);
+        UrlRepository instrumented = new UrlRepository(jdbi, instrumentation);
 
         Instant now = Instant.now();
         for (int index = 0; index < 3; index++) {
@@ -152,7 +152,7 @@ class ExpiredUrlCleanupJobTest {
     void recordsFailedRuns() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         InstrumentationService instrumentation = new InstrumentationService(registry);
-        UrlPersistence instrumented = new UrlPersistence(jdbi, instrumentation);
+        UrlRepository instrumented = new UrlRepository(jdbi, instrumentation);
         jdbi.useHandle(handle -> handle.execute("DROP TABLE urls"));
 
         ExpiredUrlCleanupJob job = new ExpiredUrlCleanupJob(

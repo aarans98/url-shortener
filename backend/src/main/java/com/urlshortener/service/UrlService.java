@@ -7,7 +7,7 @@ import com.urlshortener.model.IdempotencyRecord;
 import com.urlshortener.model.ShortCodeCollisionException;
 import com.urlshortener.model.ShortCodeGenerationException;
 import com.urlshortener.model.UrlRecord;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.util.ErrorUtils;
@@ -35,7 +35,7 @@ public final class UrlService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UrlService.class);
 
-    private final UrlPersistence persistence;
+    private final UrlRepository persistence;
     private final CacheStore cache;
     private final ShortCodeGenerator codeGenerator;
     private final UrlValidator validator;
@@ -43,7 +43,7 @@ public final class UrlService {
     private final Clock clock;
 
     public UrlService(
-            UrlPersistence persistence,
+            UrlRepository persistence,
             CacheStore cache,
             ShortCodeGenerator codeGenerator,
             UrlValidator validator,

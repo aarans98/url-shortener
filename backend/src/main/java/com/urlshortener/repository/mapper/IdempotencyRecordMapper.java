@@ -1,4 +1,4 @@
-package com.urlshortener.repository;
+package com.urlshortener.repository.mapper;
 
 import com.urlshortener.model.IdempotencyRecord;
 import org.jdbi.v3.core.mapper.RowMapper;
@@ -7,7 +7,7 @@ import org.jdbi.v3.core.statement.StatementContext;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
-public final class IdempotencyRecordRowMapper implements RowMapper<IdempotencyRecord> {
+public final class IdempotencyRecordMapper implements RowMapper<IdempotencyRecord> {
 
     @Override
     public IdempotencyRecord map(ResultSet resultSet, StatementContext context) throws SQLException {

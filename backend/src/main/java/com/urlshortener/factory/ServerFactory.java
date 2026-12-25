@@ -8,28 +8,25 @@ import com.urlshortener.filter.AuthFilter;
 import com.urlshortener.filter.RateLimitFilter;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.metrics.MetricsRegistryFactory;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.RedisCacheRepository;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.repository.cache.RedisCacheStore;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
 import com.urlshortener.validator.UrlValidator;
 import com.zaxxer.hikari.HikariDataSource;
-import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.output.MigrateResult;
 import org.jdbi.v3.core.Jdbi;
-import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import redis.clients.jedis.JedisPool;
 
-import javax.sql.DataSource;
 import java.time.Clock;
 
 /**
- * Composition root. Builds the database pool, runs migrations, wires
- * repositories/services/controllers and returns a ready-to-start {@link Server}.
+ * Composition root. Builds the database pool, wires repositories, services,
+ * controllers and returns a ready-to-start {@link Server}. Schema migrations
+ * run separately via {@code db.migration.flyway.Migration}.
  */
 public final class ServerFactory {
 
@@ -40,10 +37,9 @@ public final class ServerFactory {
 
     public static Server create(AppConfig config) {
         MetricsRegistryFactory.MetricsRuntime metricsRuntime = MetricsRegistryFactory.create();
-        HikariDataSource dataSource = DataSourceFactory.create(config, metricsRuntime);
+        HikariDataSource dataSource = DBFactory.createDataSource(config, metricsRuntime);
         try {
-            migrate(dataSource);
-            return create(config, metricsRuntime, dataSource, RedisPoolFactory.create(config));
+            return create(config, metricsRuntime, dataSource, RedisConnectionFactory.create(config));
         } catch (RuntimeException exception) {
             dataSource.close();
             metricsRuntime.close();
@@ -57,14 +53,13 @@ public final class ServerFactory {
                                 HikariDataSource dataSource,
                                 JedisPool jedisPool) {
         InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
-        Jdbi jdbi = Jdbi.create(dataSource)
-                .installPlugin(new SqlObjectPlugin());
+        Jdbi jdbi = DBFactory.createJdbi(dataSource);
 
-        RedisCacheStore redis = new RedisCacheStore(jedisPool, instrumentation);
+        RedisCacheRepository redis = new RedisCacheRepository(jedisPool, instrumentation);
         logRedisReachability(config, redis);
         try {
             CacheStore cache = redis;
-            UrlPersistence persistence = new UrlPersistence(jdbi, instrumentation);
+            UrlRepository persistence = new UrlRepository(jdbi, instrumentation);
 
             UrlService urlService = new UrlService(
                     persistence,
@@ -103,23 +98,12 @@ public final class ServerFactory {
         }
     }
 
-    private static void logRedisReachability(AppConfig config, RedisCacheStore redis) {
+    private static void logRedisReachability(AppConfig config, RedisCacheRepository redis) {
         if (redis.ping()) {
             LOGGER.info("Connected to Redis at {}:{}", config.redisHost(), config.redisPort());
         } else {
             LOGGER.warn("Redis is not reachable at {}:{}; running in database-only mode",
                     config.redisHost(), config.redisPort());
         }
-    }
-
-    private static void migrate(DataSource dataSource) {
-        Flyway flyway = Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:db/migration")
-                .cleanDisabled(true)
-                .load();
-        MigrateResult result = flyway.migrate();
-        LOGGER.info("Flyway applied {} migration(s); schema version {}",
-                result.migrationsExecuted, result.targetSchemaVersion);
     }
 }

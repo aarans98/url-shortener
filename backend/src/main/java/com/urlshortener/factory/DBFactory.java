@@ -5,13 +5,17 @@ import com.urlshortener.metrics.MetricsRegistryFactory;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory;
+import org.jdbi.v3.core.Jdbi;
+import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 
-public final class DataSourceFactory {
+import javax.sql.DataSource;
 
-    private DataSourceFactory() {
+public final class DBFactory {
+
+    private DBFactory() {
     }
 
-    public static HikariDataSource create(AppConfig config, MetricsRegistryFactory.MetricsRuntime metricsRuntime) {
+    public static HikariDataSource createDataSource(AppConfig config, MetricsRegistryFactory.MetricsRuntime metricsRuntime) {
         HikariConfig hikariConfig = new HikariConfig();
         hikariConfig.setJdbcUrl(config.databaseUrl());
         hikariConfig.setUsername(config.databaseUser());
@@ -26,5 +30,9 @@ public final class DataSourceFactory {
                 new MicrometerMetricsTrackerFactory(metricsRuntime.registry())
         );
         return new HikariDataSource(hikariConfig);
+    }
+
+    public static Jdbi createJdbi(DataSource dataSource) {
+        return Jdbi.create(dataSource).installPlugin(new SqlObjectPlugin());
     }
 }

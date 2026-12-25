@@ -1,7 +1,7 @@
-package com.urlshortener.repository.cache;
+package com.urlshortener.repository;
 
 import com.urlshortener.AppConfig;
-import com.urlshortener.factory.RedisPoolFactory;
+import com.urlshortener.factory.RedisConnectionFactory;
 import com.urlshortener.metrics.InstrumentationService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -12,12 +12,12 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-class RedisCacheStoreTest {
+class RedisCacheRepositoryTest {
 
     @Test
     void recordsFailuresForEveryOperationWhenRedisIsUnavailable() {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(config()), new InstrumentationService(registry));
+        RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(config()), new InstrumentationService(registry));
 
         // A non-positive TTL is ignored before Redis is touched.
         cache.put("url:zero", "https://example.com", Duration.ZERO);
@@ -41,7 +41,7 @@ class RedisCacheStoreTest {
 
     @Test
     void operationsDoNotThrowWithNoopInstrumentation() {
-        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(config()), InstrumentationService.noop());
+        RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(config()), InstrumentationService.noop());
 
         assertThatCode(() -> {
             cache.get("url:test");

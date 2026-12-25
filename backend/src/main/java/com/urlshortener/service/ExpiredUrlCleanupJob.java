@@ -2,7 +2,7 @@ package com.urlshortener.service;
 
 import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,18 +26,18 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(ExpiredUrlCleanupJob.class);
     private static final int MAX_BATCHES_PER_RUN = 100;
 
-    private final UrlPersistence persistence;
+    private final UrlRepository persistence;
     private final int batchSize;
     private final int urlTtlDays;
     private final InstrumentationService instrumentation;
     private final ScheduledExecutorService scheduler;
 
-    public ExpiredUrlCleanupJob(UrlPersistence persistence, AppConfig config) {
+    public ExpiredUrlCleanupJob(UrlRepository persistence, AppConfig config) {
         this(persistence, config, InstrumentationService.noop());
     }
 
     public ExpiredUrlCleanupJob(
-            UrlPersistence persistence,
+            UrlRepository persistence,
             AppConfig config,
             InstrumentationService instrumentation
     ) {

@@ -4,7 +4,7 @@ import com.urlshortener.api.dto.GenerateUrlRequest;
 import com.urlshortener.AppConfig;
 import com.urlshortener.model.ApiException;
 import com.urlshortener.model.ShortCodeGenerationException;
-import com.urlshortener.repository.UrlPersistence;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.validator.UrlValidator;
@@ -31,7 +31,7 @@ class UrlServiceTest {
 
     private static final String BASE_URL = "https://sho.rt";
 
-    private UrlPersistence persistence;
+    private UrlRepository persistence;
     private RecordingCache cache;
     private AppConfig config;
 
@@ -67,7 +67,7 @@ class UrlServiceTest {
                     """);
         });
 
-        persistence = new UrlPersistence(jdbi);
+        persistence = new UrlRepository(jdbi);
         cache = new RecordingCache();
         config = config(3);
     }

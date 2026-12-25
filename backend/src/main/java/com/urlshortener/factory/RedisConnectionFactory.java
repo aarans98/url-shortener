@@ -4,9 +4,9 @@ import com.urlshortener.AppConfig;
 import redis.clients.jedis.JedisPool;
 import redis.clients.jedis.JedisPoolConfig;
 
-public final class RedisPoolFactory {
+public final class RedisConnectionFactory {
 
-    private RedisPoolFactory() {
+    private RedisConnectionFactory() {
     }
 
     public static JedisPool create(AppConfig config) {

@@ -5,8 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.urlshortener.AppConfig;
 import com.urlshortener.metrics.InstrumentationService;
 import com.urlshortener.repository.cache.CacheKey;
-import com.urlshortener.repository.cache.RedisCacheStore;
-import com.urlshortener.factory.RedisPoolFactory;
+import com.urlshortener.repository.RedisCacheRepository;
+import com.urlshortener.factory.RedisConnectionFactory;
+import com.urlshortener.db.migration.flyway.Migration;
 import com.urlshortener.factory.ServerFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,7 +30,6 @@ import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * End-to-end tests for the Java service itself. These start the real
@@ -67,6 +67,7 @@ class JavaServiceIntegrationTest {
 
     @BeforeAll
     static void startTheRealService() {
+        Migration.migrate(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         serverConfig = serverConfig(freePort());
         runningServer = Main.start(serverConfig);
     }
@@ -152,7 +153,7 @@ class JavaServiceIntegrationTest {
 
     @Test
     void redisCacheStoreReadsWritesDeletesAndDegradesAfterClose() {
-        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(cacheConfig("", 1_000)), InstrumentationService.noop());
+        RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(cacheConfig("", 1_000)), InstrumentationService.noop());
 
         assertThat(cache.ping()).isTrue();
         cache.put("url:test", "https://example.com", Duration.ofMinutes(5));
@@ -173,7 +174,7 @@ class JavaServiceIntegrationTest {
 
     @Test
     void redisCacheStoreSurvivesAuthenticationFailuresAndStillCloses() {
-        RedisCacheStore cache = new RedisCacheStore(RedisPoolFactory.create(cacheConfig("unused-password", 100)), InstrumentationService.noop());
+        RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(cacheConfig("unused-password", 100)), InstrumentationService.noop());
 
         assertThat(cache.ping()).isFalse();
         assertThat(cache.get("url:test")).isEmpty();
@@ -182,31 +183,6 @@ class JavaServiceIntegrationTest {
         cache.close();
     }
 
-    @Test
-    void serverFactoryClosesThePoolWhenMigrationsFail() throws Exception {
-        // A reachable database whose schema already contains the objects from
-        // V1 makes Flyway fail after the pool has been created, which exercises
-        // the cleanup path in ServerFactory.create.
-        String databaseName = "broken_" + System.nanoTime();
-        try (java.sql.Connection admin = java.sql.DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-             java.sql.Statement statement = admin.createStatement()) {
-            statement.execute("CREATE DATABASE " + databaseName);
-        }
-
-        String brokenUrl = "jdbc:postgresql://" + POSTGRES.getHost() + ":"
-                + POSTGRES.getMappedPort(5432) + "/" + databaseName;
-        try (java.sql.Connection broken = java.sql.DriverManager.getConnection(
-                brokenUrl, POSTGRES.getUsername(), POSTGRES.getPassword());
-             java.sql.Statement statement = broken.createStatement()) {
-            statement.execute("CREATE TABLE urls (id INT)");
-        }
-
-        AppConfig broken = configWithDatabase(brokenUrl, freePort());
-
-        assertThatThrownBy(() -> ServerFactory.create(broken))
-                .isInstanceOf(RuntimeException.class);
-    }
 
     private static AppConfig serverConfig(int port) {
         return new AppConfig(
@@ -219,30 +195,6 @@ class JavaServiceIntegrationTest {
                 REDIS.getMappedPort(6379),
                 "",
                 1_000,
-                USERNAME,
-                PASSWORD,
-                "http://localhost:" + port,
-                30,
-                "http://localhost:3000",
-                false,
-                60,
-                1_000,
-                6,
-                5
-        );
-    }
-
-    private static AppConfig configWithDatabase(String jdbcUrl, int port) {
-        return new AppConfig(
-                port,
-                jdbcUrl,
-                POSTGRES.getUsername(),
-                POSTGRES.getPassword(),
-                1,
-                REDIS.getHost(),
-                REDIS.getMappedPort(6379),
-                "",
-                500,
                 USERNAME,
                 PASSWORD,
                 "http://localhost:" + port,
