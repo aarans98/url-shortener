@@ -1,11 +1,11 @@
 package com.urlshortener.controller;
 
 import com.urlshortener.AppConfig;
-import com.urlshortener.model.ApiException;
+import com.urlshortener.exception.ApiException;
 import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.service.UrlService;
-import com.urlshortener.validator.UrlValidator;
+import com.urlshortener.validators.UrlValidator;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.BeforeEach;

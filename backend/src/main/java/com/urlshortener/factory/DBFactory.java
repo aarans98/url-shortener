@@ -1,7 +1,7 @@
 package com.urlshortener.factory;
 
 import com.urlshortener.AppConfig;
-import com.urlshortener.metrics.MetricsRegistryFactory;
+import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory;

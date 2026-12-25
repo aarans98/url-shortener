@@ -1,12 +1,12 @@
 package com.urlshortener.controller;
 
-import com.urlshortener.api.dto.GenerateUrlRequest;
-import com.urlshortener.api.dto.GenerateUrlResponse;
+import com.urlshortener.contracts.GenerateUrlRequest;
+import com.urlshortener.contracts.GenerateUrlResponse;
 import com.urlshortener.AppConfig;
 import com.urlshortener.service.UrlService;
-import com.urlshortener.util.ErrorUtils;
-import com.urlshortener.util.JsonUtils;
-import com.urlshortener.validator.GenerateUrlRequestValidator;
+import com.urlshortener.utils.ErrorUtils;
+import com.urlshortener.utils.JsonUtils;
+import com.urlshortener.validators.GenerateUrlRequestValidator;
 import spark.Request;
 import spark.Response;
 

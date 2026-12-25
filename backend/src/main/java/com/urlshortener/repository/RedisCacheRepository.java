@@ -1,6 +1,6 @@
 package com.urlshortener.repository;
 
-import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.instrumentation.InstrumentationService;
 import com.urlshortener.repository.cache.CacheStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

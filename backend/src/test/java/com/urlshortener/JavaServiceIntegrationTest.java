@@ -1,9 +1,9 @@
 package com.urlshortener;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.urlshortener.AppConfig;
-import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.instrumentation.InstrumentationService;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.RedisCacheRepository;
 import com.urlshortener.factory.RedisConnectionFactory;
@@ -60,7 +60,6 @@ class JavaServiceIntegrationTest {
     private static Server runningServer;
     private static AppConfig serverConfig;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
@@ -91,8 +90,8 @@ class JavaServiceIntegrationTest {
         );
 
         assertThat(generated.statusCode()).isEqualTo(200);
-        JsonNode body = objectMapper.readTree(generated.body());
-        String shortUrl = body.get("data").get("short_url").asText();
+        JsonObject body = JsonParser.parseString(generated.body()).getAsJsonObject();
+        String shortUrl = body.getAsJsonObject("data").get("short_url").getAsString();
         assertThat(shortUrl).startsWith("http://localhost:" + serverConfig.port() + "/");
 
         String code = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
@@ -113,10 +112,10 @@ class JavaServiceIntegrationTest {
 
         HttpResponse<String> health = get("/health");
         assertThat(health.statusCode()).isEqualTo(200);
-        JsonNode healthBody = objectMapper.readTree(health.body());
-        assertThat(healthBody.get("status").asText()).isEqualTo("UP");
-        assertThat(healthBody.get("database").asText()).isEqualTo("UP");
-        assertThat(healthBody.get("cache").asText()).isEqualTo("UP");
+        JsonObject healthBody = JsonParser.parseString(health.body()).getAsJsonObject();
+        assertThat(healthBody.get("status").getAsString()).isEqualTo("UP");
+        assertThat(healthBody.get("database").getAsString()).isEqualTo("UP");
+        assertThat(healthBody.get("cache").getAsString()).isEqualTo("UP");
 
         HttpResponse<String> metrics = get("/metrics");
         assertThat(metrics.statusCode()).isEqualTo(200);

@@ -21,7 +21,6 @@ java {
 ext {
     sparkVersion = '2.9.4'
     jdbiVersion = '3.49.6'
-    jacksonVersion = '2.17.1'
     hikariVersion = '5.1.0'
     postgresqlVersion = '42.7.3'
     flywayVersion = '9.22.3'
@@ -52,8 +51,6 @@ dependencies {
     implementation "redis.clients:jedis:${jedisVersion}"
     implementation "io.micrometer:micrometer-registry-prometheus:${micrometerVersion}"
     implementation "com.google.code.gson:gson:${gsonVersion}"
-    implementation "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
-    implementation "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:${jacksonVersion}"
     implementation "org.slf4j:slf4j-api:${slf4jVersion}"
     implementation "ch.qos.logback:logback-classic:${logbackVersion}"
     implementation 'net.logstash.logback:logstash-logback-encoder:8.0'

@@ -1,20 +1,20 @@
 package com.urlshortener.server;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.urlshortener.Server;
 import com.urlshortener.AppConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
-import com.urlshortener.filter.AuthFilter;
-import com.urlshortener.metrics.InstrumentationService;
-import com.urlshortener.metrics.MetricsRegistryFactory;
+import com.urlshortener.interceptors.AuthFilter;
+import com.urlshortener.instrumentation.InstrumentationService;
+import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
-import com.urlshortener.validator.UrlValidator;
+import com.urlshortener.validators.UrlValidator;
 import com.zaxxer.hikari.HikariDataSource;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
@@ -49,7 +49,6 @@ class ApiIntegrationTest {
     private static final String AUTH = "Basic " + Base64.getEncoder()
             .encodeToString((USERNAME + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
@@ -207,9 +206,9 @@ class ApiIntegrationTest {
         );
 
         assertThat(generated.statusCode()).isEqualTo(200);
-        JsonNode body = objectMapper.readTree(generated.body());
-        assertThat(body.get("success").asBoolean()).isTrue();
-        String shortUrl = body.get("data").get("short_url").asText();
+        JsonObject body = json(generated.body());
+        assertThat(body.get("success").getAsBoolean()).isTrue();
+        String shortUrl = body.getAsJsonObject("data").get("short_url").getAsString();
         assertThat(shortUrl).startsWith("http://localhost:" + PORT + "/");
 
         String code = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
@@ -265,9 +264,9 @@ class ApiIntegrationTest {
         HttpResponse<String> response = get("/no/such/route");
 
         assertThat(response.statusCode()).isEqualTo(404);
-        JsonNode error = objectMapper.readTree(response.body()).get("errors").get(0);
-        assertThat(error.get("code").asText()).isEqualTo("900404");
-        assertThat(error.get("entity").asText()).isEqualTo("route");
+        JsonObject error = json(response.body()).getAsJsonArray("errors").get(0).getAsJsonObject();
+        assertThat(error.get("code").getAsString()).isEqualTo("900404");
+        assertThat(error.get("entity").getAsString()).isEqualTo("route");
     }
 
     @Test
@@ -327,8 +326,8 @@ class ApiIntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("X-Request-Id")).isPresent();
-        JsonNode body = objectMapper.readTree(response.body());
-        assertThat(body.get("status").asText()).isEqualTo("UP");
+        JsonObject body = json(response.body());
+        assertThat(body.get("status").getAsString()).isEqualTo("UP");
     }
 
     @Test
@@ -442,8 +441,8 @@ class ApiIntegrationTest {
                 "{\"url\":\"https://example.com/metrics\"}",
                 AUTH
         );
-        String shortUrl = objectMapper.readTree(generated.body())
-                .get("data").get("short_url").asText();
+        String shortUrl = json(generated.body())
+                .getAsJsonObject("data").get("short_url").getAsString();
         String code = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
 
         assertThat(get("/" + code).statusCode()).isEqualTo(302);
@@ -496,8 +495,12 @@ class ApiIntegrationTest {
         return http.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private String errorCode(HttpResponse<String> response) throws Exception {
-        return objectMapper.readTree(response.body()).get("errors").get(0).get("code").asText();
+    private String errorCode(HttpResponse<String> response) {
+        return json(response.body()).getAsJsonArray("errors").get(0).getAsJsonObject().get("code").getAsString();
+    }
+
+    private static JsonObject json(String body) {
+        return JsonParser.parseString(body).getAsJsonObject();
     }
 
     private static final class InMemoryCache implements CacheStore {

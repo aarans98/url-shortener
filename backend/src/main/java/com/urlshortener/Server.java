@@ -2,14 +2,14 @@ package com.urlshortener;
 
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
-import com.urlshortener.filter.AuthFilter;
-import com.urlshortener.filter.RateLimitFilter;
-import com.urlshortener.logging.RequestLoggingFilter;
-import com.urlshortener.metrics.HttpMetricsFilter;
-import com.urlshortener.metrics.InstrumentationService;
-import com.urlshortener.metrics.MetricsRegistryFactory;
+import com.urlshortener.interceptors.AuthFilter;
+import com.urlshortener.interceptors.RateLimitFilter;
+import com.urlshortener.interceptors.WideEventFilter;
+import com.urlshortener.interceptors.HttpMetricsFilter;
+import com.urlshortener.instrumentation.InstrumentationService;
+import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.server.ErrorHandler;
+import com.urlshortener.exception.ErrorHandler;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
@@ -108,17 +108,17 @@ public final class Server implements AutoCloseable {
         port(config.port());
         threadPool(200, 8, 60_000);
 
-        RequestLoggingFilter requestLogging = new RequestLoggingFilter();
+        WideEventFilter wideEvent = new WideEventFilter();
         HttpMetricsFilter httpMetrics = new HttpMetricsFilter(instrumentation);
         before((request, response) -> {
-            requestLogging.before(request, response);
+            wideEvent.before(request, response);
             httpMetrics.before(request, response);
         });
         after((request, response) -> {
             httpMetrics.after(request, response);
-            requestLogging.after(request, response);
+            wideEvent.after(request, response);
         });
-        afterAfter((request, response) -> requestLogging.clear());
+        afterAfter((request, response) -> wideEvent.clear());
 
         configureCors();
     }

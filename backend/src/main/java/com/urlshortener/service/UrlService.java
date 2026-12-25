@@ -1,18 +1,18 @@
 package com.urlshortener.service;
 
-import com.urlshortener.api.dto.GenerateUrlRequest;
+import com.urlshortener.contracts.GenerateUrlRequest;
 import com.urlshortener.AppConfig;
-import com.urlshortener.model.IdempotencyConflictException;
+import com.urlshortener.exception.IdempotencyConflictException;
 import com.urlshortener.model.IdempotencyRecord;
-import com.urlshortener.model.ShortCodeCollisionException;
-import com.urlshortener.model.ShortCodeGenerationException;
+import com.urlshortener.exception.ShortCodeCollisionException;
+import com.urlshortener.exception.ShortCodeGenerationException;
 import com.urlshortener.model.UrlRecord;
 import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.util.ErrorUtils;
-import com.urlshortener.validator.ShortCodeValidator;
-import com.urlshortener.validator.UrlValidator;
+import com.urlshortener.utils.ErrorUtils;
+import com.urlshortener.validators.ShortCodeValidator;
+import com.urlshortener.validators.UrlValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

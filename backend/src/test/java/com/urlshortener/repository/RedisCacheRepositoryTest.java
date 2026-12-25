@@ -2,7 +2,7 @@ package com.urlshortener.repository;
 
 import com.urlshortener.AppConfig;
 import com.urlshortener.factory.RedisConnectionFactory;
-import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.instrumentation.InstrumentationService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;

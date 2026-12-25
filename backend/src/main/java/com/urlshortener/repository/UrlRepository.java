@@ -1,10 +1,10 @@
 package com.urlshortener.repository;
 
-import com.urlshortener.metrics.InstrumentationService;
-import com.urlshortener.model.IdempotencyConflictException;
+import com.urlshortener.instrumentation.InstrumentationService;
+import com.urlshortener.exception.IdempotencyConflictException;
 import com.urlshortener.model.IdempotencyRecord;
-import com.urlshortener.model.RepositoryException;
-import com.urlshortener.model.ShortCodeCollisionException;
+import com.urlshortener.exception.RepositoryException;
+import com.urlshortener.exception.ShortCodeCollisionException;
 import com.urlshortener.model.UrlRecord;
 import org.jdbi.v3.core.Jdbi;
 

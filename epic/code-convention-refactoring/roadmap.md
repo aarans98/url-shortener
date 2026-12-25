@@ -52,20 +52,20 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` done. Iteration numbers matc
 - [~] Verify: tests for cache-aside, Redis down, swallowed errors (`RedisCacheRepositoryTest` green; cache-aside case in `JavaServiceIntegrationTest` not run)
 
 ### Iteration 5: Service and HTTP contract
-- [ ] Move `UrlService`, `Base62ShortCodeGenerator` to `service/`
-- [ ] Move validators to `validators/`
-- [ ] Move DTOs to `contracts/`
-- [ ] Move `ApiException` and related to `exception/`
-- [ ] Move `ErrorUtils` to `utils/`
-- [ ] Gson writer with `@SerializedName` keeping field names and envelope
-- [ ] Verify: controller and API integration tests pass, assertions unchanged
+- [x] Move `UrlService`, `Base62ShortCodeGenerator` to `service/`
+- [x] Move validators to `validators/`
+- [x] Move DTOs to `contracts/`
+- [x] Move `ApiException` and related to `exception/`
+- [x] Move `ErrorUtils` to `utils/`
+- [x] Gson writer with `@SerializedName` keeping field names and envelope
+- [x] Verify: controller and API integration tests pass, assertions unchanged (147 pass; only `JavaServiceIntegrationTest` fails on Docker)
 
 ### Iteration 6: Interceptors and metrics
-- [ ] Replace `RequestLoggingFilter` with `interceptors/WideEventFilter`
-- [ ] Ensure only one request summary log line per request
-- [ ] Move `AuthFilter`, `RateLimitFilter`, `HttpMetricsFilter` to `interceptors/`
-- [ ] Move `InstrumentationService`, `MetricsRegistryFactory`, `HttpRoutes` to `instrumentation/`
-- [ ] Verify: `/metrics` names and labels match golden set
+- [x] Replace `RequestLoggingFilter` with `interceptors/WideEventFilter`
+- [x] Ensure only one request summary log line per request
+- [x] Move `AuthFilter`, `RateLimitFilter`, `HttpMetricsFilter` to `interceptors/`
+- [x] Move `InstrumentationService`, `MetricsRegistryFactory`, `HttpRoutes` to `instrumentation/`
+- [~] Verify: `/metrics` names and labels match golden set (asserted by `ApiIntegrationTest` names; live scrape diff not run)
 
 ### Iteration 7: Cleanup job and migration tests
 - [ ] Move `ExpiredUrlCleanupJob` to `service/`; keep config keys

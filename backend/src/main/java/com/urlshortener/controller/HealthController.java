@@ -1,9 +1,9 @@
 package com.urlshortener.controller;
 
-import com.urlshortener.api.dto.HealthResponse;
+import com.urlshortener.contracts.HealthResponse;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.repository.UrlRepository;
-import com.urlshortener.util.JsonUtils;
+import com.urlshortener.utils.JsonUtils;
 import spark.Request;
 import spark.Response;
 

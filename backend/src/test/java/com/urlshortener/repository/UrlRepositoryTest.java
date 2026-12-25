@@ -1,9 +1,9 @@
 package com.urlshortener.repository;
 
-import com.urlshortener.metrics.InstrumentationService;
-import com.urlshortener.model.IdempotencyConflictException;
-import com.urlshortener.model.RepositoryException;
-import com.urlshortener.model.ShortCodeCollisionException;
+import com.urlshortener.instrumentation.InstrumentationService;
+import com.urlshortener.exception.IdempotencyConflictException;
+import com.urlshortener.exception.RepositoryException;
+import com.urlshortener.exception.ShortCodeCollisionException;
 import com.urlshortener.model.UrlRecord;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;

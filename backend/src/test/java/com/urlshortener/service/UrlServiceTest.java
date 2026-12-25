@@ -1,13 +1,13 @@
 package com.urlshortener.service;
 
-import com.urlshortener.api.dto.GenerateUrlRequest;
+import com.urlshortener.contracts.GenerateUrlRequest;
 import com.urlshortener.AppConfig;
-import com.urlshortener.model.ApiException;
-import com.urlshortener.model.ShortCodeGenerationException;
+import com.urlshortener.exception.ApiException;
+import com.urlshortener.exception.ShortCodeGenerationException;
 import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheKey;
 import com.urlshortener.repository.cache.CacheStore;
-import com.urlshortener.validator.UrlValidator;
+import com.urlshortener.validators.UrlValidator;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.BeforeEach;
@@ -144,7 +144,7 @@ class UrlServiceTest {
 
         assertThatThrownBy(() -> service.generate(request("https://example.com/one"), "admin", "idem-race"))
                 .isInstanceOf(ApiException.class)
-                .hasCauseInstanceOf(com.urlshortener.model.IdempotencyConflictException.class)
+                .hasCauseInstanceOf(com.urlshortener.exception.IdempotencyConflictException.class)
                 .satisfies(e -> assertThat(((ApiException) e).status()).isEqualTo(409));
     }
 

@@ -1,7 +1,7 @@
 package com.urlshortener.service;
 
 import com.urlshortener.AppConfig;
-import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.instrumentation.InstrumentationService;
 import com.urlshortener.repository.UrlRepository;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;

@@ -1,7 +1,7 @@
 package com.urlshortener.service;
 
 import com.urlshortener.AppConfig;
-import com.urlshortener.metrics.InstrumentationService;
+import com.urlshortener.instrumentation.InstrumentationService;
 import com.urlshortener.repository.UrlRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
