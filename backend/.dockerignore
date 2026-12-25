@@ -1,5 +1,9 @@
+build
+.gradle
 target
 .idea
 *.iml
 .git
 .gitignore
+.env
+.env.*

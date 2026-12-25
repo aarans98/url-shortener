@@ -68,19 +68,19 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` done. Iteration numbers matc
 - [~] Verify: `/metrics` names and labels match golden set (asserted by `ApiIntegrationTest` names; live scrape diff not run)
 
 ### Iteration 7: Cleanup job and migration tests
-- [ ] Move `ExpiredUrlCleanupJob` to `service/`; keep config keys
-- [ ] Add `Migration` test confirming V1..V4 apply
-- [ ] Verify: `./gradlew test` green
+- [x] Move `ExpiredUrlCleanupJob` to `service/`; keep config keys (`CLEANUP_*`)
+- [x] Add `Migration` test confirming V1..V4 apply (`MigrationTest`, Testcontainers Postgres, replaces H2 failure test)
+- [~] Verify: `./gradlew test` green (145 pass; `MigrationTest` and `JavaServiceIntegrationTest` fail at init under Colima: Testcontainers Ryuk/port mapping. V1..V4 SQL verified manually on Postgres 16: all 4 applied, re-run no-op)
 
 ### Iteration 8: Containers and docs
-- [ ] Dockerfile: Gradle `installDist`, `eclipse-temurin:21-jre`, non-root user
-- [ ] Decide OpenTelemetry agent keep or drop (plan decision 4)
-- [ ] `docker-compose.yml`: postgres, redis, one-shot migrate, app
-- [ ] Add `.dockerignore`
-- [ ] Write `CLAUDE.md` (build, env keys, Docker, Agent Rules)
-- [ ] Remove `pom.xml`, `pmd-ruleset.xml`, `AGENTS.md` after merge
-- [ ] Verify: `docker compose config -q` passes
-- [ ] Verify: `docker compose up` reaches `/health` 200
+- [x] Dockerfile: Gradle `installDist`, `eclipse-temurin:21-jre`, non-root user
+- [x] Decide OpenTelemetry agent keep or drop (plan decision 4): kept, since compose Tempo stack consumes its traces
+- [x] `docker-compose.yml`: postgres, redis, one-shot migrate, app (service is `api`; `web` and monitoring stack kept)
+- [x] Add `.dockerignore`
+- [x] Write `backend/CLAUDE.md` (build, env keys, Docker, Agent Rules)
+- [ ] Remove `pom.xml`, `pmd-ruleset.xml`, `AGENTS.md` after merge (blocked: `.github/workflows/ci.yml` and `codeql.yml` still run `mvn`)
+- [x] Verify: compose config valid (`docker-compose config`; `docker compose` plugin not installed here)
+- [~] Verify: `docker compose up` reaches `/health` 200 (not run on full stack: fixed `container_name`s clash with running dev stack. Standalone image + migrate verified: `/health` 200, `UP/UP/UP`)
 
 ### Iteration 9: Final gate
 - [ ] `./gradlew build` with JaCoCo >= 95%

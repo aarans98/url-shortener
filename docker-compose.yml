@@ -41,6 +41,26 @@ services:
       retries: 12
     restart: unless-stopped
 
+  migrate:
+    build:
+      context: ./backend
+      args:
+        OTEL_JAVA_AGENT_VERSION: "${OTEL_JAVA_AGENT_VERSION:-v2.12.0}"
+        OTEL_JAVA_AGENT_SHA256: "${OTEL_JAVA_AGENT_SHA256:-bc7da8dd8789e396cb9547b671ee4eb64fdde0417a8393fe1f9279aa233b5599}"
+    image: url-shortener-api:local
+    entrypoint: ["java", "-cp", "lib/*", "com.urlshortener.db.migration.flyway.Migration"]
+    environment:
+      JAVA_TOOL_OPTIONS: ""
+      DB_URL: jdbc:postgresql://postgres:5432/urlshortener
+      DB_USER: urlshortener
+      DB_PASSWORD: urlshortener
+      BASIC_AUTH_USERNAME: "${BASIC_AUTH_USERNAME:-admin}"
+      BASIC_AUTH_PASSWORD: "${BASIC_AUTH_PASSWORD:-admin}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build:
       context: ./backend
@@ -79,8 +99,8 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     healthcheck:

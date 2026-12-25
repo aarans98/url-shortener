@@ -1,11 +1,12 @@
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+FROM eclipse-temurin:21-jdk AS build
 
 WORKDIR /workspace
-COPY pom.xml .
-COPY src ./src
-RUN mvn -B -q -DskipTests package
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+COPY src src
+RUN chmod +x gradlew && ./gradlew --no-daemon installDist
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:21-jre
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -22,9 +23,10 @@ RUN curl -fsSL -o /app/opentelemetry-javaagent.jar \
     "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/${OTEL_JAVA_AGENT_VERSION}/opentelemetry-javaagent.jar" \
     && echo "${OTEL_JAVA_AGENT_SHA256}  /app/opentelemetry-javaagent.jar" | sha256sum -c -
 
-COPY --from=build /workspace/target/url-shortener-api.jar app.jar
+COPY --from=build /workspace/build/install/url-shortener-api/ ./
 
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
 ENV JAVA_TOOL_OPTIONS="-javaagent:/app/opentelemetry-javaagent.jar"
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
+ENTRYPOINT ["bin/url-shortener-api"]
