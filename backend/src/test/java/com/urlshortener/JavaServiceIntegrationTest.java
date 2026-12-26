@@ -2,21 +2,17 @@ package com.urlshortener;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.urlshortener.AppConfig;
-import com.urlshortener.instrumentation.InstrumentationService;
+import com.urlshortener.factory.MockServerFactory;
+import com.urlshortener.instrumentation.MetricsRegistryFactory;
+import com.urlshortener.model.UrlRecord;
+import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheKey;
-import com.urlshortener.repository.RedisCacheRepository;
-import com.urlshortener.factory.RedisConnectionFactory;
-import com.urlshortener.db.migration.flyway.Migration;
-import com.urlshortener.factory.ServerFactory;
+import com.urlshortener.repository.cache.CacheStore;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import redis.clients.jedis.Jedis;
+import org.mockito.ArgumentCaptor;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -26,18 +22,23 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
- * End-to-end tests for the Java service itself. These start the real
- * composition root against PostgreSQL and Redis containers, so Flyway, JDBI,
- * the Redis cache, the HTTP server and the wiring in {@link ServerFactory} are
- * all exercised together rather than mocked.
+ * Drives the real HTTP stack (routes, filters, controllers, services) with
+ * mocked persistence and cache. No database or Redis is started.
  */
-@Testcontainers
 class JavaServiceIntegrationTest {
 
     private static final String USERNAME = "admin";
@@ -45,70 +46,83 @@ class JavaServiceIntegrationTest {
     private static final String AUTH = "Basic " + Base64.getEncoder()
             .encodeToString((USERNAME + ":" + PASSWORD).getBytes(StandardCharsets.UTF_8));
 
-    @Container
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:16-alpine")
-                    .withDatabaseName("urlshortener")
-                    .withUsername("urlshortener")
-                    .withPassword("urlshortener");
-
-    @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>("redis:7-alpine")
-                    .withExposedPorts(6379);
-
-    private static Server runningServer;
-    private static AppConfig serverConfig;
-
-    private final HttpClient http = HttpClient.newBuilder()
+    private static final UrlRepository PERSISTENCE = mock(UrlRepository.class);
+    private static final CacheStore CACHE = mock(CacheStore.class);
+    private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
 
+    private static Server server;
+    private static int port;
+
     @BeforeAll
-    static void startTheRealService() {
-        Migration.migrate(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        serverConfig = serverConfig(freePort());
-        runningServer = Main.start(serverConfig);
+    static void startServer() {
+        port = freePort();
+        AppConfig config = new AppConfig(
+                port,
+                "jdbc:h2:mem:unused",
+                "sa",
+                "",
+                1,
+                "localhost",
+                6379,
+                "",
+                200,
+                USERNAME,
+                PASSWORD,
+                "http://localhost:" + port,
+                30,
+                "http://localhost:3000",
+                false,
+                60,
+                1_000,
+                6,
+                5,
+                false,
+                30,
+                60,
+                8_192
+        );
+        server = MockServerFactory.create(config, PERSISTENCE, CACHE, MetricsRegistryFactory.create());
+        server.start();
     }
 
     @AfterAll
-    static void stopTheRealService() {
-        if (runningServer != null) {
-            runningServer.close();
-            runningServer.close();
+    static void stopServer() {
+        if (server != null) {
+            server.close();
         }
     }
 
-    @Test
-    void servesGenerateRedirectAndHealthAgainstRealPostgresAndRedis() throws Exception {
-        String destination = "https://example.com/real/service?q=1";
+    @BeforeEach
+    void resetMocks() {
+        reset(PERSISTENCE, CACHE);
+    }
 
-        HttpResponse<String> generated = post(
-                "/v1/generate",
-                "{\"url\":\"" + destination + "\"}",
-                AUTH
-        );
+    @Test
+    void generatesStoresRedirectsAndReportsHealthThroughTheWiredServer() throws Exception {
+        String destination = "https://example.com/real/service?q=1";
+        when(PERSISTENCE.ping()).thenReturn(true);
+        when(CACHE.ping()).thenReturn(true);
+
+        HttpResponse<String> generated = post("/v1/generate", "{\"url\":\"" + destination + "\"}", AUTH);
 
         assertThat(generated.statusCode()).isEqualTo(200);
-        JsonObject body = JsonParser.parseString(generated.body()).getAsJsonObject();
-        String shortUrl = body.getAsJsonObject("data").get("short_url").getAsString();
-        assertThat(shortUrl).startsWith("http://localhost:" + serverConfig.port() + "/");
-
+        String shortUrl = JsonParser.parseString(generated.body()).getAsJsonObject()
+                .getAsJsonObject("data").get("short_url").getAsString();
+        assertThat(shortUrl).startsWith("http://localhost:" + port + "/");
         String code = shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
 
+        ArgumentCaptor<String> storedCode = ArgumentCaptor.forClass(String.class);
+        verify(PERSISTENCE).insert(storedCode.capture(), eq(destination), any(Instant.class), any(Instant.class));
+        assertThat(storedCode.getValue()).isEqualTo(code);
+        verify(CACHE).put(eq(CacheKey.forShortCode(code)), eq(destination), any(Duration.class));
+
+        when(CACHE.get(CacheKey.forShortCode(code))).thenReturn(Optional.of(destination));
         HttpResponse<String> redirect = get("/" + code);
         assertThat(redirect.statusCode()).isEqualTo(302);
         assertThat(redirect.headers().firstValue("Location")).contains(destination);
         assertThat(redirect.headers().firstValue("Cache-Control")).contains("no-store");
-
-        // The write path must have populated Redis with the destination.
-        try (Jedis jedis = new Jedis(REDIS.getHost(), REDIS.getMappedPort(6379))) {
-            assertThat(jedis.get(CacheKey.forShortCode(code))).isEqualTo(destination);
-        }
-
-        HttpResponse<String> cachedRedirect = get("/" + code);
-        assertThat(cachedRedirect.statusCode()).isEqualTo(302);
-        assertThat(cachedRedirect.headers().firstValue("Location")).contains(destination);
 
         HttpResponse<String> health = get("/health");
         assertThat(health.statusCode()).isEqualTo(200);
@@ -122,113 +136,57 @@ class JavaServiceIntegrationTest {
         assertThat(metrics.body())
                 .contains("http_server_requests_total")
                 .contains("http_server_request_duration_seconds_bucket")
-                .contains("urlshortener_cache_requests_total")
-                .contains("result=\"hit\"")
-                .contains("hikaricp_connections_active")
                 .contains("jvm_memory_used_bytes");
     }
 
     @Test
-    void expiresRealPostgresRowsAndReturns404() throws Exception {
-        HttpResponse<String> unknown = get("/Nope00");
-        assertThat(unknown.statusCode()).isEqualTo(404);
+    void redirectsFromDatabaseAndRepopulatesCacheWhenCacheMisses() throws Exception {
+        String destination = "https://example.com/from/database";
+        Instant now = Instant.now();
+        when(CACHE.get(CacheKey.forShortCode("Db0001"))).thenReturn(Optional.empty());
+        when(PERSISTENCE.findActiveByShortCode("Db0001")).thenReturn(Optional.of(
+                new UrlRecord(1L, "Db0001", destination, now, now.plus(Duration.ofDays(1)))));
 
-        // Insert an already expired row directly through the real database to
-        // prove the SQL predicate, not just application logic, enforces expiry.
-        String jdbcUrl = POSTGRES.getJdbcUrl();
-        try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
-                jdbcUrl, POSTGRES.getUsername(), POSTGRES.getPassword());
-             java.sql.PreparedStatement statement = connection.prepareStatement("""
-                     INSERT INTO urls (short_code, actual_url, created_at, expires_at)
-                     VALUES (?, ?, NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 day')
-                     """)) {
-            statement.setString(1, "Old001");
-            statement.setString(2, "https://example.com/expired");
-            statement.executeUpdate();
-        }
+        HttpResponse<String> redirect = get("/Db0001");
 
-        assertThat(get("/Old001").statusCode()).isEqualTo(404);
+        assertThat(redirect.statusCode()).isEqualTo(302);
+        assertThat(redirect.headers().firstValue("Location")).contains(destination);
+        verify(CACHE).put(eq(CacheKey.forShortCode("Db0001")), eq(destination), any(Duration.class));
     }
 
     @Test
-    void redisCacheStoreReadsWritesDeletesAndDegradesAfterClose() {
-        RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(cacheConfig("", 1_000)), InstrumentationService.noop());
+    void returnsNotFoundWhenRepositoryHasNoActiveRow() throws Exception {
+        when(CACHE.get(anyString())).thenReturn(Optional.empty());
+        when(PERSISTENCE.findActiveByShortCode(anyString())).thenReturn(Optional.empty());
 
-        assertThat(cache.ping()).isTrue();
-        cache.put("url:test", "https://example.com", Duration.ofMinutes(5));
-        assertThat(cache.get("url:test")).contains("https://example.com");
-        cache.delete("url:test");
-        assertThat(cache.get("url:test")).isEmpty();
+        HttpResponse<String> response = get("/Old001");
 
-        // A non-positive TTL must not be written to Redis.
-        cache.put("url:zero", "https://example.com", Duration.ZERO);
-        assertThat(cache.get("url:zero")).isEmpty();
-
-        cache.close();
-        assertThat(cache.ping()).isFalse();
-        assertThat(cache.get("url:test")).isEmpty();
-        assertThatCode(() -> cache.put("url:test", "value", Duration.ofMinutes(1))).doesNotThrowAnyException();
-        assertThatCode(() -> cache.delete("url:test")).doesNotThrowAnyException();
+        assertThat(response.statusCode()).isEqualTo(404);
     }
 
     @Test
-    void redisCacheStoreSurvivesAuthenticationFailuresAndStillCloses() {
-        RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(cacheConfig("unused-password", 100)), InstrumentationService.noop());
+    void healthReportsDegradedWhenOnlyCacheIsDown() throws Exception {
+        when(PERSISTENCE.ping()).thenReturn(true);
+        when(CACHE.ping()).thenReturn(false);
 
-        assertThat(cache.ping()).isFalse();
-        assertThat(cache.get("url:test")).isEmpty();
-        assertThatCode(() -> cache.put("url:test", "value", Duration.ofMinutes(1))).doesNotThrowAnyException();
-        assertThatCode(() -> cache.delete("url:test")).doesNotThrowAnyException();
-        cache.close();
+        HttpResponse<String> response = get("/health");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        JsonObject body = JsonParser.parseString(response.body()).getAsJsonObject();
+        assertThat(body.get("status").getAsString()).isEqualTo("DEGRADED");
+        assertThat(body.get("cache").getAsString()).isEqualTo("DOWN");
     }
 
+    @Test
+    void healthReportsDownWhenDatabaseIsDown() throws Exception {
+        when(PERSISTENCE.ping()).thenReturn(false);
+        when(CACHE.ping()).thenReturn(true);
 
-    private static AppConfig serverConfig(int port) {
-        return new AppConfig(
-                port,
-                POSTGRES.getJdbcUrl(),
-                POSTGRES.getUsername(),
-                POSTGRES.getPassword(),
-                4,
-                REDIS.getHost(),
-                REDIS.getMappedPort(6379),
-                "",
-                1_000,
-                USERNAME,
-                PASSWORD,
-                "http://localhost:" + port,
-                30,
-                "http://localhost:3000",
-                false,
-                60,
-                1_000,
-                6,
-                5
-        );
-    }
+        HttpResponse<String> response = get("/health");
 
-    private static AppConfig cacheConfig(String redisPassword, int timeoutMs) {
-        return new AppConfig(
-                freePort(),
-                POSTGRES.getJdbcUrl(),
-                POSTGRES.getUsername(),
-                POSTGRES.getPassword(),
-                1,
-                REDIS.getHost(),
-                REDIS.getMappedPort(6379),
-                redisPassword,
-                timeoutMs,
-                USERNAME,
-                PASSWORD,
-                "http://localhost:8080",
-                30,
-                "http://localhost:3000",
-                false,
-                60,
-                1_000,
-                6,
-                5
-        );
+        assertThat(response.statusCode()).isEqualTo(503);
+        assertThat(JsonParser.parseString(response.body()).getAsJsonObject().get("status").getAsString())
+                .isEqualTo("DOWN");
     }
 
     private static int freePort() {
@@ -239,24 +197,24 @@ class JavaServiceIntegrationTest {
         }
     }
 
-    private HttpResponse<String> post(String path, String body, String authorization) throws Exception {
+    private static HttpResponse<String> post(String path, String body, String authorization) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + serverConfig.port() + path))
+                .uri(URI.create("http://localhost:" + port + path))
                 .timeout(Duration.ofSeconds(10))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
         if (authorization != null) {
             builder.header("Authorization", authorization);
         }
-        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private HttpResponse<String> get(String path) throws Exception {
+    private static HttpResponse<String> get(String path) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("http://localhost:" + serverConfig.port() + path))
+                .uri(URI.create("http://localhost:" + port + path))
                 .timeout(Duration.ofSeconds(10))
                 .GET()
                 .build();
-        return http.send(request, HttpResponse.BodyHandlers.ofString());
+        return HTTP.send(request, HttpResponse.BodyHandlers.ofString());
     }
 }

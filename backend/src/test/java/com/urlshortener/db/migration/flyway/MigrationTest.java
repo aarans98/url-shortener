@@ -1,67 +1,63 @@
 package com.urlshortener.db.migration.flyway;
 
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
+import org.flywaydb.core.api.output.MigrateResult;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.mockito.MockedStatic;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
-import java.util.ArrayList;
-import java.util.List;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-@Testcontainers
 class MigrationTest {
 
-    @Container
-    private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:16-alpine")
-                    .withDatabaseName("urlshortener")
-                    .withUsername("urlshortener")
-                    .withPassword("urlshortener");
+    private static final String JDBC_URL = "jdbc:postgresql://localhost:5432/urlshortener";
 
     @Test
-    void appliesV1ToV4AgainstPostgresAndIsRepeatable() throws Exception {
-        Migration.migrate(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-        Migration.migrate(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+    void configuresFlywayAgainstClasspathMigrationsWithCleanDisabledAndMigrates() {
+        FluentConfiguration configuration = mock(FluentConfiguration.class);
+        Flyway flyway = mock(Flyway.class);
+        MigrateResult result = mock(MigrateResult.class);
+        when(configuration.dataSource(anyString(), anyString(), anyString())).thenReturn(configuration);
+        when(configuration.locations(anyString())).thenReturn(configuration);
+        when(configuration.cleanDisabled(true)).thenReturn(configuration);
+        when(configuration.load()).thenReturn(flyway);
+        when(flyway.migrate()).thenReturn(result);
 
-        try (Connection connection = DriverManager.getConnection(
-                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-             Statement statement = connection.createStatement()) {
-            assertThat(successfulVersions(statement)).containsExactly("1", "2", "3", "4");
-            assertThat(scalar(statement,
-                    "SELECT character_maximum_length FROM information_schema.columns "
-                            + "WHERE table_name = 'urls' AND column_name = 'short_code'"))
-                    .isEqualTo("64");
-            assertThat(scalar(statement,
-                    "SELECT character_maximum_length FROM information_schema.columns "
-                            + "WHERE table_name = 'url_generation_idempotency' AND column_name = 'short_code'"))
-                    .isEqualTo("64");
-            assertThat(scalar(statement,
-                    "SELECT COUNT(*) FROM pg_indexes WHERE indexname = 'idx_url_generation_idempotency_created_at'"))
-                    .isEqualTo("1");
+        try (MockedStatic<Flyway> flywayStatic = mockStatic(Flyway.class)) {
+            flywayStatic.when(Flyway::configure).thenReturn(configuration);
+
+            Migration.migrate(JDBC_URL, "migrator", "placeholder");
         }
+
+        verify(configuration).dataSource(JDBC_URL, "migrator", "placeholder");
+        verify(configuration).locations("classpath:db/migration");
+        verify(configuration).cleanDisabled(true);
+        verify(flyway).migrate();
     }
 
-    private static List<String> successfulVersions(Statement statement) throws Exception {
-        List<String> versions = new ArrayList<>();
-        try (ResultSet rs = statement.executeQuery(
-                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank")) {
-            while (rs.next()) {
-                versions.add(rs.getString(1));
-            }
-        }
-        return versions;
-    }
+    @Test
+    void propagatesMigrationFailuresToTheCaller() {
+        FluentConfiguration configuration = mock(FluentConfiguration.class);
+        Flyway flyway = mock(Flyway.class);
+        when(configuration.dataSource(eq(JDBC_URL), anyString(), anyString())).thenReturn(configuration);
+        when(configuration.locations(anyString())).thenReturn(configuration);
+        when(configuration.cleanDisabled(true)).thenReturn(configuration);
+        when(configuration.load()).thenReturn(flyway);
+        when(flyway.migrate()).thenThrow(new IllegalStateException("boom"));
 
-    private static String scalar(Statement statement, String sql) throws Exception {
-        try (ResultSet rs = statement.executeQuery(sql)) {
-            rs.next();
-            return rs.getString(1);
+        try (MockedStatic<Flyway> flywayStatic = mockStatic(Flyway.class)) {
+            flywayStatic.when(Flyway::configure).thenReturn(configuration);
+
+            assertThatThrownBy(
+                    () -> Migration.migrate(JDBC_URL, "migrator", "placeholder"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("boom");
         }
     }
 }

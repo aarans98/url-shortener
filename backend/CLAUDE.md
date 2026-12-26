@@ -10,15 +10,14 @@ Use JDK 21. Gradle wrapper pins Gradle 8.14.3.
 
 ```bash
 ./gradlew build                      # compile, test, JaCoCo 95% gate
-./gradlew test                       # unit and Testcontainers tests
+./gradlew test                       # unit and integration tests, all mocked
 ./gradlew test --tests '*MigrationTest*'
 ./gradlew installDist                # bin/url-shortener-api + lib/ (used by Docker)
 ./gradlew jacocoTestCoverageVerification
 ```
 
-Testcontainers tests (`JavaServiceIntegrationTest`, `MigrationTest`) need a Docker
-daemon. On Colima, export `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock`
-before running them.
+Tests do not start containers. Persistence and cache are mocked
+(`factory/MockServerFactory` in test sources for the HTTP stack, Mockito for Flyway).
 
 ## Layout
 

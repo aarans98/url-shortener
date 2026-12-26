@@ -1,0 +1,53 @@
+package com.urlshortener.factory;
+
+import com.urlshortener.AppConfig;
+import com.urlshortener.Server;
+import com.urlshortener.controller.HealthController;
+import com.urlshortener.controller.UrlController;
+import com.urlshortener.interceptors.AuthFilter;
+import com.urlshortener.instrumentation.InstrumentationService;
+import com.urlshortener.instrumentation.MetricsRegistryFactory;
+import com.urlshortener.repository.UrlRepository;
+import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.service.Base62ShortCodeGenerator;
+import com.urlshortener.service.ExpiredUrlCleanupJob;
+import com.urlshortener.service.UrlService;
+import com.urlshortener.validators.UrlValidator;
+import com.zaxxer.hikari.HikariDataSource;
+
+import java.time.Clock;
+
+import static org.mockito.Mockito.mock;
+
+public final class MockServerFactory {
+
+    private MockServerFactory() {
+    }
+
+    public static Server create(AppConfig config,
+                                UrlRepository persistence,
+                                CacheStore cache,
+                                MetricsRegistryFactory.MetricsRuntime metricsRuntime) {
+        InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
+        UrlService urlService = new UrlService(
+                persistence,
+                cache,
+                new Base62ShortCodeGenerator(config.shortCodeLength()),
+                new UrlValidator(),
+                config,
+                Clock.systemUTC()
+        );
+
+        return new Server(
+                config,
+                new UrlController(urlService, config),
+                new HealthController(persistence, cache),
+                new AuthFilter(config, instrumentation),
+                cache,
+                mock(HikariDataSource.class),
+                new ExpiredUrlCleanupJob(persistence, config, instrumentation),
+                instrumentation,
+                metricsRuntime
+        );
+    }
+}
