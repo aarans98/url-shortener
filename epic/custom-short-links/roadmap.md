@@ -36,7 +36,7 @@ plan stays under 50 lines and has its own checkboxes.
 - [x] Milestone 2 — Backend accepts and validates both fields (plans 02 + 03).
 - [ ] Milestone 3 — UI supports both fields with clear errors (plans 04 + 05).
 - [ ] Milestone 4 — Tests, docs, preview, and smoke test pass (plan 06).
-- [ ] Backend `mvn -B verify` passes the 95% coverage gate.
+- [ ] Backend `./gradlew check` passes the 95% coverage gate.
 - [ ] Frontend `npm run build` passes.
 - [ ] `bash scripts/smoke-test.sh` passes against the running API.
 - [ ] `../../docs/preview/index.html` matches the React UI changes.

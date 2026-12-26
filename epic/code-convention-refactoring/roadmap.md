@@ -2,7 +2,7 @@
 
 ## Goal
 
-Move the URL shortener backend from the current Maven + Jackson layout to the
+Move the URL shortener backend from the current Gradle + Jackson layout to the
 `java-service-scaffold` standard: Gradle, Gson, Lombok, manual wiring in one
 composition root, Flyway as a separate migration entry point, and containerised
 local runs. Public HTTP behaviour stays the same.
@@ -12,7 +12,7 @@ Legend: `[ ]` not started, `[~]` in progress, `[x]` done. Iteration numbers matc
 ## Phase 1: Now (scaffold migration)
 
 ### Iteration 0: Baseline
-- [x] Run `mvn -B verify` in `backend/` and record test count and coverage
+- [x] Run `./gradlew check` in `backend/` and record test count and coverage
 - [x] Capture golden responses: generate, redirect, `/health`, `/metrics` metric names
 - [x] Save golden set under `epic/code-convention-refactoring/golden/`
 

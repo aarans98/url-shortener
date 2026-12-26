@@ -58,7 +58,7 @@ Out of scope for the first iteration:
   the Redis layer, not only at the service layer.
 - `UrlPersistence` is the single database gateway, so database failure
   instrumentation belongs there.
-- `mvn -B verify` enforces 95% instruction, branch, and line coverage. New
+- `./gradlew check` enforces 95% instruction, branch, and line coverage. New
   production code needs tests.
 - Grafana's default container port is `3000`, which is already used by the
   `web` service. The host mapping must use another port, e.g. `3001`.
@@ -300,7 +300,7 @@ Verify the exact Hikari tag names (`pool`, `state`, etc.) against the actual
 
 ### 7.1 Dependency
 
-Add to `backend/pom.xml`:
+Add to `backend/build.gradle`:
 
 ```xml
 <dependency>
@@ -311,7 +311,7 @@ Add to `backend/pom.xml`:
 ```
 
 `micrometer-registry-prometheus` pulls in `micrometer-core` and the Prometheus
-text-format client. The existing Maven Shade plugin will include it in
+text-format client. The existing Gradle build will include it in
 `url-shortener-api.jar`.
 
 ### 7.2 Registry creation and lifecycle
@@ -879,7 +879,7 @@ resolving a link:
 
 ```bash
 cd backend
-mvn -B verify
+./gradlew check
 
 npm --prefix frontend run build
 
@@ -895,7 +895,7 @@ curl -fsS http://localhost:8080/metrics | head
 ### Backend
 
 ```text
-backend/pom.xml
+backend/build.gradle
 backend/src/main/java/com/urlshortener/metrics/InstrumentationService.java
 backend/src/main/java/com/urlshortener/metrics/HttpMetricsFilter.java
 backend/src/main/java/com/urlshortener/metrics/HttpRoutes.java
@@ -979,7 +979,7 @@ AGENTS.md                            # project map and commands
    - Verify all panels populate.
 8. **Documentation and quality gates**
    - Update README, operations runbook, and AGENTS.md.
-   - Run `mvn -B verify`, frontend build, Compose smoke test.
+   - Run `./gradlew check`, frontend build, Compose smoke test.
    - Check for high-cardinality tags in `/metrics`.
 
 ## 14. Acceptance criteria
@@ -1007,7 +1007,7 @@ AGENTS.md                            # project map and commands
   `urlshortener_db_failures_total`; restarting PostgreSQL restores normal
   operation.
 - Error responses and the `{success:false,errors:[...]}` envelope are unchanged.
-- `mvn -B verify` passes the 95% coverage gate.
+- `./gradlew check` passes the 95% coverage gate.
 - `docker compose config` and the existing smoke test still pass.
 - No metric tag contains a raw path, short code, URL, or exception message.
 

@@ -510,7 +510,7 @@ docker compose exec api sh
 docker images | grep url-shortener
 
 # run backend tests locally
-cd backend && mvn test
+cd backend && ./gradlew test
 
 # build the UI locally
 cd frontend && npm ci && npm run build

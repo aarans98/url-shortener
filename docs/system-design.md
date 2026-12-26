@@ -894,7 +894,7 @@ Run:
 
 ```bash
 cd backend
-mvn test
+./gradlew test
 ```
 
 The API integration test starts Spark on port `18080` with an H2 database and an

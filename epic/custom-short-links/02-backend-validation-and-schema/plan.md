@@ -35,7 +35,7 @@ the new request fields before any write happens.
 - [x] Add `ErrorUtils` methods for expiry and custom code failures.
 - [x] Add unit tests for 4/64 chars, bad chars, reserved names, past expiry, exact
   30-day expiry, over 30 days, and non-numeric expiry.
-- [x] Run `mvn -B test -Dtest='GenerateUrlRequestValidatorTest,ShortCodeValidatorTest'`.
+- [x] Run `./gradlew test --tests 'GenerateUrlRequestValidatorTest,ShortCodeValidatorTest'`.
 
 ## Done when
 

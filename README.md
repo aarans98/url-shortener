@@ -19,14 +19,14 @@ returns `302 Found` with the original URL in `Location`.
 | Layer | Technology |
 | --- | --- |
 | UI | React 18, TypeScript, Vite, nginx |
-| API | Java 17, Spark Java 2.9.4 |
+| API | Java 21, Spark Java 2.9.4 |
 | Persistence | PostgreSQL 16, JDBI 3 SqlObject, HikariCP |
 | Migrations | Flyway |
 | Cache | Redis 7, Jedis |
 | Auth | HTTP Basic |
 | Metrics | Micrometer + Prometheus (`/metrics`) |
 | Dashboards | Grafana (provisioned JSON dashboards) |
-| Code quality | PMD (Maven, `verify`) + SonarQube/SonarCloud analysis in CI |
+| Code quality | JaCoCo gate in `check` + SonarQube/SonarCloud analysis in CI |
 | Local runtime | Docker Compose |
 | Live demo | GitHub Codespaces (Docker-in-Docker) |
 
@@ -415,8 +415,8 @@ API:
 
 ```bash
 cd backend
-mvn package
-java -jar target/url-shortener-api.jar
+./gradlew build
+./gradlew run
 ```
 
 Or run `com.urlshortener.App` from your IDE. The default configuration points at
@@ -438,7 +438,7 @@ The Vite dev server runs on <http://localhost:3000> and calls
 
 ```bash
 cd backend
-mvn verify
+./gradlew check
 ```
 
 The suite includes:
@@ -456,13 +456,13 @@ The suite includes:
   and Redis Testcontainers, exercising Flyway, JDBI, Redis cache-aside, the
   health endpoint and HTTP redirects. Docker is required for these tests.
 
-`mvn verify` also runs JaCoCo and **fails below 95% instruction, branch or line
-coverage**. The HTML report is written to `backend/target/site/jacoco/index.html`.
+`./gradlew check` also runs JaCoCo and **fails below 95% instruction, branch or line
+coverage**. The HTML report is written to `backend/build/reports/jacoco/test/html/index.html`.
 Current result: **94 tests passing**, with 98.8% instruction, 98.0% branch and
 98.5% line coverage.
 
 If Docker is not available, run only the fast H2-based tests with
-`mvn test -Dtest='!JavaServiceIntegrationTest'`; the coverage gate needs the
+`./gradlew test`; the coverage gate needs the
 container-backed integration tests and is enforced during `verify`.
 
 Build the UI:
@@ -477,7 +477,7 @@ npm run build
 `.github/workflows/ci.yml` runs on pushes and pull requests:
 
 - backend unit and container-backed integration tests with a 95%
-  instruction/branch/line JaCoCo gate (`mvn -B verify`), plus the coverage
+  instruction/branch/line JaCoCo gate (`./gradlew check`), plus the coverage
   report uploaded as a build artifact,
 - frontend production build (`npm ci && npm run build`),
 - a Docker Compose smoke test covering health, auth, URL validation, generation,

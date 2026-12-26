@@ -12,7 +12,7 @@ preview in sync with the React UI.
 - `cd frontend && npm run build` (the only frontend check; there is no lint or
   test script, so QR logic checks are manual or added as a script in this phase
   only if the team agrees).
-- Backend is unchanged, so `mvn -B verify` is run only to confirm nothing moved.
+- Backend is unchanged, so `./gradlew check` is run only to confirm nothing moved.
 - Smoke test: `bash scripts/smoke-test.sh http://localhost:8080` still passes.
 - Manual pass in the local stack (`docker compose up --build`) for the QR tab:
   generate, download PNG and SVG, reload history, apply each preset, scan result.

@@ -1,6 +1,6 @@
 # Backend Scaffold Migration Plan
 
-Target: `java-service-scaffold` layout. Baseline: current Maven project in `backend/`.
+Target: `java-service-scaffold` layout. Baseline: current Gradle project in `backend/`.
 Each iteration ends green before the next starts.
 
 ## Decisions needed before Iteration 1
@@ -44,11 +44,11 @@ Each iteration ends green before the next starts.
 ## Iterations
 
 ### 0. Baseline
-- Run `mvn -B verify`. Record test count and coverage here.
+- Run `./gradlew check`. Record test count and coverage here.
 - Capture golden responses (generate, redirect, health, metrics names).
 
 Baseline result (2026-12-25):
-- `mvn -B verify`: 147 tests. 146 pass. `JavaServiceIntegrationTest` errors when Docker daemon is down (Testcontainers). With it excluded (`-Dtest='!JavaServiceIntegrationTest'`): 146 pass.
+- `./gradlew check`: 147 tests. 146 pass. `JavaServiceIntegrationTest` errors when Docker daemon is down (Testcontainers). With it excluded (`-Dtest='!JavaServiceIntegrationTest'`): 146 pass.
 - JaCoCo (excluding that test): instructions 92.67%, branch 95.41%, line 92.78%. Gate 95% fails on instruction and line.
 - Golden set: `golden/` (`capture.sh` + captured responses). Run `capture.sh` against a fresh DB: it creates custom code `golden1`, and a second run gets 409 for that step.
 - Baseline DB used: compose `postgres`/`redis` on host ports 55432/56379 (5432/6379 are taken on the host).

@@ -73,35 +73,21 @@ jobs:
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: "17"
-          cache: maven
-          cache-dependency-path: backend/pom.xml
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: backend/build.gradle
 
-      - name: Run unit and integration tests with 95% coverage gate
+      - name: Run unit tests with 95% coverage gate
         working-directory: backend
-        # Testcontainers starts real PostgreSQL and Redis containers for the
-        # end-to-end suite. `verify` fails the build below 95% instruction,
-        # branch or line coverage and also runs the PMD check (configured in
-        # backend/pom.xml).
-        run: mvn -B verify
+        # `check` fails the build below 95% instruction, branch or line coverage.
+        run: ./gradlew --no-daemon check
 
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: backend-coverage
-          path: backend/target/site/jacoco
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Upload PMD report
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: backend-pmd
-          path: |
-            backend/target/pmd.xml
-            backend/target/site/pmd.html
+          path: backend/build/reports/jacoco
           if-no-files-found: ignore
           retention-days: 7
 

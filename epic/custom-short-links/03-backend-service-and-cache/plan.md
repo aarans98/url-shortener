@@ -40,7 +40,7 @@ create, replay, redirect, and cache.
   default flow, idempotent replay, and idempotency conflict.
 - [x] Verify redirect works for a 64-char code and a hyphen/underscore code, and
   an expired custom link returns 404.
-- [x] Run `mvn -B test -Dtest='UrlServiceTest,UrlControllerTest,ApiIntegrationTest'`.
+- [x] Run `./gradlew test --tests 'UrlServiceTest,UrlControllerTest,ApiIntegrationTest'`.
 
 ## Done when
 

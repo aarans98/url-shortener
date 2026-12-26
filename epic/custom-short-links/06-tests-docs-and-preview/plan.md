@@ -19,7 +19,7 @@ and a smoke test that exercises both new fields.
 - [ ] Add a PostgreSQL/Testcontainers check for the widened column and check
   constraint.
 - [ ] Confirm metrics route tags still normalize custom codes to `/:id`.
-- [ ] Run `cd backend && mvn -B verify` and fix coverage gaps.
+- [ ] Run `cd backend && ./gradlew check` and fix coverage gaps.
 
 ## Smoke test and docs
 

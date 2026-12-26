@@ -43,9 +43,9 @@ jobs:
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
-          java-version: "17"
-          cache: maven
-          cache-dependency-path: backend/pom.xml
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: backend/build.gradle
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@d198d2fabf39a7f36b5ce57ce70d4942944f006e # v3.31.0
@@ -57,7 +57,7 @@ jobs:
       - name: Build Java for CodeQL
         if: matrix.language == 'java-kotlin'
         working-directory: backend
-        run: mvn -B -DskipTests compile
+        run: ./gradlew --no-daemon compileJava
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@d198d2fabf39a7f36b5ce57ce70d4942944f006e # v3.31.0

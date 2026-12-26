@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Project map
-- `backend/`: Java 17 / Maven API (Spark Java 2.9.4, JDBI SqlObject, Flyway, PostgreSQL, Redis/Jedis, Micrometer). Entry point `com.urlshortener.App`; flow is `App -> ServerFactory` (dependency wiring) `-> Server` (routes/filters). Metrics live in `com.urlshortener.metrics`; shaded jar: `backend/target/url-shortener-api.jar`.
+- `backend/`: Java 21 / Gradle API (Spark Java 2.9.4, JDBI SqlObject, Flyway, PostgreSQL, Redis/Jedis, Micrometer). Entry point `com.urlshortener.App`; flow is `App -> ServerFactory` (dependency wiring) `-> Server` (routes/filters). Metrics live in `com.urlshortener.metrics`; run: `./gradlew run`.
 - `frontend/`: React 18 + TypeScript + Vite UI; production image builds static assets then serves them via nginx. Main files: `frontend/src/App.tsx`, `api.ts`, `i18n.ts` (EN/ID copy), `styles.css` (light/dark CSS variables).
 - `docker-compose.yml`: local stack (`postgres`, `redis`, `api`, `web`, `prometheus`, `loki`, `tempo`, `promtail`, `grafana`). `monitoring/`: Prometheus scrape config, Loki/Promtail/Tempo config, and Grafana provisioning/dashboard JSON. `scripts/smoke-test.sh`: end-to-end API smoke test; `scripts/simulate-traffic.sh`: local dashboard traffic generator.
 - Dashboards (host port `3001`): API `http://localhost:3001/d/url-shortener-api/url-shortener-api-observability`, logs & traces `http://localhost:3001/d/url-shortener-logs/url-shortener-logs-and-traces`, log explorer `http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer`. The log explorer dashboard is a summary/landing that deep-links into Grafana Logs Drilldown at `/a/grafana-lokiexplore-app/explore?var-ds=loki`, the bundled Kibana-style search/filter/field explorer (an app plugin, not provisionable).
@@ -9,9 +9,9 @@
 
 ## Commands (repo root unless noted)
 - Local stack: `cp .env.example .env` then `docker compose up --build` (UI http://localhost:3000, API http://localhost:8080, Prometheus http://localhost:9090, Grafana http://localhost:3001). Health is `/health`, metrics are `/metrics`.
-- Backend (from `backend/`): `mvn -B verify` runs all tests + JaCoCo and **fails below 95% instruction/branch/line** (report: `backend/target/site/jacoco/index.html`). `mvn -B test` runs tests without the coverage gate.
-- Single backend test: `mvn -B test -Dtest=UrlServiceTest`; test classes end in `*Test`.
-- No-Docker backend tests: `mvn -B test -Dtest='!JavaServiceIntegrationTest'`. Only `JavaServiceIntegrationTest` uses Testcontainers (real PostgreSQL + Redis); all other tests use H2 in PostgreSQL compatibility mode, so Docker is not needed for them. This subset cannot satisfy the coverage gate.
+- Backend (from `backend/`): `./gradlew check` runs all tests + JaCoCo and **fails below 95% instruction/branch/line** (report: `backend/build/reports/jacoco/test/html/index.html`). `./gradlew test` runs tests without the coverage gate.
+- Single backend test: `./gradlew test --tests UrlServiceTest`; test classes end in `*Test`.
+- No-Docker backend tests: `./gradlew test`. Only `JavaServiceIntegrationTest` uses Testcontainers (real PostgreSQL + Redis); all other tests use H2 in PostgreSQL compatibility mode, so Docker is not needed for them. This subset cannot satisfy the coverage gate.
 - Frontend (from `frontend/`): `npm ci`, `npm run build` (`tsc && vite build` — the only typecheck/build check; there is no lint or test script), `npm run dev` (Vite on port 3000).
 - Smoke test (API must be running): `bash scripts/smoke-test.sh http://localhost:8080` (honors `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD`, `SMOKE_DESTINATION`). It also asserts `/metrics` exposes `http_server_requests_total`, covers custom code and custom expiry, and checks invalid custom input returns 400 or 409.
 - Dashboard traffic (API must be running): `bash scripts/simulate-traffic.sh --iterations 100 --failures 10`; add `--check-metrics --force-cache-miss` to assert metric families and exercise a real cache miss. Local demo tool, not part of CI.
@@ -30,7 +30,7 @@
 - Every frontend change must include an animation: tab switches, result reveals, button feedback, list enter/exit, and similar. Keep motion short, use only `transform`/`opacity`, and respect `prefers-reduced-motion`.
 - When changing the React UI, keep `docs/preview/index.html` in sync: it is a standalone offline demo with an inline copy of `frontend/src/styles.css`, deployed by `.github/workflows/pages.yml`.
 - `.gitattributes` forces LF in the repo; do not convert shell scripts, Dockerfiles, YAML, or JSON to CRLF.
-- CI (`.github/workflows/ci.yml`) runs backend `mvn -B verify`, frontend `npm ci && npm run build`, then a Compose smoke test (`scripts/smoke-test.sh`, which now includes the `/metrics` assertion, plus `curl :3000/health`). Match these locally before pushing.
+- CI (`.github/workflows/ci.yml`) runs backend `./gradlew check`, frontend `npm ci && npm run build`, then a Compose smoke test (`scripts/smoke-test.sh`, which now includes the `/metrics` assertion, plus `curl :3000/health`). Match these locally before pushing.
 
 ## Shell Commands
 Always prefix supported CLI commands with `rtk` (e.g., `rtk git status`, `rtk git diff`, `rtk npm test`, `rtk cargo test`, `rtk grep`) to keep terminal output compact.
