@@ -257,7 +257,11 @@ jobs:
           exit 1
 
       - name: Run API smoke test
-        run: bash scripts/smoke-test.sh http://localhost:8080
+        run: |
+          set -a
+          . ./.env
+          set +a
+          bash scripts/smoke-test.sh http://localhost:8080
 
       - name: Check the UI
         run: curl -fsS http://localhost:3000/health
