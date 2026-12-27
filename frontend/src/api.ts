@@ -49,7 +49,6 @@ async function toApiError(response: Response): Promise<ApiError> {
       return new ApiError(response.status, body.errors);
     }
   } catch {
-    // Fall through to the generic error below.
   }
 
   return new ApiError(response.status, [

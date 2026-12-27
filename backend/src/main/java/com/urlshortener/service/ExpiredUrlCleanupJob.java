@@ -12,15 +12,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Periodically removes expired rows in bounded batches. Expiry is still
- * enforced on every read; this job only reclaims storage and keeps the table at
- * the one-month retention target.
- *
- * <p>Multiple API instances may run this job concurrently. Deletes are
- * idempotent, so duplicates are harmless; at larger scale replace it with a
- * single scheduled worker or a PostgreSQL advisory lock.</p>
- */
 public final class ExpiredUrlCleanupJob implements AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ExpiredUrlCleanupJob.class);
@@ -66,10 +57,6 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
         LOGGER.info("Expired URL cleanup scheduled every {} minutes", config.cleanupIntervalMinutes());
     }
 
-    /**
-     * Runs one bounded cleanup pass. Package-private so tests can exercise the
-     * batching logic without waiting for the scheduler interval.
-     */
     void runCleanupNow() {
         try {
             int totalDeleted = 0;
@@ -85,8 +72,6 @@ public final class ExpiredUrlCleanupJob implements AutoCloseable {
                 LOGGER.info("Cleanup deleted {} expired urls in {} batch(es)", totalDeleted, batches);
             }
 
-            // Idempotency keys are only useful while their URL is alive; after
-            // the retention window a replay would return a dead short code.
             Instant cutoff = Instant.now().minus(urlTtlDays, ChronoUnit.DAYS);
             int deletedIdempotency = persistence.deleteExpiredIdempotency(cutoff);
             if (deletedIdempotency > 0) {

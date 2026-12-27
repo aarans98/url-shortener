@@ -2,13 +2,6 @@ package com.urlshortener.instrumentation;
 
 import com.urlshortener.validators.ShortCodeValidator;
 
-/**
- * Maps raw request paths to a small, bounded set of route tags.
- *
- * <p>Spark does not expose the matched route template to filters, so raw paths
- * must be normalized before they become a metric tag. Otherwise every short
- * code would create a new time series.</p>
- */
 public final class HttpRoutes {
 
     public static final String UNMATCHED = "unmatched";

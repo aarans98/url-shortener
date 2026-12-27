@@ -8,12 +8,6 @@ import io.micrometer.core.instrument.binder.system.UptimeMetrics;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 
-/**
- * Builds the Prometheus registry and binds the runtime meters once at startup.
- *
- * <p>The returned runtime keeps a reference to {@link JvmGcMetrics} so its
- * listeners can be released when the server shuts down.</p>
- */
 public final class MetricsRegistryFactory {
 
     public static final String APPLICATION_TAG = "url-shortener-api";
@@ -36,9 +30,6 @@ public final class MetricsRegistryFactory {
         return new MetricsRuntime(registry, jvmGcMetrics);
     }
 
-    /**
-     * Registry plus resources that must be closed with it.
-     */
     public record MetricsRuntime(
             PrometheusMeterRegistry registry,
             JvmGcMetrics jvmGcMetrics

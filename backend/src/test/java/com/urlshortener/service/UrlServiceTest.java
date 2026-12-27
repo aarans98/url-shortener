@@ -126,8 +126,6 @@ class UrlServiceTest {
 
     @Test
     void mapsAnIdempotencyConflictRaisedDuringInsertToA409AndKeepsTheCause() {
-        // Simulate the race window between the pre-check and the insert: the key
-        // is claimed for a different request while the code is being generated.
         ShortCodeGenerator racingGenerator = () -> {
             persistence.insertIdempotent(
                     "admin",

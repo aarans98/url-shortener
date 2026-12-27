@@ -22,12 +22,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static spark.Spark.halt;
 
-/**
- * Simple per-instance fixed-window rate limiter for write endpoints.
- *
- * <p>Configured by environment variables (no dashboard). This protects a single API
- * instance; multi-replica deployments should use a shared limiter (for example Redis).</p>
- */
 public final class RateLimitFilter implements Filter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RateLimitFilter.class);
@@ -88,19 +82,16 @@ public final class RateLimitFilter implements Filter {
         return halt(error.status(), ErrorWriter.body(error));
     }
 
-    // Visible for tests/maintenance; keeps map bounded for long-running instances.
     void cleanupExpired() {
         long now = clock.millis();
         windows.entrySet().removeIf(entry -> entry.getValue().hasExpired(now, windowMillis * 2));
     }
 
-    /** Returns this key's live window, starting a fresh one when the previous window has elapsed. */
     private Window currentWindow(String key, long now) {
         return windows.compute(key, (k, existing) ->
                 existing == null || existing.hasExpired(now, windowMillis) ? new Window(now) : existing);
     }
 
-    /** Whole seconds until the window resets, rounded up so clients never receive 0. */
     private long secondsUntilReset(Window window, long now) {
         long remainingMillis = window.windowStartMs + windowMillis - now;
         return Math.max(1, (remainingMillis + 999) / 1000);
@@ -126,7 +117,6 @@ public final class RateLimitFilter implements Filter {
     }
 
     private static String safeKey(String key) {
-        // avoid logging raw ip+username in a noisy way; keep it coarse
         int sep = key.indexOf('|');
         String user = sep >= 0 ? key.substring(0, sep) : "anonymous";
         return "user=" + (user.isBlank() ? "anonymous" : user);

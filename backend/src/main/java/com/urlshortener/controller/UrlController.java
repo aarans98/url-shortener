@@ -83,8 +83,6 @@ public final class UrlController {
 
         response.status(302);
         response.header("Location", destination.get());
-        // A browser must revalidate so an expired link cannot be used forever
-        // from a local cache.
         response.header("Cache-Control", "no-store");
         return "";
     }

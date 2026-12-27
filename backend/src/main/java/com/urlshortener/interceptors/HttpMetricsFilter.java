@@ -7,13 +7,6 @@ import spark.Response;
 
 import java.time.Duration;
 
-/**
- * Records one HTTP request counter and one latency timer per completed request.
- *
- * <p>Registered as Spark {@code before}/{@code after} filters by
- * {@code Server}. The {@code after} filter observes the final status, including
- * responses written by the exception mappers and {@code halt()}.</p>
- */
 public final class HttpMetricsFilter {
 
     private static final String START_TIME_ATTRIBUTE = HttpMetricsFilter.class.getName() + ".start";

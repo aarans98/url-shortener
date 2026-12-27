@@ -151,8 +151,6 @@ class UrlRepositoryTest {
         assertThat(failureCount(registry, "find_active")).isEqualTo(1.0);
         assertThat(failureCount(registry, "delete_expired")).isEqualTo(1.0);
 
-        // A collision is a database exception too, so it increments the same
-        // operation counter before being translated.
         jdbi.useHandle(handle -> handle.execute("""
                 CREATE TABLE urls (
                     id BIGSERIAL PRIMARY KEY,

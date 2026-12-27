@@ -35,10 +35,6 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Drives the real HTTP stack (routes, filters, controllers, services) with
- * mocked persistence and cache. No database or Redis is started.
- */
 class JavaServiceIntegrationTest {
 
     private static final String USERNAME = "admin";

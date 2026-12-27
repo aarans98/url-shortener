@@ -10,13 +10,6 @@ import redis.clients.jedis.JedisPool;
 import java.time.Duration;
 import java.util.Optional;
 
-/**
- * Redis-backed cache.
- *
- * <p>Cache operations are best effort: a Redis outage is logged and treated as a
- * miss so redirects continue to be served from PostgreSQL. This is the
- * cache-aside pattern with graceful degradation.</p>
- */
 public final class RedisCacheRepository implements CacheStore {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RedisCacheRepository.class);

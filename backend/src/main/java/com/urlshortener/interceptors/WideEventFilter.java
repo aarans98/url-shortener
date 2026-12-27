@@ -10,13 +10,6 @@ import spark.Response;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/**
- * Adds per-request debug context to logs and responses.
- *
- * <p>Uses normalized routes only (never raw paths/short codes) to keep log
- * labels low-cardinality and safe. MDC is cleared after each request because
- * Spark serves requests on a shared Jetty thread pool.</p>
- */
 public final class WideEventFilter {
 
     public static final String REQUEST_ID_HEADER = "X-Request-Id";

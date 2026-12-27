@@ -66,7 +66,6 @@ function writeSession(key: string, value: string) {
   try {
     sessionStorage.setItem(key, value);
   } catch {
-    // Storage may be blocked in private browsing; the form still works.
   }
 }
 
@@ -82,12 +81,10 @@ function writeLocal(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    // Preferences are a convenience; the UI still works without storage.
   }
 }
 
 function initialTheme(): Theme {
-  // index.html sets data-theme before paint to avoid a flash of the wrong theme.
   const fromDocument = document.documentElement.dataset.theme;
   if (fromDocument === "light" || fromDocument === "dark") {
     return fromDocument;
@@ -143,7 +140,6 @@ function saveRecent(links: ShortLink[]) {
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(links));
   } catch {
-    // Non-critical: recent links are a convenience only.
   }
 }
 
@@ -714,7 +710,7 @@ export default function App() {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {link.shortUrl.replace(/^https?:\/\//, "")}
+                      {link.shortUrl.replace(/^https?:\/\
                     </a>
                     <span className="recent-destination" title={link.actualUrl}>
                       {link.actualUrl}

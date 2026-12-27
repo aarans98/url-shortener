@@ -79,7 +79,6 @@ class ExpiredUrlCleanupJobTest {
         job.runCleanupNow();
         job.close();
 
-        // 100 batches of one row each, leaving one row for the next run.
         assertThat(rowCount()).isEqualTo(1);
     }
 
@@ -175,8 +174,6 @@ class ExpiredUrlCleanupJobTest {
         job.close();
 
         assertThatCode(() -> {
-            // The scheduler is created with a one-minute initial delay, so it
-            // has not run yet; closing twice must stay idempotent.
         }).doesNotThrowAnyException();
     }
 

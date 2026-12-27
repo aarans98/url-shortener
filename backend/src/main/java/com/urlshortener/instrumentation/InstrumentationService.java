@@ -10,14 +10,6 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Central entry point for application metrics.
- *
- * <p>All application code emits metrics through this class. It owns the
- * Micrometer {@link MeterRegistry} and exposes small typed helpers so callers
- * do not need to know Micrometer APIs. Tag values must always be bounded:
- * never tag raw paths, short codes, URLs or exception messages.</p>
- */
 public final class InstrumentationService {
 
     public static final String HTTP_REQUESTS = "http.server.requests";
@@ -39,24 +31,14 @@ public final class InstrumentationService {
         this.registry = Objects.requireNonNull(registry, "registry");
     }
 
-    /**
-     * Returns an isolated in-memory implementation. It keeps existing
-     * constructors and tests working without exposing metrics anywhere.
-     */
     public static InstrumentationService noop() {
         return new InstrumentationService(new SimpleMeterRegistry());
     }
 
-    /**
-     * Low-level counter primitive. All typed helpers delegate here.
-     */
     public void increment(String metricName, Map<String, String> tags) {
         increment(metricName, 1.0, tags);
     }
 
-    /**
-     * Low-level counter primitive with an explicit amount.
-     */
     public void increment(String metricName, double amount, Map<String, String> tags) {
         Counter.builder(metricName)
                 .tags(micrometerTags(tags))
@@ -64,10 +46,6 @@ public final class InstrumentationService {
                 .increment(amount);
     }
 
-    /**
-     * Low-level timing primitive. Percentile histograms keep Prometheus able to
-     * calculate p90/p95/p99 with {@code histogram_quantile()}.
-     */
     public void record(String metricName, Duration duration, Map<String, String> tags) {
         Timer.builder(metricName)
                 .tags(micrometerTags(tags))

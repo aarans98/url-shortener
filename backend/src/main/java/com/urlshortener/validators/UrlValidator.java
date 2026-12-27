@@ -7,11 +7,6 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
 
-/**
- * Validates and normalizes the destination URL. Only absolute HTTP(S) URLs are
- * accepted. This also prevents dangerous values such as {@code javascript:}
- * from ever being stored and later sent in a Location header.
- */
 public final class UrlValidator {
 
     public static final int MAX_URL_LENGTH = 1_024;
@@ -69,15 +64,12 @@ public final class UrlValidator {
     }
 
     private static void requireNoUserInfo(URI uri) {
-        // Credentials in URLs tend to leak through logs and redirects.
         if (uri.getRawUserInfo() != null) {
             throw ErrorUtils.invalidUrlFormat();
         }
     }
 
     private static String withNormalizedScheme(String candidate, String scheme) {
-        // Keep the stored value canonical and satisfy the lowercase database
-        // check even when the caller used HTTPS://.
         return scheme + candidate.substring(candidate.indexOf("://"));
     }
 }

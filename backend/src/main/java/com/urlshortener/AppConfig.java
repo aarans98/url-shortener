@@ -6,11 +6,6 @@ import java.util.Objects;
 
 import static com.urlshortener.constants.ConfigConstants.*;
 
-/**
- * Immutable runtime configuration, resolved from environment variables once at
- * application start. Keeping configuration in one place makes the wiring in
- * {@code ServerFactory} explicit and easy to test.
- */
 public record AppConfig(
         int port,
         String databaseUrl,
@@ -63,9 +58,6 @@ public record AppConfig(
         corsAllowedOrigin = stripTrailingSlash(corsAllowedOrigin);
     }
 
-    /**
-     * Backward-compatible constructor for existing call sites/tests before rate limiting/body limit fields existed.
-     */
     public AppConfig(
             int port,
             String databaseUrl,
@@ -97,11 +89,6 @@ public record AppConfig(
         return fromMap(System.getenv());
     }
 
-    /**
-     * Builds the configuration from an arbitrary environment map. Production
-     * calls {@link #fromEnvironment()}; tests use this overload to exercise the
-     * parsing and validation rules without mutating process-wide state.
-     */
     public static AppConfig fromMap(Map<String, String> environment) {
         Objects.requireNonNull(environment, "environment");
         requireKeys(environment);

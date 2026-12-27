@@ -12,10 +12,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Exercises the SqlObject SQL and java.time bindings against H2 in PostgreSQL
- * compatibility mode. The production migration is still PostgreSQL-specific.
- */
 class UrlDBInterfaceTest {
 
     private UrlDBInterface repository;

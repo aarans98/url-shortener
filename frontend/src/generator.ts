@@ -25,7 +25,7 @@ const RESERVED_CODES = new Set([
 ]);
 export const DEFAULT_EXPIRY: ExpiryChoice = "30";
 export const EXPIRY_CHOICES: ExpiryChoice[] = ["1", "7", "30", "custom"];
-export const SHORT_PREFIX = apiBaseUrl().replace(/^https?:\/\//, "") + "/";
+export const SHORT_PREFIX = apiBaseUrl().replace(/^https?:\/\
 
 export function isValidDestination(value: string): boolean {
   try {
@@ -41,11 +41,10 @@ export function isValidDestination(value: string): boolean {
 
 export function normalizeInput(value: string): string {
   const trimmed = value.trim();
-  if (!trimmed || /^https?:\/\//i.test(trimmed)) {
+  if (!trimmed || /^https?:\/\
     return trimmed;
   }
-  // Let users paste example.com or localhost:3000 without a scheme.
-  if (/^[a-zA-Z][a-zA-Z\d+.-]*:\/\//.test(trimmed)) {
+  if (/^[a-zA-Z][a-zA-Z\d+.-]*:\/\
     return trimmed;
   }
   return `https://${trimmed}`;

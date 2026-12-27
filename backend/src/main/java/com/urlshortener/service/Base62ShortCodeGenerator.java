@@ -2,14 +2,6 @@ package com.urlshortener.service;
 
 import java.security.SecureRandom;
 
-/**
- * Generates cryptographically random Base62 codes. Random codes avoid exposing
- * sequential database ids and make enumeration impractical.
- *
- * <p>At the default length of 6 there are 62^6 = 56.8 billion possible values.
- * Collisions are still possible at high volume, so the database unique index is
- * the source of truth and the service retries on a collision.</p>
- */
 public final class Base62ShortCodeGenerator implements ShortCodeGenerator {
 
     public static final String ALPHABET =

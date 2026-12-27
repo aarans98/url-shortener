@@ -6,9 +6,6 @@ import spark.Response;
 
 import static com.urlshortener.constants.CommonConstant.CONTENT_TYPE_JSON;
 
-/**
- * Converts an {@link ApiException} into the standard HTTP error envelope.
- */
 public final class ErrorWriter {
 
     private ErrorWriter() {

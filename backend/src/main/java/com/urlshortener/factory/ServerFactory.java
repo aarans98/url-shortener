@@ -23,11 +23,6 @@ import redis.clients.jedis.JedisPool;
 
 import java.time.Clock;
 
-/**
- * Composition root. Builds the database pool, wires repositories, services,
- * controllers and returns a ready-to-start {@link Server}. Schema migrations
- * run separately via {@code db.migration.flyway.Migration}.
- */
 public final class ServerFactory {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ServerFactory.class);
@@ -47,7 +42,7 @@ public final class ServerFactory {
         }
     }
 
-    @SuppressWarnings("PMD.CloseResource") // redis is closed on creation failure; Server owns it on success
+    @SuppressWarnings("PMD.CloseResource")
     public static Server create(AppConfig config,
                                 MetricsRegistryFactory.MetricsRuntime metricsRuntime,
                                 HikariDataSource dataSource,

@@ -19,10 +19,6 @@ import java.util.Base64;
 
 import static spark.Spark.halt;
 
-/**
- * HTTP Basic authentication for the write endpoint. The redirect endpoint is
- * public because a browser click cannot attach an Authorization header.
- */
 public final class AuthFilter implements Filter {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuthFilter.class);

@@ -1,9 +1,5 @@
 package com.urlshortener.exception;
 
-/**
- * An expected API failure. Status, stable error code, entity and human readable
- * cause are all returned in the standard error envelope.
- */
 public final class ApiException extends RuntimeException {
 
     private final int status;

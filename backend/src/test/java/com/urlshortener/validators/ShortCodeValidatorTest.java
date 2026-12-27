@@ -9,8 +9,8 @@ class ShortCodeValidatorTest {
     @Test
     void acceptsGeneratedAndCustomCodeLengths() {
         assertThat(ShortCodeValidator.isValid("aB12Z9")).isTrue();
-        assertThat(ShortCodeValidator.isValid("abcd")).isTrue(); // min 4
-        assertThat(ShortCodeValidator.isValid("a".repeat(64))).isTrue(); // max 64
+        assertThat(ShortCodeValidator.isValid("abcd")).isTrue();
+        assertThat(ShortCodeValidator.isValid("a".repeat(64))).isTrue();
         assertThat(ShortCodeValidator.isValid("abc")).isFalse();
         assertThat(ShortCodeValidator.isValid("a".repeat(65))).isFalse();
     }

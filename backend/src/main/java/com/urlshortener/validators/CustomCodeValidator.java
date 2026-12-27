@@ -4,12 +4,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Validates user-provided custom short codes.
- *
- * <p>Rules are intentionally shared with redirect and metrics route
- * normalization so a stored/accepted code is always routable.</p>
- */
 public final class CustomCodeValidator {
 
     public static final int MIN_LENGTH = 4;

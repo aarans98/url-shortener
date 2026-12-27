@@ -32,7 +32,7 @@ class GenerateUrlRequestValidatorTest {
 
     @Test
     void acceptsCustomCodeAndExpiryWithin30Days() {
-        long expiresAt = NOW.plusSeconds(30L * 24 * 60 * 60).getEpochSecond(); // exactly 30 days
+        long expiresAt = NOW.plusSeconds(30L * 24 * 60 * 60).getEpochSecond();
         String body = "{\"url\":\"https://example.com\",\"custom_code\":\"launch-2027\",\"expires_at\":" + expiresAt + "}";
         GenerateUrlRequest payload = validator.validate(new StubRequest(body));
 
@@ -104,7 +104,7 @@ class GenerateUrlRequestValidatorTest {
 
     @Test
     void rejectsInvalidCustomCodes() {
-        assertCodeError("{\"url\":\"https://e.com\",\"custom_code\":\"abc\"}"); // too short
+        assertCodeError("{\"url\":\"https://e.com\",\"custom_code\":\"abc\"}");
         assertCodeError("{\"url\":\"https://e.com\",\"custom_code\":\"" + "a".repeat(65) + "\"}");
         assertCodeError("{\"url\":\"https://e.com\",\"custom_code\":\"-bad\"}");
         assertCodeError("{\"url\":\"https://e.com\",\"custom_code\":\"_bad\"}");

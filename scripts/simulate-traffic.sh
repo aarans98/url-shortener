@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-#
-# Generates realistic traffic against a running URL Shortener API so the local
-# Prometheus/Grafana stack has data to display.
-#
-# Usage:
-#   scripts/simulate-traffic.sh [options]
-#
-# Run with --help for all options and environment variables.
 set -euo pipefail
 
 BASE_URL="http://localhost:8080"
@@ -117,7 +109,6 @@ count_status() {
   printf '%s\n' "$1" >> "$WORK_DIR/status.$1"
 }
 
-# hit EXPECTED LABEL CURL_ARGS... - sends one request and asserts the status.
 hit() {
   local expected="$1"
   local label="$2"
@@ -131,10 +122,8 @@ hit() {
 
 printf 'Simulating traffic against %s\n' "$BASE_URL"
 
-# 1. Validate that the API is up.
 hit 200 "health" "$BASE_URL/health"
 
-# 2. Failure scenarios: auth, invalid URL, and a missing mandatory field.
 for ((i = 0; i < FAILURES; i++)); do
   hit 401 "unauthenticated generate" -X POST -H 'Content-Type: application/json' \
     -d "{\"url\":\"$DESTINATION\"}" "$BASE_URL/v1/generate"
@@ -145,7 +134,6 @@ for ((i = 0; i < FAILURES; i++)); do
     -H 'Content-Type: application/json' -d '{}' "$BASE_URL/v1/generate"
 done
 
-# 3. Create a small number of real links.
 printf 'Creating %s short link(s)...\n' "$GENERATE"
 short_urls=()
 for ((i = 0; i < GENERATE; i++)); do
@@ -161,7 +149,6 @@ for ((i = 0; i < GENERATE; i++)); do
   short_urls+=("$short_url")
 done
 
-# 4. Optionally delete the cached value for the first link to force a real miss.
 if [ "$FORCE_CACHE_MISS" = true ]; then
   code="${short_urls[0]##*/}"
   if command -v redis-cli >/dev/null 2>&1; then
@@ -175,7 +162,6 @@ if [ "$FORCE_CACHE_MISS" = true ]; then
   fi
 fi
 
-# 5. Hit the valid links with bounded parallelism.
 printf 'Sending %s redirect hit(s) across %s link(s) with concurrency %s...\n' \
   "$ITERATIONS" "${#short_urls[@]}" "$CONCURRENCY"
 redirect_status="$WORK_DIR/redirect_status"
@@ -200,14 +186,12 @@ while IFS= read -r status; do
   [ "$status" = "302" ] || fail "redirect returned HTTP $status (expected 302)"
 done < "$redirect_status"
 
-# 6. Unknown short codes and unknown routes populate 404 metrics and misses.
 for ((i = 0; i < FAILURES; i++)); do
   unknown="z$(printf '%05d' $((RANDOM % 100000)))"
   hit 404 "unknown short code" "$BASE_URL/$unknown"
   hit 404 "unknown route" "$BASE_URL/v1/does-not-exist"
 done
 
-# 7. Optionally assert that the expected metric families are exported.
 if [ "$CHECK_METRICS" = true ]; then
   metrics="$(curl -fsS "$BASE_URL/metrics")" || fail "/metrics request failed"
   TOTAL_REQUESTS=$((TOTAL_REQUESTS + 1))
@@ -226,7 +210,6 @@ if [ "$CHECK_METRICS" = true ]; then
   printf 'ok - /metrics exposes the expected metric families\n'
 fi
 
-# 8. Summary.
 printf '\nSummary\n'
 printf '  requests sent: %s\n' "$TOTAL_REQUESTS"
 for file in "$WORK_DIR"/status.*; do

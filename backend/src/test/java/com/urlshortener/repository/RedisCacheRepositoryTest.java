@@ -19,11 +19,8 @@ class RedisCacheRepositoryTest {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         RedisCacheRepository cache = new RedisCacheRepository(RedisConnectionFactory.create(config()), new InstrumentationService(registry));
 
-        // A non-positive TTL is ignored before Redis is touched.
         cache.put("url:zero", "https://example.com", Duration.ZERO);
 
-        // Closing the pool makes every later operation fail predictably without
-        // requiring a running Redis instance.
         cache.close();
 
         assertThat(cache.ping()).isFalse();

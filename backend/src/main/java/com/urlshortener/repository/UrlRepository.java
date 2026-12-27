@@ -12,14 +12,6 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * Thin gateway around the JDBI SqlObject. Every call follows the same shape:
- * obtain an on-demand {@link UrlDBInterface}, execute one query, and translate
- * low-level failures into domain exceptions.
- *
- * <p>JDBI on-demand objects are cheap handles, not connection pools, so creating
- * one per call is the intended usage.</p>
- */
 public final class UrlRepository {
 
     private final Jdbi jdbi;
@@ -55,14 +47,6 @@ public final class UrlRepository {
         }
     }
 
-    /**
-     * Reserves the idempotency key and inserts the URL in one transaction.
-     * Returns the existing short code when the key was already used for the same
-     * request; throws {@link IdempotencyConflictException} for a different request.
-     *
-     * <p>The key is reserved before the URL row, so a short-code collision rolls
-     * back the whole transaction and the service can retry with a fresh code.</p>
-     */
     public Optional<String> insertIdempotent(
             String principal,
             String idempotencyKey,
@@ -82,7 +66,6 @@ public final class UrlRepository {
 
                 int inserted = dao.insertIdempotency(principal, idempotencyKey, requestHash, shortCode, createdAt);
                 if (inserted == 0) {
-                    // Lost the race: the winner committed while this statement waited on the key.
                     IdempotencyRecord winner = dao.findIdempotency(principal, idempotencyKey)
                             .orElseThrow(() -> new RepositoryException(
                                     "Idempotency key disappeared during concurrent insert", null));

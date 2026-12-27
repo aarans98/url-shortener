@@ -8,10 +8,6 @@ import com.google.gson.stream.JsonReader;
 import java.io.IOException;
 import java.io.StringReader;
 
-/**
- * Single Gson configuration for the process. Using one instance keeps request
- * parsing and response serialization behaviour consistent.
- */
 public final class JsonUtils {
 
     private static final Gson GSON = new GsonBuilder()
@@ -29,9 +25,6 @@ public final class JsonUtils {
         return GSON.fromJson(json, type);
     }
 
-    /**
-     * Strict parse: lenient Gson syntax (unquoted keys, single quotes) is rejected.
-     */
     public static JsonElement readTree(String json) throws IOException {
         JsonReader reader = new JsonReader(new StringReader(json));
         reader.setLenient(false);

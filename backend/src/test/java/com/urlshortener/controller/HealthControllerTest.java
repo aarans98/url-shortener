@@ -73,8 +73,6 @@ class HealthControllerTest {
 
     @Test
     void reportsDownWhenTheDatabaseIsDown() throws Exception {
-        // Closing the pool makes every connection attempt fail, which is what
-        // an actually unreachable database looks like to the health endpoint.
         com.zaxxer.hikari.HikariDataSource closedPool = new com.zaxxer.hikari.HikariDataSource();
         closedPool.setJdbcUrl("jdbc:h2:mem:health-down;DB_CLOSE_DELAY=-1");
         closedPool.setUsername("sa");

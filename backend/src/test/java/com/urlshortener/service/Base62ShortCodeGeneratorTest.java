@@ -22,7 +22,6 @@ class Base62ShortCodeGeneratorTest {
             seen.add(code);
         }
 
-        // A collision in 10k draws from 56.8B values is vanishingly unlikely.
         assertThat(seen).hasSize(10_000);
     }
 

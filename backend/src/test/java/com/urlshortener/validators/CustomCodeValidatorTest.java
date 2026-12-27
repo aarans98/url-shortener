@@ -12,12 +12,12 @@ class CustomCodeValidatorTest {
         assertThat(CustomCodeValidator.isValid("launch-2027")).isTrue();
         assertThat(CustomCodeValidator.isValid("my_link_1")).isTrue();
         assertThat(CustomCodeValidator.isValid("A-B_C-d")).isTrue();
-        assertThat(CustomCodeValidator.isValid("a" + "b".repeat(63))).isTrue(); // max 64
+        assertThat(CustomCodeValidator.isValid("a" + "b".repeat(63))).isTrue();
     }
 
     @Test
     void rejectsInvalidLengthsAndCharacters() {
-        assertThat(CustomCodeValidator.isValid("abc")).isFalse(); // min 4
+        assertThat(CustomCodeValidator.isValid("abc")).isFalse();
         assertThat(CustomCodeValidator.isValid("a".repeat(65))).isFalse();
         assertThat(CustomCodeValidator.isValid("")).isFalse();
         assertThat(CustomCodeValidator.isValid("-abcd")).isFalse();

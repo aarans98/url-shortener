@@ -95,7 +95,6 @@ function downloadBlob(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-// Returns false when the user cancels the save dialog.
 export async function saveQrFile(
   shortUrl: string,
   format: QrFormat,

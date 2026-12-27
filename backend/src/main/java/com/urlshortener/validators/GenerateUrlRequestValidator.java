@@ -15,11 +15,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.regex.Pattern;
 
-/**
- * Validates the transport-level and payload-level requirements of
- * {@code POST /v1/generate}. Keeps the controller focused on orchestration and
- * groups every rejection for this endpoint in one place.
- */
 public final class GenerateUrlRequestValidator {
 
     private static final long MAX_EXPIRY_DAYS = 30L;

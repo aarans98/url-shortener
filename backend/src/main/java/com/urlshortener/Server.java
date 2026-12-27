@@ -30,10 +30,6 @@ import static spark.Spark.post;
 import static spark.Spark.stop;
 import static spark.Spark.threadPool;
 
-/**
- * HTTP layer. This class knows about routes, filters and HTTP status codes; it
- * delegates all business behaviour to controllers/services.
- */
 public final class Server implements AutoCloseable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Server.class);
@@ -76,7 +72,6 @@ public final class Server implements AutoCloseable {
         this.errorHandler = new ErrorHandler(instrumentation);
     }
 
-    // Backward-compatible constructor (no rate limit filter).
     public Server(
             AppConfig config,
             UrlController urlController,
@@ -125,13 +120,10 @@ public final class Server implements AutoCloseable {
 
     private void configureRoutes() {
         path("/v1", () -> {
-            // Rate limit then authenticate writes. Redirects stay public.
             before("/generate", rateLimitFilter);
             before("/generate", authFilter);
             post("/generate", urlController::generate);
 
-            // Canonical redirect route. The share format {host}/{code} is
-            // registered at the root.
             path("/short-url", () -> get("/:id", urlController::redirect));
         });
 

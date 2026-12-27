@@ -25,12 +25,6 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 
-/**
- * Application service for creating and resolving short links.
- *
- * <p>Write path: validate -> generate code -> insert -> populate cache.
- * Read path: validate -> Redis -> PostgreSQL -> populate cache -> redirect.</p>
- */
 public final class UrlService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(UrlService.class);
@@ -118,7 +112,6 @@ public final class UrlService {
         return createdAt.plus(Duration.ofDays(config.urlTtlDays()));
     }
 
-    /** Inserts a new code; returns the existing code when the idempotency key was already used. */
     private Optional<String> persist(
             String principal,
             String idempotencyKey,
@@ -158,7 +151,6 @@ public final class UrlService {
         return (principal == null || principal.isBlank()) ? "anonymous" : principal;
     }
 
-    /** Default requests keep the URL-only hash so idempotency keys stored before custom options still replay. */
     private static String canonicalRequest(String actualUrl, GenerateUrlRequest request) {
         if (request.customCode() == null && request.expiresAt() == null) {
             return actualUrl;

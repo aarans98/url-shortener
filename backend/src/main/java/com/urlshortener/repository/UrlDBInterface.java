@@ -12,11 +12,6 @@ import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * JDBI SqlObject interface. Contains SQL only; JDBI generates the implementation.
- * Each query declares its row mapper explicitly so the mapping contract is
- * visible at the call site.
- */
 public interface UrlDBInterface {
 
     @SqlUpdate("""
@@ -39,10 +34,6 @@ public interface UrlDBInterface {
     @RegisterRowMapper(UrlMapper.class)
     Optional<UrlRecord> findActiveByShortCode(@Bind("shortCode") String shortCode);
 
-    /**
-     * Deletes at most {@code limit} expired rows. Batching keeps autovacuum and
-     * lock duration predictable when the table is large.
-     */
     @SqlUpdate("""
             DELETE FROM urls
             WHERE id IN (
@@ -58,12 +49,6 @@ public interface UrlDBInterface {
     @SqlQuery("SELECT 1")
     int ping();
 
-    /**
-     * Inserts the reservation only when the key is free. The primary key stays
-     * the authority: a concurrent insert can still win between this statement's
-     * snapshot and the write, in which case the unique violation rolls the
-     * transaction back and the service retries and reads the winner.
-     */
     @SqlUpdate("""
             INSERT INTO url_generation_idempotency (principal, idempotency_key, request_hash, short_code, created_at)
             SELECT :principal, :idempotencyKey, :requestHash, :shortCode, :createdAt
@@ -94,11 +79,6 @@ public interface UrlDBInterface {
             @Bind("idempotencyKey") String idempotencyKey
     );
 
-    /**
-     * Deletes keys older than the URL retention window. Those URLs have either
-     * expired or already been reclaimed, so replaying the key would only return
-     * a dead short code.
-     */
     @SqlUpdate("""
             DELETE FROM url_generation_idempotency
             WHERE created_at <= :cutoff

@@ -12,12 +12,6 @@ import static com.urlshortener.constants.ErrorConstant.PAYLOAD_TOO_LARGE_ERROR_C
 import static com.urlshortener.constants.ErrorConstant.RATE_LIMIT_EXCEEDED_ERROR_CODE;
 import static com.urlshortener.constants.ErrorConstant.UNAUTHORIZED_ERROR_CODE;
 
-/**
- * Central factory for expected API failures.
- *
- * <p>Keeping status, code, entity and message together here avoids scattering
- * the error contract across controllers, filters and validators.</p>
- */
 public final class ErrorUtils {
 
     private ErrorUtils() {
