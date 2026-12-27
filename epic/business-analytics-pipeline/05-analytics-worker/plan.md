@@ -28,6 +28,9 @@ to the DLQ.
 
 - [ ] Create the module: `settings.gradle` include, `build.gradle`, `Dockerfile`.
 - [ ] Add worker entry point and consumer config from `ANALYTICS_KAFKA_*`.
+- [ ] Add HikariCP pool and analytics DB factory, modeled on the API's `DBFactory`.
+  Build it at startup, call `AnalyticsDatabase.bootstrap()` (migrations and retention
+  from plan 04), and close the pool on shutdown.
 - [ ] Add batch reader that validates and splits valid from invalid events.
 - [ ] Add repository that writes raw rows and `analytics_links`.
 - [ ] Add DLQ producer. Each DLQ record carries a `reason`.
