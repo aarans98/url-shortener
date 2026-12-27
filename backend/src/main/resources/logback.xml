@@ -11,6 +11,7 @@
             <includeMdcKeyName>route</includeMdcKeyName>
             <includeMdcKeyName>status</includeMdcKeyName>
             <includeMdcKeyName>latency_ms</includeMdcKeyName>
+            <includeMdcKeyName>event_id</includeMdcKeyName>
             <includeMdcKeyName>trace_id</includeMdcKeyName>
             <includeMdcKeyName>span_id</includeMdcKeyName>
         </encoder>

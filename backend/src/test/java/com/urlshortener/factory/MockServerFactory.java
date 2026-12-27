@@ -2,6 +2,8 @@ package com.urlshortener.factory;
 
 import com.urlshortener.AppConfig;
 import com.urlshortener.Server;
+import com.urlshortener.analytics.AnalyticsPublisher;
+import com.urlshortener.analytics.NoOpAnalyticsPublisher;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -38,16 +40,18 @@ public final class MockServerFactory {
                 Clock.systemUTC()
         );
 
+        AnalyticsPublisher analytics = new NoOpAnalyticsPublisher();
         return new Server(
                 config,
-                new UrlController(urlService, config),
+                new UrlController(urlService, config, analytics),
                 new HealthController(persistence, cache),
                 new AuthFilter(config, instrumentation),
                 cache,
                 mock(HikariDataSource.class),
                 new ExpiredUrlCleanupJob(persistence, config, instrumentation),
                 instrumentation,
-                metricsRuntime
+                metricsRuntime,
+                analytics
         );
     }
 }

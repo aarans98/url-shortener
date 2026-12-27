@@ -1,5 +1,6 @@
 package com.urlshortener;
 
+import com.urlshortener.analytics.AnalyticsPublisher;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -44,6 +45,7 @@ public final class Server implements AutoCloseable {
     private final ExpiredUrlCleanupJob cleanupJob;
     private final InstrumentationService instrumentation;
     private final MetricsRegistryFactory.MetricsRuntime metricsRuntime;
+    private final AnalyticsPublisher analytics;
     private final ErrorHandler errorHandler;
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
@@ -57,7 +59,8 @@ public final class Server implements AutoCloseable {
             HikariDataSource dataSource,
             ExpiredUrlCleanupJob cleanupJob,
             InstrumentationService instrumentation,
-            MetricsRegistryFactory.MetricsRuntime metricsRuntime
+            MetricsRegistryFactory.MetricsRuntime metricsRuntime,
+            AnalyticsPublisher analytics
     ) {
         this.config = config;
         this.urlController = urlController;
@@ -69,6 +72,7 @@ public final class Server implements AutoCloseable {
         this.cleanupJob = cleanupJob;
         this.instrumentation = instrumentation;
         this.metricsRuntime = metricsRuntime;
+        this.analytics = analytics;
         this.errorHandler = new ErrorHandler(instrumentation);
     }
 
@@ -81,11 +85,12 @@ public final class Server implements AutoCloseable {
             HikariDataSource dataSource,
             ExpiredUrlCleanupJob cleanupJob,
             InstrumentationService instrumentation,
-            MetricsRegistryFactory.MetricsRuntime metricsRuntime
+            MetricsRegistryFactory.MetricsRuntime metricsRuntime,
+            AnalyticsPublisher analytics
     ) {
         this(config, urlController, healthController, authFilter,
                 new RateLimitFilter(config, instrumentation),
-                cacheStore, dataSource, cleanupJob, instrumentation, metricsRuntime);
+                cacheStore, dataSource, cleanupJob, instrumentation, metricsRuntime, analytics);
     }
 
     public void start() {
@@ -158,6 +163,7 @@ public final class Server implements AutoCloseable {
         }
         LOGGER.info("Shutting down URL shortener API");
         stop();
+        analytics.close();
         cleanupJob.close();
         cacheStore.close();
         dataSource.close();

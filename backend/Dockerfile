@@ -3,6 +3,7 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
+COPY shared-events shared-events
 COPY src src
 RUN chmod +x gradlew && ./gradlew --no-daemon installDist
 

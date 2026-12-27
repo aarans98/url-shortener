@@ -30,6 +30,9 @@ public final class ConfigConstants {
     public static final String ANALYTICS_KAFKA_DLQ_TOPIC = "ANALYTICS_KAFKA_DLQ_TOPIC";
     public static final String ANALYTICS_KAFKA_ACKS = "ANALYTICS_KAFKA_ACKS";
     public static final String ANALYTICS_KAFKA_SECURITY_PROTOCOL = "ANALYTICS_KAFKA_SECURITY_PROTOCOL";
+    public static final String ANALYTICS_ENABLED = "ANALYTICS_ENABLED";
+    public static final String ANALYTICS_QUEUE_CAPACITY = "ANALYTICS_QUEUE_CAPACITY";
+    public static final String ANALYTICS_VISITOR_HASH_SECRET = "ANALYTICS_VISITOR_HASH_SECRET";
 
     private ConfigConstants() {
     }

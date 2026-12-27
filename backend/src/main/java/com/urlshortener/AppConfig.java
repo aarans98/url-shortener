@@ -1,6 +1,7 @@
 package com.urlshortener;
 
 import com.urlshortener.analytics.AnalyticsKafkaConfig;
+import com.urlshortener.analytics.AnalyticsSettings;
 
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,8 @@ public record AppConfig(
         int rateLimitGenerateRequests,
         int rateLimitWindowSeconds,
         int maxRequestBodyBytes,
-        AnalyticsKafkaConfig analyticsKafka
+        AnalyticsKafkaConfig analyticsKafka,
+        AnalyticsSettings analytics
 ) {
 
     private static final List<String> REQUIRED_KEYS = List.of(DB_PASSWORD, BASIC_AUTH_USERNAME, BASIC_AUTH_PASSWORD);
@@ -85,7 +87,7 @@ public record AppConfig(
         this(port, databaseUrl, databaseUser, databasePassword, databasePoolSize, redisHost, redisPort, redisPassword,
                 redisTimeoutMs, basicAuthUsername, basicAuthPassword, publicBaseUrl, urlTtlDays, corsAllowedOrigin,
                 cleanupEnabled, cleanupIntervalMinutes, cleanupBatchSize, shortCodeLength, shortCodeMaxAttempts,
-                true, 30, 60, 8_192, AnalyticsKafkaConfig.fromMap(Map.of()));
+                true, 30, 60, 8_192, AnalyticsKafkaConfig.fromMap(Map.of()), AnalyticsSettings.fromMap(Map.of()));
     }
 
     public static AppConfig fromEnvironment() {
@@ -119,7 +121,8 @@ public record AppConfig(
                 envInt(environment, RATE_LIMIT_GENERATE_REQUESTS, 30),
                 envInt(environment, RATE_LIMIT_WINDOW_SECONDS, 60),
                 envInt(environment, MAX_REQUEST_BODY_BYTES, 8_192),
-                AnalyticsKafkaConfig.fromMap(environment)
+                AnalyticsKafkaConfig.fromMap(environment),
+                AnalyticsSettings.fromMap(environment)
         );
     }
 

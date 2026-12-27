@@ -2,6 +2,7 @@ package com.urlshortener.factory;
 
 import com.urlshortener.AppConfig;
 import com.urlshortener.Server;
+import com.urlshortener.analytics.AnalyticsPublisher;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -65,7 +66,8 @@ public final class ServerFactory {
                     Clock.systemUTC()
             );
 
-            UrlController urlController = new UrlController(urlService, config);
+            AnalyticsPublisher analytics = AnalyticsFactory.create(config, instrumentation, Clock.systemUTC());
+            UrlController urlController = new UrlController(urlService, config, analytics);
             HealthController healthController = new HealthController(persistence, cache);
             AuthFilter authFilter = new AuthFilter(config, instrumentation);
             RateLimitFilter rateLimitFilter = new RateLimitFilter(config, instrumentation);
@@ -81,7 +83,8 @@ public final class ServerFactory {
                     dataSource,
                     cleanupJob,
                     instrumentation,
-                    metricsRuntime
+                    metricsRuntime,
+                    analytics
             );
         } catch (RuntimeException exception) {
             try {

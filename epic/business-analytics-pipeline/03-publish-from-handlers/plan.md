@@ -1,6 +1,6 @@
 # Plan 03: Publish From Handlers
 
-Status: Not started | Depends on: 01, 02 | Blocks: 05, 09
+Status: In progress | Depends on: 01, 02 | Blocks: 05, 09
 
 ## Goal
 
@@ -24,19 +24,19 @@ A background producer sends events to Kafka. Analytics never blocks a request.
 
 ## Steps
 
-- [ ] Add bounded queue with non-blocking `offer`.
-- [ ] Add producer thread that takes events and produces with key = `event_id`.
-- [ ] Add publisher interface with a real and a no-op implementation.
-- [ ] Wire the redirect handler to offer after the response is built.
-- [ ] Wire the create handler to offer after the response is built.
-- [ ] Emit counters through `InstrumentationService` only:
+- [x] Add bounded queue with non-blocking `offer`.
+- [x] Add producer thread that takes events and produces with key = `event_id`.
+- [x] Add publisher interface with a real and a no-op implementation.
+- [x] Wire the redirect handler to offer after the response is built.
+- [x] Wire the create handler to offer after the response is built.
+- [x] Emit counters through `InstrumentationService` only:
   `analytics_events_offered_total`, `analytics_events_dropped_total{reason}`,
   `analytics_queue_depth`, `analytics_publish_errors_total{error_class}`,
   `analytics_publish_seconds`.
-- [ ] Add shutdown hook with the 5-second flush.
-- [ ] Unit test: full queue drops the event and returns in under 1 ms.
-- [ ] Unit test: disabled mode makes no producer calls.
-- [ ] Unit test: `event_id` is unchanged across producer retries.
+- [x] Add shutdown hook with the 5-second flush.
+- [x] Unit test: full queue drops the event and returns in under 1 ms.
+- [x] Unit test: disabled mode makes no producer calls.
+- [x] Unit test: `event_id` is unchanged across producer retries.
 
 ## Tests
 

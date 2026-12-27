@@ -1,6 +1,7 @@
 package com.urlshortener.instrumentation;
 
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Timer;
@@ -9,6 +10,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.ToDoubleFunction;
 
 public final class InstrumentationService {
 
@@ -24,6 +26,12 @@ public final class InstrumentationService {
 
     static final String CLEANUP_RUNS = "urlshortener.cleanup.runs";
     static final String CLEANUP_DELETED = "urlshortener.cleanup.deleted";
+
+    static final String ANALYTICS_EVENTS_OFFERED = "analytics.events.offered";
+    static final String ANALYTICS_EVENTS_DROPPED = "analytics.events.dropped";
+    static final String ANALYTICS_QUEUE_DEPTH = "analytics.queue.depth";
+    static final String ANALYTICS_PUBLISH_ERRORS = "analytics.publish.errors";
+    static final String ANALYTICS_PUBLISH_DURATION = "analytics.publish.seconds";
 
     private final MeterRegistry registry;
 
@@ -112,6 +120,26 @@ public final class InstrumentationService {
         if (deleted > 0) {
             increment(CLEANUP_DELETED, deleted, Map.of());
         }
+    }
+
+    public void analyticsEventOffered() {
+        increment(ANALYTICS_EVENTS_OFFERED, Map.of());
+    }
+
+    public void analyticsEventDropped(String reason) {
+        increment(ANALYTICS_EVENTS_DROPPED, Map.of("reason", reason));
+    }
+
+    public <T> void analyticsQueueDepth(T queue, ToDoubleFunction<T> depth) {
+        Gauge.builder(ANALYTICS_QUEUE_DEPTH, queue, depth).register(registry);
+    }
+
+    public void analyticsPublishError(Throwable cause) {
+        increment(ANALYTICS_PUBLISH_ERRORS, Map.of("error_class", exceptionTag(cause)));
+    }
+
+    public void analyticsPublished(Duration latency) {
+        record(ANALYTICS_PUBLISH_DURATION, latency, Map.of());
     }
 
     private static String exceptionTag(Throwable cause) {

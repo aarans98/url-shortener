@@ -3,6 +3,7 @@ package com.urlshortener;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.urlshortener.analytics.AnalyticsKafkaConfig;
+import com.urlshortener.analytics.AnalyticsSettings;
 import com.urlshortener.factory.MockServerFactory;
 import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.model.UrlRecord;
@@ -80,7 +81,8 @@ class JavaServiceIntegrationTest {
                 30,
                 60,
                 8_192,
-                AnalyticsKafkaConfig.fromMap(Map.of())
+                AnalyticsKafkaConfig.fromMap(Map.of()),
+                AnalyticsSettings.fromMap(Map.of())
         );
         server = MockServerFactory.create(config, PERSISTENCE, CACHE, MetricsRegistryFactory.create());
         server.start();

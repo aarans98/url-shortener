@@ -5,6 +5,9 @@ import com.google.gson.JsonParser;
 import com.urlshortener.Server;
 import com.urlshortener.AppConfig;
 import com.urlshortener.analytics.AnalyticsKafkaConfig;
+import com.urlshortener.analytics.AnalyticsPublisher;
+import com.urlshortener.analytics.AnalyticsSettings;
+import com.urlshortener.analytics.NoOpAnalyticsPublisher;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -87,7 +90,8 @@ class ApiIntegrationTest {
                 30,
                 60,
                 8_192,
-                AnalyticsKafkaConfig.fromMap(Map.of())
+                AnalyticsKafkaConfig.fromMap(Map.of()),
+                AnalyticsSettings.fromMap(Map.of())
         );
 
         dataSource = new HikariDataSource();
@@ -115,16 +119,18 @@ class ApiIntegrationTest {
                 Clock.systemUTC()
         );
 
+        AnalyticsPublisher analytics = new NoOpAnalyticsPublisher();
         server = new Server(
                 config,
-                new UrlController(urlService, config),
+                new UrlController(urlService, config, analytics),
                 new HealthController(persistence, cache),
                 new AuthFilter(config, instrumentation),
                 cache,
                 dataSource,
                 new ExpiredUrlCleanupJob(persistence, config, instrumentation),
                 instrumentation,
-                metricsRuntime
+                metricsRuntime,
+                analytics
         );
         server.start();
     }

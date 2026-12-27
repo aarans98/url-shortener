@@ -3,6 +3,7 @@ package com.urlshortener.controller;
 import com.urlshortener.contracts.GenerateUrlRequest;
 import com.urlshortener.contracts.GenerateUrlResponse;
 import com.urlshortener.AppConfig;
+import com.urlshortener.analytics.AnalyticsPublisher;
 import com.urlshortener.service.UrlService;
 import com.urlshortener.utils.ErrorUtils;
 import com.urlshortener.utils.JsonUtils;
@@ -21,14 +22,12 @@ public final class UrlController {
 
     private final UrlService urlService;
     private final GenerateUrlRequestValidator requestValidator;
+    private final AnalyticsPublisher analytics;
 
-    public UrlController(UrlService urlService, AppConfig config) {
-        this(urlService, config, Clock.systemUTC());
-    }
-
-    public UrlController(UrlService urlService, AppConfig config, Clock clock) {
+    public UrlController(UrlService urlService, AppConfig config, AnalyticsPublisher analytics) {
         this.urlService = urlService;
-        this.requestValidator = new GenerateUrlRequestValidator(config.maxRequestBodyBytes(), clock);
+        this.requestValidator = new GenerateUrlRequestValidator(config.maxRequestBodyBytes(), Clock.systemUTC());
+        this.analytics = analytics;
     }
 
     public Object generate(Request request, Response response) {
@@ -38,7 +37,13 @@ public final class UrlController {
         String idempotencyKey = normalizeIdempotencyKey(request.headers("Idempotency-Key"));
         String principal = resolvePrincipal(request.headers("Authorization"));
         String shortUrl = urlService.generate(payload, principal, idempotencyKey);
-        return JsonUtils.write(GenerateUrlResponse.of(shortUrl));
+        String body = JsonUtils.write(GenerateUrlResponse.of(shortUrl));
+        analytics.linkCreated(shortCodeOf(shortUrl), principal, payload.url());
+        return body;
+    }
+
+    private static String shortCodeOf(String shortUrl) {
+        return shortUrl.substring(shortUrl.lastIndexOf('/') + 1);
     }
 
     private static String normalizeIdempotencyKey(String value) {
@@ -78,12 +83,14 @@ public final class UrlController {
 
         if (destination.isEmpty()) {
             response.header("Cache-Control", "no-store");
+            analytics.linkNotFound(shortCode);
             throw ErrorUtils.shortUrlNotFound();
         }
 
         response.status(302);
         response.header("Location", destination.get());
         response.header("Cache-Control", "no-store");
+        analytics.linkRedirected(shortCode, destination.get(), request.ip(), request.headers("User-Agent"));
         return "";
     }
 }
