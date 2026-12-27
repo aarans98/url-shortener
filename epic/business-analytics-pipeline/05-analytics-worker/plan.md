@@ -1,6 +1,6 @@
 # Plan 05: Analytics Worker
 
-Status: Not started | Depends on: 01, 02, 04 | Blocks: 06, 09
+Status: Done | Depends on: 01, 02, 04 | Blocks: 06, 09
 
 ## Goal
 
@@ -26,22 +26,22 @@ to the DLQ.
 
 ## Steps
 
-- [ ] Create the module: `settings.gradle` include, `build.gradle`, `Dockerfile`.
-- [ ] Add worker entry point and consumer config from `ANALYTICS_KAFKA_*`.
-- [ ] Add HikariCP pool and analytics DB factory, modeled on the API's `DBFactory`.
+- [x] Create the module: `settings.gradle` include, `build.gradle`, `Dockerfile`.
+- [x] Add worker entry point and consumer config from `ANALYTICS_KAFKA_*`.
+- [x] Add HikariCP pool and analytics DB factory, modeled on the API's `DBFactory`.
   Build it at startup, call `AnalyticsDatabase.bootstrap()` (migrations and retention
   from plan 04), and close the pool on shutdown.
-- [ ] Add batch reader that validates and splits valid from invalid events.
-- [ ] Add repository that writes raw rows and `analytics_links`.
-- [ ] Add DLQ producer. Each DLQ record carries a `reason`.
-- [ ] Add retry with backoff for DB errors. Limit retries by config.
-- [ ] Commit offsets after the DB commit only.
-- [ ] Emit `analytics_worker_inserted_total`, `analytics_worker_conflicts_total`,
+- [x] Add batch reader that validates and splits valid from invalid events.
+- [x] Add repository that writes raw rows and `analytics_links`.
+- [x] Add DLQ producer. Each DLQ record carries a `reason`.
+- [x] Add retry with backoff for DB errors. Limit retries by config.
+- [x] Commit offsets after the DB commit only.
+- [x] Emit `analytics_worker_inserted_total`, `analytics_worker_conflicts_total`,
   and `analytics_dlq_total{reason}` through `InstrumentationService`.
-- [ ] Test: the same batch delivered twice inserts rows once.
-- [ ] Test: crash after DB commit and before offset commit. Replay adds no rows.
-- [ ] Test: invalid event goes to the DLQ with no retry.
-- [ ] Test: DB outage routes the batch to the DLQ after retries.
+- [x] Test: the same batch delivered twice inserts rows once.
+- [x] Test: crash after DB commit and before offset commit. Replay adds no rows.
+- [x] Test: invalid event goes to the DLQ with no retry.
+- [x] Test: DB outage routes the batch to the DLQ after retries.
 
 ## Tests
 

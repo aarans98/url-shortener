@@ -1,0 +1,31 @@
+package com.urlshortener.analytics.worker.instrumentation;
+
+import com.urlshortener.analytics.worker.deadletter.DeadLetter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class InstrumentationServiceTest {
+
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final InstrumentationService instrumentation = new InstrumentationService(registry);
+
+    @Test
+    void countsInsertedAndConflicts() {
+        instrumentation.inserted(4);
+        instrumentation.conflicts(2);
+
+        assertThat(registry.counter("analytics.worker.inserted").count()).isEqualTo(4.0);
+        assertThat(registry.counter("analytics.worker.conflicts").count()).isEqualTo(2.0);
+    }
+
+    @Test
+    void deadLettersAreTaggedByReason() {
+        instrumentation.deadLettered(DeadLetter.Reason.INVALID_EVENT, 3);
+        instrumentation.deadLettered(DeadLetter.Reason.DB_UNAVAILABLE, 5);
+
+        assertThat(registry.counter("analytics.dlq", "reason", "invalid_event").count()).isEqualTo(3.0);
+        assertThat(registry.counter("analytics.dlq", "reason", "db_unavailable").count()).isEqualTo(5.0);
+    }
+}

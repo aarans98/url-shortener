@@ -62,11 +62,19 @@ public final class LinkEventParser {
     }
 
     private static LinkEventType readEventType(JsonObject object) {
-        LinkEventType type = LinkEventCodec.GSON.fromJson(object.get("event_type"), LinkEventType.class);
+        LinkEventType type = eventTypeOrNull(object.get("event_type"));
         if (type == null) {
             throw new InvalidLinkEventException("missing or invalid field: event_type");
         }
         return type;
+    }
+
+    private static LinkEventType eventTypeOrNull(JsonElement element) {
+        try {
+            return LinkEventCodec.GSON.fromJson(element, LinkEventType.class);
+        } catch (JsonParseException e) {
+            return null;
+        }
     }
 
     private static void requireAllowedFields(JsonObject object, Set<String> allowed) {

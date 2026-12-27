@@ -77,6 +77,13 @@ class LinkEventParserTest {
         }
 
         @Test
+        void parse_rejectsEventTypeThatIsNotAString() {
+            assertRejected(replace(LinkEventCodecTest.CREATED_JSON, "\"link_created\"",
+                    "{\"kind\": \"link_created\"}"),
+                    "missing or invalid field: event_type");
+        }
+
+        @Test
         void parse_rejectsIpField() {
             assertRejected(withField(LinkEventCodecTest.REDIRECTED_JSON, "ip", "\"203.0.113.7\""),
                     "unknown field: ip");
