@@ -710,7 +710,7 @@ export default function App() {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {link.shortUrl.replace(/^https?:\/\
+                      {link.shortUrl.replace(/^https?:\/\//, "")}
                     </a>
                     <span className="recent-destination" title={link.actualUrl}>
                       {link.actualUrl}

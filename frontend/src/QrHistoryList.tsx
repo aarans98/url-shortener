@@ -85,7 +85,7 @@ export function QrHistoryList({
                 <QrThumb entry={entry} label={copy.qr.label(entry.shortUrl)} />
                 <span className="qr-history-text">
                   <span className="qr-history-short">
-                    {entry.shortUrl.replace(/^https?:\/\
+                    {entry.shortUrl.replace(/^https?:\/\//, "")}
                   </span>
                   <span className="qr-history-destination" title={entry.actualUrl}>
                     {entry.actualUrl}
