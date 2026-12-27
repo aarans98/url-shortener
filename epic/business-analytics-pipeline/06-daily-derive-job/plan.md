@@ -21,7 +21,7 @@ Build the daily aggregate tables from raw rows. One job, one schedule, safe to r
 
 - BEGIN.
 - DELETE aggregate rows for the date.
-- INSERT aggregates from that date's raw partition.
+- INSERT aggregates from that date's raw chunk.
 - COMMIT.
 - A date with no events writes zero rows.
 
@@ -36,7 +36,7 @@ Build the daily aggregate tables from raw rows. One job, one schedule, safe to r
 
 - [ ] Add scheduler and advisory lock.
 - [ ] Add per-date delete-and-insert in one transaction.
-- [ ] Add the three aggregate queries against the raw partition.
+- [ ] Add the three aggregate queries against the raw chunk for the date.
 - [ ] Set `analytics_derive_last_success_timestamp` after a full run.
 - [ ] Count failures in `analytics_derive_failures_total`. Retry on the next run.
 - [ ] Test: rerun on the same date gives identical rows.
@@ -46,7 +46,7 @@ Build the daily aggregate tables from raw rows. One job, one schedule, safe to r
 
 ## Tests
 
-All tests in this plan are integration tests against a real Postgres container.
+All tests in this plan are integration tests against a real TimescaleDB container.
 The advisory lock and the SQL aggregates cannot be checked with mocks.
 
 - Rerun: the same date gives identical rows.

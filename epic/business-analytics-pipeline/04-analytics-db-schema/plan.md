@@ -4,19 +4,23 @@ Status: Not started | Depends on: 01 | Blocks: 05, 06, 07
 
 ## Goal
 
-Create the tables for the separate analytics Postgres. The main DB does not change.
+Create the tables for the separate analytics Postgres, with TimescaleDB for the raw
+event table. The main DB does not change.
 
 ## Location and ownership
 
 - Migrations live in `backend/analytics-workers` (the worker owns the schema).
 - The API (plan 07) reads these tables and does not run migrations on them.
-- The analytics DB is a separate Postgres. Its migrations never touch the main DB.
+- The analytics DB is a separate Postgres with the TimescaleDB extension. Its
+  migrations never touch the main DB.
+- The server must preload the extension: `shared_preload_libraries = 'timescaledb'`.
+  The official TimescaleDB image sets this.
 
 ## Tables
 
 | Table | Key | Content |
 | --- | --- | --- |
-| `analytics_events` | PK `(event_date, event_id)`, partitioned by `event_date` | One row per event. Raw. |
+| `analytics_events` | PK `(event_date, event_id)`, hypertable on `event_date` | One row per event. Raw. |
 | `analytics_links` | PK `short_code` | Owner, destination host, created time. From `link_created`. |
 | `daily_link_stats` | PK `(stat_date, short_code)` | Clicks, unique visitors, `last_clicked_at`. |
 | `daily_dim_stats` | PK `(stat_date, short_code, dim, value)` | Clicks by `device_type`, `os_type`, `browser`. |
@@ -27,39 +31,48 @@ Create the tables for the separate analytics Postgres. The main DB does not chan
 - `analytics_events` columns follow the event contract in plan 01, plus
   `ingested_at` and `event_type` as text.
 
-## Partitions
+## Hypertable and retention
 
-- One partition per UTC day.
-- A maintenance step creates partitions 7 days ahead.
-- A DEFAULT partition catches strays. Its row count feeds an alert in plan 09.
-- Partitions older than `ANALYTICS_RAW_RETENTION_DAYS` (default 90) are dropped.
-  No export.
+- `analytics_events` is a TimescaleDB hypertable partitioned on `event_date`,
+  with a 1-day chunk interval (one chunk per UTC day).
+- Chunks are created on demand. No lookahead job is needed.
+- A Timescale retention policy drops chunks older than `ANALYTICS_RAW_RETENTION_DAYS`
+  (default 90). No export.
+- No DEFAULT partition. A row for a new date gets its own chunk.
 
 ## Steps
 
 - [ ] Add migration files for the five tables under the analytics DB migration folder.
+- [ ] Add migration: `CREATE EXTENSION IF NOT EXISTS timescaledb`, then
+  `create_hypertable('analytics_events', 'event_date', chunk_time_interval => INTERVAL '1 day')`.
+  It runs before any insert.
+- [ ] Apply the retention policy from `ANALYTICS_RAW_RETENTION_DAYS` at startup.
+  Update it if the value changes.
 - [ ] Add config keys `ANALYTICS_DB_URL` and `ANALYTICS_RAW_RETENTION_DAYS`.
   The DB URL comes from the environment only.
-- [ ] Add Testcontainers (Postgres module) test dependency to `analytics-workers/build.gradle`.
-- [ ] Add partition maintenance: create 7 days ahead, drop older than retention.
-- [ ] Test on a real Postgres container, not H2.
+- [ ] Add Testcontainers test dependency to `analytics-workers/build.gradle`. Use the
+  TimescaleDB image with a pinned tag, as a Postgres substitute:
+  `DockerImageName.parse("timescale/timescaledb:<pinned-tag>").asCompatibleSubstituteFor("postgres")`.
+- [ ] Test on the TimescaleDB container, not H2.
 - [ ] Test: insert the same `(event_date, event_id)` twice. The second insert is a no-op
   with `ON CONFLICT DO NOTHING`.
-- [ ] Test: a row whose date has no partition lands in DEFAULT.
+- [ ] Test: a row for a date with no chunk yet creates its chunk and is stored.
 
 ## Tests
 
-All tests in this plan are integration tests. They run against a real Postgres
+All tests in this plan are integration tests. They run against a real TimescaleDB
 container (Testcontainers). No mocks and no H2, because the behavior depends on
-Postgres partitions, `ON CONFLICT`, and DEFAULT rules.
+hypertables, `ON CONFLICT`, and retention.
 
 - Migration: runs on an empty analytics DB, and a second run is a no-op.
+  `analytics_events` is a hypertable with 1-day chunks.
 - Idempotency: a duplicate `(event_date, event_id)` insert keeps one row.
-- DEFAULT partition: a row with no matching partition lands in DEFAULT.
-- Retention: a partition older than retention is dropped, and a newer one is kept.
-- Maintenance: partitions exist for today through +7 days.
+- Chunks: a row for a new date creates one chunk for that date, with no prior step.
+- Retention: run the retention job on demand. A chunk older than retention is dropped,
+  and a newer one is kept.
 
 ## Done when
 
-Migrations run on an empty analytics DB. Partition maintenance creates and drops
-partitions as configured. The main DB migrations are unchanged. Every test above passes.
+Migrations run on an empty analytics DB with TimescaleDB enabled. The raw table is a
+hypertable with 1-day chunks and a retention policy. The main DB migrations are
+unchanged. Every test above passes.

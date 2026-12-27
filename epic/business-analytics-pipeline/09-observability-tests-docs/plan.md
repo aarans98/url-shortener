@@ -23,9 +23,9 @@ Emit only through `InstrumentationService`. No `short_code` label. Names as in R
 - Redirect p99, queue depth, drops per second.
 - Worker insert rate, conflicts, DLQ by reason.
 - Derive freshness and failures.
-- DEFAULT partition rows and disk use.
+- Raw hypertable chunk count and disk use. Retention job status.
 
-Alerts: DEFAULT partition has rows. Derive last success older than 26 hours. DLQ rate above zero.
+Alerts: retention job failed or chunk count above retention plus 2 days. Derive last success older than 26 hours. DLQ rate above zero.
 
 ## Tests
 
