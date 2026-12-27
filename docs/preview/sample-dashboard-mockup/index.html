@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics — URL Shortener</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            orange: '#F97316',
+                            'orange-dark': '#EA580C',
+                            'orange-light': '#FFEDD5',
+                            amber: '#FBBF24',
+                            sky: '#38BDF8',
+                        },
+                        surface: {
+                            sidebar: '#FAFAFA',
+                            border: '#E5E7EB',
+                            bg: '#F8F9FA',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #F8F9FA;
+            color: #111827;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D1D5DB;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9CA3AF;
+        }
+        /* Heatmap cell transition */
+        .heatmap-cell {
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+        }
+        .heatmap-cell:hover {
+            transform: scale(1.18);
+            z-index: 20;
+            box-shadow: 0 0 0 2px #111827;
+        }
+        /* Striped accent bar matching reference aesthetic */
+        .striped-orange {
+            background-image: repeating-linear-gradient(
+                    -45deg,
+                    #F97316,
+                    #F97316 4px,
+                    #FB923C 4px,
+                    #FB923C 8px
+            );
+        }
+        .striped-amber {
+            background-image: repeating-linear-gradient(
+                    -45deg,
+                    #FBBF24,
+                    #FBBF24 4px,
+                    #FCD34D 4px,
+                    #FCD34D 8px
+            );
+        }
+        .striped-sky {
+            background-image: repeating-linear-gradient(
+                    -45deg,
+                    #38BDF8,
+                    #38BDF8 4px,
+                    #7DD3FC 4px,
+                    #7DD3FC 8px
+            );
+        }
+        /* Toast animation */
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .toast-enter {
+            animation: slideUp 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
+
+<!-- Mobile Top Header -->
+<div class="lg:hidden flex items-center justify-between bg-white border-b border-surface-border px-4 py-3 sticky top-0 z-40">
+    <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-brand-orange flex items-center justify-center text-white shadow-sm">
+            <i data-lucide="link-2" class="w-4 h-4"></i>
+        </div>
+        <span class="font-semibold text-sm tracking-tight">Shortly Analytics</span>
+    </div>
+    <button id="mobileMenuBtn" class="p-2 rounded-lg border border-surface-border text-gray-600 hover:bg-gray-50">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+</div>
+
+<!-- Sidebar Overlay (Mobile) -->
+<div id="sidebarOverlay" class="fixed inset-0 bg-black/25 z-40 hidden lg:hidden backdrop-blur-[1px]"></div>
+
+<!-- Left Sidebar -->
+<aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-64 bg-surface-sidebar border-r border-surface-border flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+    <div class="p-4 flex flex-col gap-5">
+        <!-- Brand / Workspace -->
+        <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-brand-orange flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="link-2" class="w-4 h-4"></i>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-sm font-semibold text-gray-900 leading-tight">Shortly</span>
+                    <span class="text-[11px] text-gray-500">URL Shortener</span>
+                </div>
+            </div>
+            <span class="px-1.5 py-0.5 text-[10px] font-medium bg-gray-100 text-gray-600 rounded border border-gray-200">v1</span>
+        </div>
+
+        <!-- Quick Search Hint -->
+        <button onclick="document.getElementById('linkSearchInput').focus()" class="w-full flex items-center justify-between px-3 py-2 text-xs text-gray-500 bg-white border border-surface-border rounded-lg shadow-xs hover:border-gray-300 transition">
+                <span class="flex items-center gap-2">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400"></i>
+                    <span>Search short code...</span>
+                </span>
+            <kbd class="px-1.5 py-0.5 text-[10px] font-medium bg-gray-100 rounded text-gray-500 border border-gray-200">/</kbd>
+        </button>
+
+        <!-- Nav Links -->
+        <nav class="flex flex-col gap-1">
+            <a href="#dashboard" onclick="showToast('Navigated to Dashboard view (demo)')" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                <span>Dashboard</span>
+            </a>
+            <a href="#analytics" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium bg-gray-900 text-white shadow-sm">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                <span>Analytics</span>
+            </a>
+            <a href="#links" onclick="showToast('Navigated to Links management (demo)')" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition">
+                <i data-lucide="link" class="w-4 h-4"></i>
+                <span>Links</span>
+            </a>
+            <a href="#domains" onclick="showToast('Navigated to Custom Domains (demo)')" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition">
+                <i data-lucide="globe" class="w-4 h-4"></i>
+                <span>Domains</span>
+            </a>
+            <a href="#settings" onclick="showToast('Navigated to Settings (demo)')" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 transition">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+                <span>Settings</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Sidebar Footer: Scope & Profile Indicator -->
+    <div class="p-4 border-t border-surface-border flex flex-col gap-3">
+        <div id="sidebarScopeCard" class="p-2.5 rounded-lg bg-white border border-surface-border flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <div class="flex flex-col">
+                    <span class="text-[11px] font-medium text-gray-900" id="sidebarScopeLabel">Own Links Scope</span>
+                    <span class="text-[10px] text-gray-500">UTC Day Buckets</span>
+                </div>
+            </div>
+            <span id="adminBadge" class="hidden px-1.5 py-0.5 text-[10px] font-semibold bg-orange-50 text-brand-orange border border-orange-200 rounded">ADMIN</span>
+        </div>
+        <div class="flex items-center gap-2.5 px-1">
+            <div class="w-8 h-8 rounded-full bg-gray-900 text-white flex items-center justify-center text-xs font-semibold">
+                AA
+            </div>
+            <div class="flex flex-col min-w-0">
+                <span class="text-xs font-semibold text-gray-900 truncate">Alex Aransa</span>
+                <span class="text-[11px] text-gray-500 truncate">alex@shortly.local</span>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- Main Content Area -->
+<main class="flex-1 min-w-0 flex flex-col">
+    <div class="max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-5">
+
+        <!-- Top Header Bar -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-gray-900">Analytics</h1>
+                <p class="text-xs text-gray-500 mt-0.5">Aggregated click telemetry, link performance, and raw event heatmaps.</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+                <button id="resetFiltersBtn" class="px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-surface-border rounded-lg hover:bg-gray-50 transition flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Reset</span>
+                </button>
+                <button id="exportCsvBtn" class="px-3.5 py-2 text-xs font-medium text-white bg-brand-orange hover:bg-brand-orange-dark rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Export CSV</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Comprehensive Filter Bar -->
+        <section class="bg-white border border-surface-border rounded-xl p-3.5 shadow-2xs flex flex-wrap items-center gap-2.5">
+            <!-- Date Range Presets (UTC) -->
+            <div class="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200/80" role="group" aria-label="Date Range">
+                <button data-days="7" class="date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition text-gray-600 hover:text-gray-900">7d</button>
+                <button data-days="30" class="date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-white text-gray-900 shadow-xs">30d</button>
+                <button data-days="90" class="date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition text-gray-600 hover:text-gray-900">90d</button>
+            </div>
+
+            <!-- Short Code Multi-Select Dropdown -->
+            <div class="relative" id="linkDropdownContainer">
+                <button id="linkDropdownBtn" type="button" class="flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-white border border-surface-border rounded-lg hover:border-gray-300 transition">
+                    <i data-lucide="link-2" class="w-3.5 h-3.5 text-gray-400"></i>
+                    <span class="text-gray-500">Link:</span>
+                    <span id="linkDropdownLabel" class="text-gray-900 font-semibold">All Links</span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400"></i>
+                </button>
+                <div id="linkDropdownMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white border border-surface-border rounded-xl shadow-lg z-30 p-2">
+                    <div class="relative mb-2">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2"></i>
+                        <input id="linkSearchInput" type="text" placeholder="Search short code..." class="w-full pl-8 pr-2.5 py-1.5 text-xs bg-gray-50 border border-surface-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange">
+                    </div>
+                    <div id="linkCheckboxList" class="max-h-48 overflow-y-auto flex flex-col gap-0.5">
+                        <!-- Populated by JS -->
+                    </div>
+                    <div class="pt-2 mt-2 border-t border-gray-100 flex justify-between items-center px-1">
+                        <button id="clearLinksBtn" class="text-[11px] font-medium text-gray-500 hover:text-gray-800">Clear selection</button>
+                        <button id="closeLinkMenuBtn" class="text-[11px] font-semibold text-brand-orange hover:text-brand-orange-dark">Done</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Device Type Dropdown -->
+            <div class="flex items-center gap-1.5 bg-white border border-surface-border rounded-lg px-2.5 py-1.5 hover:border-gray-300 transition">
+                <span class="text-xs text-gray-500">Device</span>
+                <select id="deviceFilter" class="text-xs font-medium text-gray-900 bg-transparent focus:outline-none cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="Desktop">Desktop</option>
+                    <option value="Mobile">Mobile</option>
+                    <option value="Tablet">Tablet</option>
+                </select>
+            </div>
+
+            <!-- OS Dropdown -->
+            <div class="flex items-center gap-1.5 bg-white border border-surface-border rounded-lg px-2.5 py-1.5 hover:border-gray-300 transition">
+                <span class="text-xs text-gray-500">OS</span>
+                <select id="osFilter" class="text-xs font-medium text-gray-900 bg-transparent focus:outline-none cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="Windows">Windows</option>
+                    <option value="macOS">macOS</option>
+                    <option value="iOS">iOS</option>
+                    <option value="Android">Android</option>
+                    <option value="Linux">Linux</option>
+                </select>
+            </div>
+
+            <!-- Browser Dropdown -->
+            <div class="flex items-center gap-1.5 bg-white border border-surface-border rounded-lg px-2.5 py-1.5 hover:border-gray-300 transition">
+                <span class="text-xs text-gray-500">Browser</span>
+                <select id="browserFilter" class="text-xs font-medium text-gray-900 bg-transparent focus:outline-none cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="Chrome">Chrome</option>
+                    <option value="Safari">Safari</option>
+                    <option value="Firefox">Firefox</option>
+                    <option value="Edge">Edge</option>
+                </select>
+            </div>
+
+            <!-- Event Type Dropdown -->
+            <div class="flex items-center gap-1.5 bg-white border border-surface-border rounded-lg px-2.5 py-1.5 hover:border-gray-300 transition">
+                <span class="text-xs text-gray-500">Event</span>
+                <select id="eventFilter" class="text-xs font-medium text-gray-900 bg-transparent focus:outline-none cursor-pointer">
+                    <option value="all">All</option>
+                    <option value="redirected">Redirected</option>
+                    <option value="not_found">Not Found</option>
+                </select>
+            </div>
+
+            <!-- Scope Toggle (Own vs Admin All) -->
+            <div class="ml-auto flex items-center gap-2 pl-2">
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <span class="text-xs font-medium text-gray-600" id="scopeToggleText">Own links only</span>
+                    <div class="relative">
+                        <input type="checkbox" id="scopeToggle" class="sr-only peer">
+                        <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gray-900"></div>
+                    </div>
+                </label>
+            </div>
+        </section>
+
+        <!-- 5 KPI Cards Grid -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <!-- Clicks -->
+            <div class="bg-white border border-surface-border rounded-xl p-4 flex flex-col justify-between gap-2 hover:border-gray-300 transition">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-500">Clicks</span>
+                    <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-brand-orange"></i>
+                </div>
+                <div class="text-2xl font-bold tracking-tight text-gray-900" id="kpiClicks">0</div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span id="kpiClicksTrend" class="font-medium text-emerald-600">+0.0%</span>
+                    <span class="text-gray-400">vs prev period</span>
+                </div>
+            </div>
+
+            <!-- Unique Visitors -->
+            <div class="bg-white border border-surface-border rounded-xl p-4 flex flex-col justify-between gap-2 hover:border-gray-300 transition">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-500">Unique Visitors</span>
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-brand-sky"></i>
+                </div>
+                <div class="text-2xl font-bold tracking-tight text-gray-900" id="kpiUniques">0</div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span id="kpiUniquesTrend" class="font-medium text-emerald-600">+0.0%</span>
+                    <span class="text-gray-400">vs prev period</span>
+                </div>
+            </div>
+
+            <!-- Links Created -->
+            <div class="bg-white border border-surface-border rounded-xl p-4 flex flex-col justify-between gap-2 hover:border-gray-300 transition">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-500">Links Created</span>
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-brand-amber"></i>
+                </div>
+                <div class="text-2xl font-bold tracking-tight text-gray-900" id="kpiLinksCreated">0</div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span id="kpiLinksCreatedTrend" class="font-medium text-emerald-600">+0.0%</span>
+                    <span class="text-gray-400">vs prev period</span>
+                </div>
+            </div>
+
+            <!-- Active Links -->
+            <div class="bg-white border border-surface-border rounded-xl p-4 flex flex-col justify-between gap-2 hover:border-gray-300 transition">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-500">Active Links</span>
+                    <i data-lucide="activity" class="w-3.5 h-3.5 text-emerald-500"></i>
+                </div>
+                <div class="text-2xl font-bold tracking-tight text-gray-900" id="kpiActiveLinks">0</div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span id="kpiActiveLinksTrend" class="font-medium text-emerald-600">+0.0%</span>
+                    <span class="text-gray-400">with &ge;1 click</span>
+                </div>
+            </div>
+
+            <!-- Not-Found Hits -->
+            <div class="bg-white border border-surface-border rounded-xl p-4 flex flex-col justify-between gap-2 hover:border-gray-300 transition">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-gray-500">Not-Found Hits</span>
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-500"></i>
+                </div>
+                <div class="text-2xl font-bold tracking-tight text-gray-900" id="kpiNotFound">0</div>
+                <div class="flex items-center justify-between text-[11px]">
+                    <span id="kpiNotFoundTrend" class="font-medium text-rose-600">+0.0%</span>
+                    <span class="text-gray-400">404 redirects</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Trend Chart & Breakdowns Row -->
+        <section class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+            <!-- Trend Chart (2/3 width on XL) -->
+            <div class="xl:col-span-2 bg-white border border-surface-border rounded-xl p-5 flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-gray-900">Traffic Trend</h2>
+                        <p class="text-xs text-gray-500">Clicks &amp; unique visitors per UTC day with links created overlay</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-medium text-gray-600">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-brand-orange"></span>Clicks</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-brand-sky"></span>Uniques</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-brand-amber"></span>Links Created</span>
+                    </div>
+                </div>
+                <div class="relative w-full h-72">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Breakdowns Panel (1/3 width on XL) -->
+            <div class="bg-white border border-surface-border rounded-xl p-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm font-semibold text-gray-900">Breakdowns</h2>
+                        <p class="text-xs text-gray-500">Share of filtered traffic</p>
+                    </div>
+                    <div class="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200/80">
+                        <button data-tab="device" class="breakdown-tab px-2 py-1 text-[11px] font-medium rounded-md bg-white text-gray-900 shadow-xs">Device</button>
+                        <button data-tab="os" class="breakdown-tab px-2 py-1 text-[11px] font-medium rounded-md text-gray-500 hover:text-gray-900">OS</button>
+                        <button data-tab="browser" class="breakdown-tab px-2 py-1 text-[11px] font-medium rounded-md text-gray-500 hover:text-gray-900">Browser</button>
+                    </div>
+                </div>
+                <div id="breakdownContent" class="flex flex-col gap-3.5 mt-1">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Top Links Table & Heatmap Row -->
+        <section class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <!-- Top Links Table -->
+            <div class="bg-white border border-surface-border rounded-xl p-5 flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-gray-900">Top Links</h2>
+                        <p class="text-xs text-gray-500">Click column headers to sort or click a badge to copy</p>
+                    </div>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2"></i>
+                        <input id="tableSearchInput" type="text" placeholder="Filter table..." class="pl-8 pr-3 py-1.5 text-xs bg-gray-50 border border-surface-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-orange/20 focus:border-brand-orange w-full sm:w-44">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                        <tr class="border-b border-gray-100 text-[11px] font-medium text-gray-500 uppercase tracking-wider">
+                            <th class="py-2.5 pr-3 cursor-pointer hover:text-gray-900 select-none" data-sort="code">
+                                Short Code <span class="sort-indicator ml-0.5 text-gray-300">↕</span>
+                            </th>
+                            <th class="py-2.5 px-3 text-right cursor-pointer hover:text-gray-900 select-none" data-sort="clicks">
+                                Clicks <span class="sort-indicator ml-0.5 text-brand-orange">↓</span>
+                            </th>
+                            <th class="py-2.5 px-3 text-right cursor-pointer hover:text-gray-900 select-none" data-sort="uniques">
+                                Uniques <span class="sort-indicator ml-0.5 text-gray-300">↕</span>
+                            </th>
+                            <th class="py-2.5 pl-3 text-right cursor-pointer hover:text-gray-900 select-none" data-sort="lastClicked">
+                                Last Clicked <span class="sort-indicator ml-0.5 text-gray-300">↕</span>
+                            </th>
+                        </tr>
+                        </thead>
+                        <tbody id="topLinksBody" class="divide-y divide-gray-100 text-xs">
+                        <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Hour-by-Weekday Heatmap -->
+            <div class="bg-white border border-surface-border rounded-xl p-5 flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-semibold text-gray-900">Hour-by-Weekday Heatmap</h2>
+                        <p class="text-xs text-gray-500">Click intensity by UTC hour and day of week</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-2 py-1 text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200 rounded-md shrink-0">
+                            <i data-lucide="database" class="w-3 h-3"></i>
+                            Reads raw rows — range capped at 7 days
+                        </span>
+                </div>
+
+                <!-- Heatmap Grid Wrapper -->
+                <div class="overflow-x-auto pb-1">
+                    <div class="min-w-[460px] flex flex-col gap-1">
+                        <!-- Hour labels row -->
+                        <div class="grid grid-cols-[44px_repeat(24,minmax(0,1fr))] gap-1 text-[9px] text-gray-400 text-center font-medium">
+                            <div></div>
+                            <div>0</div><div></div><div></div><div>3</div><div></div><div></div>
+                            <div>6</div><div></div><div></div><div>9</div><div></div><div></div>
+                            <div>12</div><div></div><div></div><div>15</div><div></div><div></div>
+                            <div>18</div><div></div><div></div><div>21</div><div></div><div></div>
+                        </div>
+                        <!-- 7 Days Matrix -->
+                        <div id="heatmapGrid" class="flex flex-col gap-1">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Heatmap Legend -->
+                <div class="flex items-center justify-between text-[11px] text-gray-500 pt-1">
+                    <span id="heatmapHoverInfo" class="text-gray-600 font-medium">Hover a cell to inspect UTC hour</span>
+                    <div class="flex items-center gap-1.5">
+                        <span>Less</span>
+                        <span class="w-3 h-3 rounded-xs bg-gray-100 border border-gray-200/60"></span>
+                        <span class="w-3 h-3 rounded-xs bg-orange-100"></span>
+                        <span class="w-3 h-3 rounded-xs bg-orange-300"></span>
+                        <span class="w-3 h-3 rounded-xs bg-orange-500"></span>
+                        <span class="w-3 h-3 rounded-xs bg-orange-600"></span>
+                        <span>More</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer: Data Completeness & Last Derive Date -->
+        <footer class="bg-white border border-surface-border rounded-xl px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-gray-500">
+            <div class="flex flex-wrap items-center gap-3">
+                    <span class="inline-flex items-center gap-1.5 font-medium text-gray-700">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Data Completeness:
+                        <span id="footerCompleteness" class="font-semibold text-gray-900">99.82%</span>
+                    </span>
+                <span class="text-gray-300 hidden sm:inline">|</span>
+                <span id="footerDropped">0.18% dropped (dropped events / offered events)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-gray-400"></i>
+                <span>Last derive date:</span>
+                <span id="footerLastDerive" class="font-mono text-[11px] font-medium text-gray-800">2026-12-27 10:00:00 UTC</span>
+            </div>
+        </footer>
+    </div>
+</main>
+
+<!-- Toast Notification Container -->
+<div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+<script>
+    // ============================================================
+    // Mock Dataset & State Management
+    // ============================================================
+    const LINKS_DATA = [
+        { code: 'launch26', url: 'https://example.com/product-launch-2026', owner: 'own', baseClicks: 14200, uniqueRatio: 0.72, notFoundRate: 0.012, lastClickedMins: 4 },
+        { code: 'docs-v2', url: 'https://docs.example.com/v2/getting-started', owner: 'own', baseClicks: 9850, uniqueRatio: 0.68, notFoundRate: 0.008, lastClickedMins: 12 },
+        { code: 'promo-id', url: 'https://shop.example.com/id/year-end', owner: 'own', baseClicks: 7640, uniqueRatio: 0.81, notFoundRate: 0.025, lastClickedMins: 19 },
+        { code: 'yt-demo', url: 'https://youtube.com/watch?v=demo1234', owner: 'own', baseClicks: 5410, uniqueRatio: 0.79, notFoundRate: 0.005, lastClickedMins: 37 },
+        { code: 'pricing', url: 'https://example.com/pricing-plans', owner: 'own', baseClicks: 4230, uniqueRatio: 0.74, notFoundRate: 0.015, lastClickedMins: 52 },
+        { code: 'webinar', url: 'https://example.com/events/webinar-q4', owner: 'other', baseClicks: 11200, uniqueRatio: 0.83, notFoundRate: 0.019, lastClickedMins: 8 },
+        { code: 'api-key', url: 'https://console.example.com/keys', owner: 'other', baseClicks: 6890, uniqueRatio: 0.62, notFoundRate: 0.031, lastClickedMins: 26 },
+        { code: 'careers', url: 'https://example.com/careers', owner: 'other', baseClicks: 3180, uniqueRatio: 0.86, notFoundRate: 0.004, lastClickedMins: 94 },
+    ];
+
+    const DEVICE_DIST = { Desktop: 0.54, Mobile: 0.39, Tablet: 0.07 };
+    const OS_DIST = { Windows: 0.32, macOS: 0.24, iOS: 0.22, Android: 0.17, Linux: 0.05 };
+    const BROWSER_DIST = { Chrome: 0.58, Safari: 0.24, Firefox: 0.10, Edge: 0.08 };
+    const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    const state = {
+        days: 30,
+        selectedLinks: new Set(), // empty = all
+        device: 'all',
+        os: 'all',
+        browser: 'all',
+        eventType: 'all',
+        scope: 'own', // 'own' | 'all'
+        activeBreakdownTab: 'device',
+        tableSearch: '',
+        sortBy: 'clicks',
+        sortDir: 'desc'
+    };
+
+    let trendChart = null;
+
+    // Deterministic pseudo-random helper for smooth consistent UI updates
+    function seededRandom(seed) {
+        const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+        return x - Math.floor(x);
+    }
+
+    function formatNumber(n) {
+        return Math.round(n).toLocaleString('en-US');
+    }
+
+    function formatRelativeTime(mins) {
+        if (mins < 1) return 'Just now';
+        if (mins < 60) return `${mins}m ago`;
+        const hrs = Math.floor(mins / 60);
+        if (hrs < 24) return `${hrs}h ago`;
+        return `${Math.floor(hrs / 24)}d ago`;
+    }
+
+    function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = 'toast-enter pointer-events-auto bg-gray-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-lg flex items-center gap-2';
+        el.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-brand-orange"></i><span>${message}</span>`;
+        container.appendChild(el);
+        lucide.createIcons();
+        setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transition = 'opacity 0.2s ease';
+            setTimeout(() => el.remove(), 200);
+        }, 2200);
+    }
+
+    function copyText(text) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            showToast(`Copied short code: ${text}`);
+        } catch (e) {
+            showToast(`Could not copy: ${text}`);
+        }
+        document.body.removeChild(textarea);
+    }
+
+    // Compute multiplier from active dimension filters
+    function getFilterMultiplier() {
+        let m = 1;
+        if (state.device !== 'all') m *= (DEVICE_DIST[state.device] || 0.2);
+        if (state.os !== 'all') m *= (OS_DIST[state.os] || 0.15);
+        if (state.browser !== 'all') m *= (BROWSER_DIST[state.browser] || 0.15);
+        if (state.eventType === 'redirected') m *= 0.96;
+        if (state.eventType === 'not_found') m *= 0.04;
+        return m;
+    }
+
+    function getScopedLinks() {
+        let list = LINKS_DATA.filter(l => state.scope === 'all' || l.owner === 'own');
+        if (state.selectedLinks.size > 0) {
+            list = list.filter(l => state.selectedLinks.has(l.code));
+        }
+        return list;
+    }
+
+    // ============================================================
+    // Rendering Functions
+    // ============================================================
+    function renderLinkDropdownOptions() {
+        const search = document.getElementById('linkSearchInput').value.trim().toLowerCase();
+        const available = LINKS_DATA.filter(l => state.scope === 'all' || l.owner === 'own');
+        const filtered = available.filter(l => l.code.toLowerCase().includes(search) || l.url.toLowerCase().includes(search));
+        const container = document.getElementById('linkCheckboxList');
+
+        if (filtered.length === 0) {
+            container.innerHTML = `<div class="text-xs text-gray-400 text-center py-3">No matching links</div>`;
+            return;
+        }
+
+        container.innerHTML = filtered.map(link => {
+            const checked = state.selectedLinks.has(link.code) ? 'checked' : '';
+            return `
+                    <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-50 cursor-pointer text-xs">
+                        <input type="checkbox" value="${link.code}" ${checked} class="link-option-checkbox rounded border-gray-300 text-brand-orange focus:ring-brand-orange">
+                        <span class="font-mono font-medium text-gray-900">/${link.code}</span>
+                        <span class="text-[10px] text-gray-400 truncate ml-auto">${link.owner === 'own' ? 'own' : 'team'}</span>
+                    </label>
+                `;
+        }).join('');
+
+        container.querySelectorAll('.link-option-checkbox').forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                if (e.target.checked) state.selectedLinks.add(e.target.value);
+                else state.selectedLinks.delete(e.target.value);
+                updateLinkDropdownLabel();
+                renderAll();
+            });
+        });
+    }
+
+    function updateLinkDropdownLabel() {
+        const label = document.getElementById('linkDropdownLabel');
+        if (state.selectedLinks.size === 0) label.textContent = 'All Links';
+        else if (state.selectedLinks.size === 1) label.textContent = `/${Array.from(state.selectedLinks)[0]}`;
+        else label.textContent = `${state.selectedLinks.size} selected`;
+    }
+
+    function renderKPIs(links, mult, dayFactor) {
+        const totalBase = links.reduce((sum, l) => sum + l.baseClicks, 0);
+        const clicks = totalBase * dayFactor * mult;
+        const avgUniqueRatio = links.length ? links.reduce((s, l) => s + l.uniqueRatio, 0) / links.length : 0.72;
+        const uniques = clicks * avgUniqueRatio;
+        const linksCreated = Math.max(1, Math.round(links.length * (state.days / 7) * 0.9));
+        const activeLinks = links.filter(l => (l.baseClicks * dayFactor * mult) >= 1).length;
+        const notFoundRate = state.eventType === 'redirected' ? 0 : (state.eventType === 'not_found' ? 1 : 0.016);
+        const notFound = state.eventType === 'not_found'
+            ? clicks
+            : totalBase * dayFactor * (state.device === 'all' ? 1 : DEVICE_DIST[state.device]) * notFoundRate;
+
+        document.getElementById('kpiClicks').textContent = formatNumber(clicks);
+        document.getElementById('kpiUniques').textContent = formatNumber(uniques);
+        document.getElementById('kpiLinksCreated').textContent = formatNumber(linksCreated);
+        document.getElementById('kpiActiveLinks').textContent = formatNumber(activeLinks);
+        document.getElementById('kpiNotFound').textContent = formatNumber(notFound);
+
+        const seed = state.days + links.length * 7 + (state.scope === 'all' ? 13 : 0);
+        const trend = (s) => (seededRandom(s) * 20 - 4).toFixed(1);
+        const applyTrend = (id, val, invert = false) => {
+            const el = document.getElementById(id);
+            const num = parseFloat(val);
+            el.textContent = `${num >= 0 ? '+' : ''}${num}%`;
+            const isGood = invert ? num <= 0 : num >= 0;
+            el.className = `font-medium ${isGood ? 'text-emerald-600' : 'text-rose-600'}`;
+        };
+
+        applyTrend('kpiClicksTrend', trend(seed + 1));
+        applyTrend('kpiUniquesTrend', trend(seed + 2));
+        applyTrend('kpiLinksCreatedTrend', trend(seed + 3));
+        applyTrend('kpiActiveLinksTrend', trend(seed + 4));
+        applyTrend('kpiNotFoundTrend', trend(seed + 5), true);
+    }
+
+    function renderTrendChart(links, mult) {
+        const labels = [];
+        const clicksSeries = [];
+        const uniquesSeries = [];
+        const createdSeries = [];
+
+        const now = new Date('2026-12-27T00:00:00Z');
+        const totalBaseDaily = (links.reduce((s, l) => s + l.baseClicks, 0) / 30) * mult;
+
+        for (let i = state.days - 1; i >= 0; i--) {
+            const d = new Date(now);
+            d.setUTCDate(now.getUTCDate() - i);
+            labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }));
+
+            const wave = 0.72 + seededRandom(i + state.days * 3 + links.length) * 0.56;
+            const c = Math.round(totalBaseDaily * wave);
+            const u = Math.round(c * (0.66 + seededRandom(i * 2) * 0.14));
+            const cr = Math.max(0, Math.round(seededRandom(i * 5 + links.length) * (state.scope === 'all' ? 9 : 5)));
+
+            clicksSeries.push(c);
+            uniquesSeries.push(u);
+            createdSeries.push(cr);
+        }
+
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        if (trendChart) trendChart.destroy();
+
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [
+                    {
+                        type: 'bar',
+                        label: 'Links Created',
+                        data: createdSeries,
+                        backgroundColor: 'rgba(251, 191, 36, 0.45)',
+                        borderColor: '#FBBF24',
+                        borderWidth: 1,
+                        borderRadius: 4,
+                        yAxisID: 'y1',
+                        barPercentage: 0.55,
+                        order: 3
+                    },
+                    {
+                        type: 'line',
+                        label: 'Clicks',
+                        data: clicksSeries,
+                        borderColor: '#F97316',
+                        backgroundColor: 'rgba(249, 115, 22, 0.08)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.35,
+                        pointRadius: state.days > 30 ? 0 : 2.5,
+                        pointHoverRadius: 5,
+                        yAxisID: 'y',
+                        order: 1
+                    },
+                    {
+                        type: 'line',
+                        label: 'Unique Visitors',
+                        data: uniquesSeries,
+                        borderColor: '#38BDF8',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        borderDash: [4, 3],
+                        tension: 0.35,
+                        pointRadius: state.days > 30 ? 0 : 2,
+                        pointHoverRadius: 4,
+                        yAxisID: 'y',
+                        order: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#111827',
+                        titleFont: { family: 'Inter', size: 11, weight: '600' },
+                        bodyFont: { family: 'Inter', size: 11 },
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            font: { family: 'Inter', size: 10 },
+                            color: '#6B7280',
+                            maxTicksLimit: state.days === 7 ? 7 : 10
+                        }
+                    },
+                    y: {
+                        position: 'left',
+                        beginAtZero: true,
+                        grid: { color: '#F3F4F6' },
+                        ticks: {
+                            font: { family: 'Inter', size: 10 },
+                            color: '#6B7280'
+                        }
+                    },
+                    y1: {
+                        position: 'right',
+                        beginAtZero: true,
+                        grid: { drawOnChartArea: false },
+                        ticks: {
+                            font: { family: 'Inter', size: 10 },
+                            color: '#B45309',
+                            stepSize: 2
+                        },
+                        title: {
+                            display: true,
+                            text: 'Links Created',
+                            font: { family: 'Inter', size: 10 },
+                            color: '#B45309'
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderBreakdowns(links, mult, dayFactor) {
+        const container = document.getElementById('breakdownContent');
+        let dist = DEVICE_DIST;
+        let barClass = 'striped-orange';
+        if (state.activeBreakdownTab === 'os') {
+            dist = OS_DIST;
+            barClass = 'striped-amber';
+        } else if (state.activeBreakdownTab === 'browser') {
+            dist = BROWSER_DIST;
+            barClass = 'striped-sky';
+        }
+
+        const totalClicks = links.reduce((s, l) => s + l.baseClicks, 0) * dayFactor * mult;
+        const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]);
+
+        container.innerHTML = entries.map(([label, share]) => {
+            const pct = Math.round(share * 100);
+            const count = formatNumber(totalClicks * share);
+            return `
+                    <div class="flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-medium text-gray-800">${label}</span>
+                            <span class="text-gray-500"><strong class="text-gray-900 font-semibold">${pct}%</strong> &middot; ${count}</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="h-full ${barClass} rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+        }).join('');
+    }
+
+    function renderTopLinksTable(links, mult, dayFactor) {
+        const search = state.tableSearch.trim().toLowerCase();
+        let rows = links
+            .filter(l => l.code.toLowerCase().includes(search) || l.url.toLowerCase().includes(search))
+            .map(l => {
+                const clicks = Math.round(l.baseClicks * dayFactor * mult);
+                return {
+                    code: l.code,
+                    url: l.url,
+                    clicks,
+                    uniques: Math.round(clicks * l.uniqueRatio),
+                    lastClicked: l.lastClickedMins
+                };
+            });
+
+        rows.sort((a, b) => {
+            const dir = state.sortDir === 'asc' ? 1 : -1;
+            if (state.sortBy === 'code') return a.code.localeCompare(b.code) * dir;
+            return (a[state.sortBy] - b[state.sortBy]) * dir;
+        });
+
+        const tbody = document.getElementById('topLinksBody');
+        if (rows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-gray-400">No links match your filters.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = rows.map(r => `
+                <tr class="hover:bg-gray-50/80 transition">
+                    <td class="py-2.5 pr-3">
+                        <div class="flex items-center gap-2">
+                            <button onclick="copyText('/${r.code}')" title="Click to copy short code" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 text-brand-orange border border-orange-200/70 font-mono text-[11px] font-semibold hover:bg-orange-100 transition">
+                                /${r.code}
+                            </button>
+                            <span class="text-[11px] text-gray-400 truncate max-w-[140px] hidden sm:inline">${r.url}</span>
+                        </div>
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-semibold text-gray-900">${formatNumber(r.clicks)}</td>
+                    <td class="py-2.5 px-3 text-right text-gray-600">${formatNumber(r.uniques)}</td>
+                    <td class="py-2.5 pl-3 text-right text-gray-500 whitespace-nowrap">${formatRelativeTime(r.lastClicked)}</td>
+                </tr>
+            `).join('');
+    }
+
+    function renderHeatmap(links, mult) {
+        const grid = document.getElementById('heatmapGrid');
+        const hoverInfo = document.getElementById('heatmapHoverInfo');
+        const baseScale = Math.max(1, (links.reduce((s, l) => s + l.baseClicks, 0) / 800) * mult);
+
+        const getColorClass = (val) => {
+            if (val <= 0) return 'bg-gray-100';
+            if (val < 20) return 'bg-orange-100';
+            if (val < 45) return 'bg-orange-300';
+            if (val < 75) return 'bg-orange-500';
+            return 'bg-orange-600';
+        };
+
+        let html = '';
+        for (let d = 0; d < 7; d++) {
+            html += `<div class="grid grid-cols-[44px_repeat(24,minmax(0,1fr))] gap-1 items-center">`;
+            html += `<div class="text-[10px] font-medium text-gray-500">${DAYS_OF_WEEK[d]}</div>`;
+            for (let h = 0; h < 24; h++) {
+                // Simulate higher daytime & weekday traffic
+                const isWeekend = d >= 5;
+                const hourBoost = (h >= 8 && h <= 19) ? 1.5 : 0.45;
+                const noise = seededRandom(d * 31 + h * 7 + links.length);
+                const intensity = Math.min(100, Math.round((isWeekend ? 0.65 : 1) * hourBoost * noise * 85));
+                const rawClicks = Math.round(intensity * baseScale * 0.45);
+                html += `<div
+                        class="heatmap-cell h-4 sm:h-5 rounded-[3px] ${getColorClass(intensity)} cursor-pointer relative"
+                        data-day="${DAYS_OF_WEEK[d]}"
+                        data-hour="${String(h).padStart(2, '0')}:00"
+                        data-clicks="${rawClicks}"
+                    ></div>`;
+            }
+            html += `</div>`;
+        }
+        grid.innerHTML = html;
+
+        grid.querySelectorAll('.heatmap-cell').forEach(cell => {
+            cell.addEventListener('mouseenter', () => {
+                hoverInfo.textContent = `${cell.dataset.day} at ${cell.dataset.hour} UTC — ${formatNumber(cell.dataset.clicks)} raw clicks`;
+            });
+            cell.addEventListener('mouseleave', () => {
+                hoverInfo.textContent = 'Hover a cell to inspect UTC hour';
+            });
+        });
+    }
+
+    function renderFooter() {
+        const seed = state.days + state.selectedLinks.size + (state.scope === 'all' ? 5 : 1);
+        const droppedPct = (0.08 + seededRandom(seed) * 0.24).toFixed(2);
+        const completeness = (100 - parseFloat(droppedPct)).toFixed(2);
+        document.getElementById('footerCompleteness').textContent = `${completeness}%`;
+        document.getElementById('footerDropped').textContent = `${droppedPct}% dropped (dropped events / offered events)`;
+        document.getElementById('footerLastDerive').textContent = '2026-12-27 10:00:00 UTC';
+    }
+
+    function renderAll() {
+        const links = getScopedLinks();
+        const mult = getFilterMultiplier();
+        const dayFactor = state.days / 30;
+
+        renderKPIs(links, mult, dayFactor);
+        renderTrendChart(links, mult);
+        renderBreakdowns(links, mult, dayFactor);
+        renderTopLinksTable(links, mult, dayFactor);
+        renderHeatmap(links, mult);
+        renderFooter();
+    }
+
+    // ============================================================
+    // Event Listeners Initialization
+    // ============================================================
+    document.addEventListener('DOMContentLoaded', () => {
+        lucide.createIcons();
+        renderLinkDropdownOptions();
+        renderAll();
+
+        // Date range presets
+        document.querySelectorAll('.date-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.days = parseInt(btn.dataset.days, 10);
+                document.querySelectorAll('.date-btn').forEach(b => {
+                    b.className = 'date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition text-gray-600 hover:text-gray-900';
+                });
+                btn.className = 'date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-white text-gray-900 shadow-xs';
+                renderAll();
+            });
+        });
+
+        // Link dropdown toggle
+        const linkBtn = document.getElementById('linkDropdownBtn');
+        const linkMenu = document.getElementById('linkDropdownMenu');
+        linkBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            linkMenu.classList.toggle('hidden');
+        });
+        document.getElementById('closeLinkMenuBtn').addEventListener('click', () => linkMenu.classList.add('hidden'));
+        document.getElementById('clearLinksBtn').addEventListener('click', () => {
+            state.selectedLinks.clear();
+            updateLinkDropdownLabel();
+            renderLinkDropdownOptions();
+            renderAll();
+        });
+        document.getElementById('linkSearchInput').addEventListener('input', renderLinkDropdownOptions);
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('linkDropdownContainer').contains(e.target)) {
+                linkMenu.classList.add('hidden');
+            }
+        });
+
+        // Dropdown filters
+        document.getElementById('deviceFilter').addEventListener('change', (e) => { state.device = e.target.value; renderAll(); });
+        document.getElementById('osFilter').addEventListener('change', (e) => { state.os = e.target.value; renderAll(); });
+        document.getElementById('browserFilter').addEventListener('change', (e) => { state.browser = e.target.value; renderAll(); });
+        document.getElementById('eventFilter').addEventListener('change', (e) => { state.eventType = e.target.value; renderAll(); });
+
+        // Scope toggle
+        document.getElementById('scopeToggle').addEventListener('change', (e) => {
+            state.scope = e.target.checked ? 'all' : 'own';
+            document.getElementById('scopeToggleText').textContent = state.scope === 'all' ? 'All links (Admin)' : 'Own links only';
+            document.getElementById('sidebarScopeLabel').textContent = state.scope === 'all' ? 'All Links (Admin)' : 'Own Links Scope';
+            document.getElementById('adminBadge').classList.toggle('hidden', state.scope !== 'all');
+            state.selectedLinks.clear();
+            updateLinkDropdownLabel();
+            renderLinkDropdownOptions();
+            renderAll();
+        });
+
+        // Breakdown tabs
+        document.querySelectorAll('.breakdown-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                state.activeBreakdownTab = tab.dataset.tab;
+                document.querySelectorAll('.breakdown-tab').forEach(t => {
+                    t.className = 'breakdown-tab px-2 py-1 text-[11px] font-medium rounded-md text-gray-500 hover:text-gray-900';
+                });
+                tab.className = 'breakdown-tab px-2 py-1 text-[11px] font-medium rounded-md bg-white text-gray-900 shadow-xs';
+                renderBreakdowns(getScopedLinks(), getFilterMultiplier(), state.days / 30);
+            });
+        });
+
+        // Table search & sorting
+        document.getElementById('tableSearchInput').addEventListener('input', (e) => {
+            state.tableSearch = e.target.value;
+            renderTopLinksTable(getScopedLinks(), getFilterMultiplier(), state.days / 30);
+        });
+        document.querySelectorAll('th[data-sort]').forEach(th => {
+            th.addEventListener('click', () => {
+                const col = th.dataset.sort;
+                if (state.sortBy === col) state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+                else { state.sortBy = col; state.sortDir = 'desc'; }
+
+                document.querySelectorAll('.sort-indicator').forEach(ind => {
+                    ind.textContent = '↕';
+                    ind.className = 'sort-indicator ml-0.5 text-gray-300';
+                });
+                const activeInd = th.querySelector('.sort-indicator');
+                activeInd.textContent = state.sortDir === 'asc' ? '↑' : '↓';
+                activeInd.className = 'sort-indicator ml-0.5 text-brand-orange';
+
+                renderTopLinksTable(getScopedLinks(), getFilterMultiplier(), state.days / 30);
+            });
+        });
+
+        // Reset button
+        document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+            state.days = 30;
+            state.selectedLinks.clear();
+            state.device = 'all';
+            state.os = 'all';
+            state.browser = 'all';
+            state.eventType = 'all';
+            state.tableSearch = '';
+            document.getElementById('deviceFilter').value = 'all';
+            document.getElementById('osFilter').value = 'all';
+            document.getElementById('browserFilter').value = 'all';
+            document.getElementById('eventFilter').value = 'all';
+            document.getElementById('tableSearchInput').value = '';
+            document.querySelectorAll('.date-btn').forEach(b => {
+                b.className = b.dataset.days === '30'
+                    ? 'date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-white text-gray-900 shadow-xs'
+                    : 'date-btn px-2.5 py-1.5 text-xs font-medium rounded-md transition text-gray-600 hover:text-gray-900';
+            });
+            updateLinkDropdownLabel();
+            renderLinkDropdownOptions();
+            renderAll();
+            showToast('Filters reset to default (30d UTC)');
+        });
+
+        // Export CSV button
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            const links = getScopedLinks();
+            const mult = getFilterMultiplier();
+            const dayFactor = state.days / 30;
+            const rows = [['short_code', 'destination_url', 'clicks', 'uniques', 'last_clicked_mins_ago']];
+            links.forEach(l => {
+                const clicks = Math.round(l.baseClicks * dayFactor * mult);
+                rows.push([l.code, l.url, clicks, Math.round(clicks * l.uniqueRatio), l.lastClickedMins]);
+            });
+            const csv = rows.map(r => r.join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `url-analytics-${state.days}d-utc.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${rows.length - 1} rows to CSV`);
+        });
+
+        // Mobile Sidebar
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebarOverlay');
+        document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+        });
+        overlay.addEventListener('click', () => {
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('hidden');
+        });
+
+        // Keyboard shortcut '/' to focus link search
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+                e.preventDefault();
+                linkMenu.classList.remove('hidden');
+                document.getElementById('linkSearchInput').focus();
+            }
+        });
+    });
+</script>
+</body>
+</html>

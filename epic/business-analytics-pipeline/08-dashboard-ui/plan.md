@@ -1,0 +1,54 @@
+# Plan 08: Dashboard UI
+
+Status: Not started | Depends on: 07 | Blocks: 09
+
+## Goal
+
+Build the analytics dashboard in the existing frontend, with the layout and style of
+[the sample dashboard](../../../docs/preview/sample-dashboard-mockup/index.html).
+Use the mockup as a visual reference. Do not ship its HTML, Tailwind CDN, or mock data.
+
+## Location
+
+- Lives in `frontend/` (React 18 + Vite, package `url-shortener-ui`), not in `backend/`.
+- Separate from the backend modules. It calls the analytics API from plan 07 over HTTP.
+- Add the page under `frontend/src/` next to the existing panels (for example `AnalyticsPage.tsx`).
+
+## Layout
+
+- Sidebar: Analytics nav item active. Scope card shows "Own Links" or "Admin".
+- Header: title, one-line subtitle, Reset, and Export CSV.
+- Filter bar: date presets 7d, 30d, 90d (UTC). Link multi-select with search.
+  Device, OS, browser, and event type selects.
+- KPI row: clicks, unique visitors, links created, active links, not-found hits.
+- Trend: clicks and uniques per day, links created as an overlay.
+- Top links table: code, clicks, uniques, last clicked.
+- Breakdowns: device type, OS, browser.
+- Heatmap: hour by weekday. Range capped at 30 days.
+- Footer: data completeness (dropped as a share of offered) and last derive date.
+
+## Steps
+
+- [ ] Add the analytics page and route in the existing frontend.
+- [ ] Add API client for the four endpoints from plan 07.
+- [ ] Add filter state. Every panel reads the same filter state.
+- [ ] Add KPI, trend, table, breakdown, and heatmap components.
+- [ ] Add loading, empty, and error states for each panel.
+- [ ] Add Export CSV for the current table view.
+- [ ] Reuse the mockup's colors: orange brand, neutral grays, same card and border style.
+- [ ] Label bot-prone counts as "raw hits" in the subtitle or tooltip.
+- [ ] Test: each filter change refetches and updates every panel.
+- [ ] Test: heatmap rejects ranges over 30 days in the UI before calling the API.
+
+## Tests
+
+- Filters: each filter change refetches and updates every panel (spy on API calls).
+- Heatmap: a range over 30 days is blocked in the UI before any API call.
+- States: loading, empty, and error states render for each panel.
+- Export CSV: the file rows match the table rows on screen.
+
+## Done when
+
+Numbers on screen match the API for the same filters. The layout matches the mockup
+on desktop and on mobile widths. Every panel has loading, empty, and error states.
+Every test above passes.
