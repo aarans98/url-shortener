@@ -1,6 +1,6 @@
 # Plan 01: Event Contract
 
-Status: Not started | Depends on: — | Blocks: 03, 04, 05
+Status: Done | Depends on: — | Blocks: 03, 04, 05
 
 ## Goal
 
@@ -35,14 +35,14 @@ Define the event types and JSON shape once, so the producer, worker, and DB agre
 
 ## Steps
 
-- [ ] Add event model with the event type, device, and OS enums.
-- [ ] Add user agent parser that maps to `device_type`, `os_type`, `browser`.
+- [x] Add event model with the event type, device, and OS enums.
+- [x] Add user agent parser that maps to `device_type`, `os_type`, `browser`.
   Unknown values fall back to `unknown` or `other`.
-- [ ] Add host extractor and `visitor_hash` helper.
-- [ ] Add schema validator for the worker. Reject unknown `schema_version`
+- [x] Add host extractor and `visitor_hash` helper.
+- [x] Add schema validator for the worker. Reject unknown `schema_version`
   and missing required fields.
-- [ ] Unit test: each event type serializes to the documented JSON.
-- [ ] Unit test: payload is under 1 KB and has no IP, user agent, or query fields.
+- [x] Unit test: each event type serializes to the documented JSON.
+- [x] Unit test: payload is under 1 KB and has no IP, user agent, or query fields.
 
 ## Open choice
 
