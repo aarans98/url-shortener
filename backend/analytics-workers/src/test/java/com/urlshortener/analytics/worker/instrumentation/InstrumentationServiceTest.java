@@ -4,6 +4,8 @@ import com.urlshortener.analytics.worker.deadletter.DeadLetter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class InstrumentationServiceTest {
@@ -27,5 +29,21 @@ class InstrumentationServiceTest {
 
         assertThat(registry.counter("analytics.dlq", "reason", "invalid_event").count()).isEqualTo(3.0);
         assertThat(registry.counter("analytics.dlq", "reason", "db_unavailable").count()).isEqualTo(5.0);
+    }
+
+    @Test
+    void deriveFailuresAreCounted() {
+        instrumentation.deriveFailed();
+        instrumentation.deriveFailed();
+
+        assertThat(registry.counter("analytics.derive.failures").count()).isEqualTo(2.0);
+    }
+
+    @Test
+    void deriveLastSuccessGaugeHoldsEpochSecondsOfLatestSuccess() {
+        instrumentation.deriveSucceeded(Instant.parse("2026-12-28T00:31:00Z"));
+
+        assertThat(registry.get("analytics.derive.last_success_timestamp").gauge().value())
+                .isEqualTo(Instant.parse("2026-12-28T00:31:00Z").getEpochSecond());
     }
 }

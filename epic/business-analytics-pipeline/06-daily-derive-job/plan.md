@@ -1,6 +1,6 @@
 # Plan 06: Daily Derive Job
 
-Status: Not started | Depends on: 04, 05 | Blocks: 07, 08, 09
+Status: Done | Depends on: 04, 05 | Blocks: 07, 08, 09
 
 ## Goal
 
@@ -34,15 +34,15 @@ Build the daily aggregate tables from raw rows. One job, one schedule, safe to r
 
 ## Steps
 
-- [ ] Add scheduler and advisory lock.
-- [ ] Add per-date delete-and-insert in one transaction.
-- [ ] Add the three aggregate queries against the raw chunk for the date.
-- [ ] Set `analytics_derive_last_success_timestamp` after a full run.
-- [ ] Count failures in `analytics_derive_failures_total`. Retry on the next run.
-- [ ] Test: rerun on the same date gives identical rows.
-- [ ] Test: a second instance skips while the lock is held.
-- [ ] Test: an event for D-2 that arrives late is counted on the next run.
-- [ ] Test: an empty date writes zero rows and does not fail.
+- [x] Add scheduler and advisory lock.
+- [x] Add per-date delete-and-insert in one transaction.
+- [x] Add the three aggregate queries against the raw chunk for the date.
+- [x] Set `analytics_derive_last_success_timestamp` after a full run.
+- [x] Count failures in `analytics_derive_failures_total`. Retry on the next run.
+- [x] Test: rerun on the same date gives identical rows.
+- [x] Test: a second instance skips while the lock is held.
+- [x] Test: an event for D-2 that arrives late is counted on the next run.
+- [x] Test: an empty date writes zero rows and does not fail.
 
 ## Tests
 

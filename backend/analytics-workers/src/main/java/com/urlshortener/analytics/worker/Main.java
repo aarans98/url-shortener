@@ -3,6 +3,9 @@ package com.urlshortener.analytics.worker;
 import com.urlshortener.analytics.db.AnalyticsDataSourceFactory;
 import com.urlshortener.analytics.db.AnalyticsDatabase;
 import com.urlshortener.analytics.db.AnalyticsDbConfig;
+import com.urlshortener.analytics.worker.derive.DeriveConfig;
+import com.urlshortener.analytics.worker.derive.DeriveJob;
+import com.urlshortener.analytics.worker.derive.DeriveScheduler;
 import com.urlshortener.analytics.worker.instrumentation.InstrumentationService;
 import com.urlshortener.analytics.worker.kafka.KafkaBatchSource;
 import com.urlshortener.analytics.worker.kafka.KafkaDeadLetterSink;
@@ -13,7 +16,9 @@ import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
 
+import java.time.Clock;
 import java.util.Map;
+import java.util.concurrent.Executors;
 
 public final class Main {
 
@@ -24,6 +29,7 @@ public final class Main {
         Map<String, String> env = System.getenv();
         WorkerConfig config = WorkerConfig.fromMap(env);
         AnalyticsDbConfig dbConfig = AnalyticsDbConfig.fromMap(env);
+        DeriveConfig deriveConfig = DeriveConfig.fromMap(env);
         new AnalyticsDatabase(dbConfig).bootstrap();
 
         InstrumentationService instrumentation = new InstrumentationService(new PrometheusMeterRegistry(PrometheusConfig.DEFAULT));
@@ -37,8 +43,13 @@ public final class Main {
                     config.maxDbRetries(),
                     config.retryBackoffMillis());
             WorkerLoop loop = new WorkerLoop(new KafkaBatchSource(consumer, config.topic()), processor);
-            Runtime.getRuntime().addShutdownHook(new Thread(loop::stop));
-            loop.run();
+            DeriveJob deriveJob = new DeriveJob(dataSource, instrumentation, Clock.systemUTC(), deriveConfig.lookbackDays());
+            try (DeriveScheduler deriveScheduler = new DeriveScheduler(deriveJob::run, deriveConfig.runAtUtc(),
+                    Clock.systemUTC(), Executors.newSingleThreadScheduledExecutor())) {
+                deriveScheduler.start();
+                Runtime.getRuntime().addShutdownHook(new Thread(loop::stop));
+                loop.run();
+            }
         }
     }
 }
