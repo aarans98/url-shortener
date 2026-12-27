@@ -1,6 +1,6 @@
 # Plan 04: Analytics DB Schema
 
-Status: Not started | Depends on: 01 | Blocks: 05, 06, 07
+Status: Done | Depends on: 01 | Blocks: 05, 06, 07
 
 ## Goal
 
@@ -42,21 +42,22 @@ event table. The main DB does not change.
 
 ## Steps
 
-- [ ] Add migration files for the five tables under the analytics DB migration folder.
-- [ ] Add migration: `CREATE EXTENSION IF NOT EXISTS timescaledb`, then
+- [x] Add migration files for the five tables under the analytics DB migration folder.
+- [x] Add migration: `CREATE EXTENSION IF NOT EXISTS timescaledb`, then
   `create_hypertable('analytics_events', 'event_date', chunk_time_interval => INTERVAL '1 day')`.
   It runs before any insert.
 - [ ] Apply the retention policy from `ANALYTICS_RAW_RETENTION_DAYS` at startup.
-  Update it if the value changes.
-- [ ] Add config keys `ANALYTICS_DB_URL` and `ANALYTICS_RAW_RETENTION_DAYS`.
+  Update it if the value changes. (`AnalyticsDatabase.bootstrap()` is done and tested;
+  the startup call is wired with the worker entry point in plan 05.)
+- [x] Add config keys `ANALYTICS_DB_URL` and `ANALYTICS_RAW_RETENTION_DAYS`.
   The DB URL comes from the environment only.
-- [ ] Add Testcontainers test dependency to `analytics-workers/build.gradle`. Use the
+- [x] Add Testcontainers test dependency to `analytics-workers/build.gradle`. Use the
   TimescaleDB image with a pinned tag, as a Postgres substitute:
   `DockerImageName.parse("timescale/timescaledb:<pinned-tag>").asCompatibleSubstituteFor("postgres")`.
-- [ ] Test on the TimescaleDB container, not H2.
-- [ ] Test: insert the same `(event_date, event_id)` twice. The second insert is a no-op
+- [x] Test on the TimescaleDB container, not H2.
+- [x] Test: insert the same `(event_date, event_id)` twice. The second insert is a no-op
   with `ON CONFLICT DO NOTHING`.
-- [ ] Test: a row for a date with no chunk yet creates its chunk and is stored.
+- [x] Test: a row for a date with no chunk yet creates its chunk and is stored.
 
 ## Tests
 

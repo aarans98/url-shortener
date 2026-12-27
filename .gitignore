@@ -7,5 +7,6 @@ backend/target/
 backend/build/
 backend/.gradle/
 backend/shared-events/build
+backend/analytics-workers/build
 frontend/node_modules/
 frontend/dist/

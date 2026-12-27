@@ -48,7 +48,7 @@ All plans live in this folder. Every plan stays under 100 lines and has its own 
 | 01 | [Event contract](01-event-contract/plan.md) | Event types, fields, payload rules, schema version | — | Done |
 | 02 | [Kafka local setup](02-kafka-local-setup/plan.md) | KRaft compose, `url-events` and DLQ topics, producer config | — | Done |
 | 03 | [Publish from handlers](03-publish-from-handlers/plan.md) | Bounded queue, fire-and-forget offer, drop counters | 01, 02 | In progress |
-| 04 | [Analytics DB schema](04-analytics-db-schema/plan.md) | TimescaleDB hypertable for raw events, links, daily tables, retention | 01 | Not started |
+| 04 | [Analytics DB schema](04-analytics-db-schema/plan.md) | TimescaleDB hypertable for raw events, links, daily tables, retention | 01 | Done |
 | 05 | [Analytics worker](05-analytics-worker/plan.md) | Consume, validate, batch insert, DLQ routing, offsets | 01, 02, 04 | Not started |
 | 06 | [Daily derive job](06-daily-derive-job/plan.md) | Advisory lock, D-1 and D-2 rebuild, derive metrics | 04, 05 | Not started |
 | 07 | [Analytics API](07-analytics-api/plan.md) | Read-only endpoints, owner scope, error codes | 06 | Not started |

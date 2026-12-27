@@ -18,6 +18,8 @@ Use JDK 21. Gradle wrapper pins Gradle 8.14.3.
 
 Tests do not start containers. Persistence and cache are mocked
 (`factory/MockServerFactory` in test sources for the HTTP stack, Mockito for Flyway).
+Exception: `analytics-workers` tests run on a real TimescaleDB container (Testcontainers),
+because upsert, hypertable chunks, and retention need a real Postgres.
 
 ## Layout
 

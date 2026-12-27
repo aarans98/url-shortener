@@ -1,3 +1,4 @@
 rootProject.name = 'url-shortener-api'
 
 include 'shared-events'
+include 'analytics-workers'
