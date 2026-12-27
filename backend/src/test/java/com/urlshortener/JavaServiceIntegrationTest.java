@@ -2,6 +2,7 @@ package com.urlshortener;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.urlshortener.analytics.AnalyticsKafkaConfig;
 import com.urlshortener.factory.MockServerFactory;
 import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.model.UrlRecord;
@@ -24,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,7 +79,8 @@ class JavaServiceIntegrationTest {
                 false,
                 30,
                 60,
-                8_192
+                8_192,
+                AnalyticsKafkaConfig.fromMap(Map.of())
         );
         server = MockServerFactory.create(config, PERSISTENCE, CACHE, MetricsRegistryFactory.create());
         server.start();

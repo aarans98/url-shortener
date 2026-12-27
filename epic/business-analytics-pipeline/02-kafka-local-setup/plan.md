@@ -1,6 +1,6 @@
 # Plan 02: Kafka Local Setup
 
-Status: Not started | Depends on: — | Blocks: 03, 05
+Status: Done | Depends on: — | Blocks: 03, 05
 
 ## Goal
 
@@ -20,12 +20,12 @@ Production Kafka is deferred.
 
 ## Steps
 
-- [ ] Add Kafka service to compose with KRaft settings and a healthcheck.
-- [ ] Add a topic init step that creates both topics with the settings above.
-- [ ] Add config class that reads the `ANALYTICS_KAFKA_*` variables.
+- [x] Add Kafka service to compose with KRaft settings and a healthcheck.
+- [x] Add a topic init step that creates both topics with the settings above.
+- [x] Add config class that reads the `ANALYTICS_KAFKA_*` variables.
   Invalid values fail at startup, like the rest of `AppConfig`.
-- [ ] Add the Kafka variables to `.env.example`, without any SASL secret.
-- [ ] Smoke test: produce one message to `url-events`, consume it, and confirm
+- [x] Add the Kafka variables to `.env.example`, without any SASL secret.
+- [x] Smoke test: produce one message to `url-events`, consume it, and confirm
   the DLQ topic exists.
 
 ## Notes
@@ -34,6 +34,7 @@ Production Kafka is deferred.
 - Prod settings are recorded for later: 12 partitions, replication factor 3,
   `min.insync.replicas=2`, `SASL_SSL`. Do not implement them in this plan.
 - Secrets for prod come from the secret store, never from `.env.example`.
+- Apple Silicon Docker: the `apache/kafka` JVM aborts with SIGILL unless `KAFKA_JAVA_TOOL_OPTIONS=-XX:UseSVE=0` is exported. Opt-in only, leave unset elsewhere.
 
 ## Tests
 
@@ -43,5 +44,5 @@ Production Kafka is deferred.
 
 ## Done when
 
-`docker compose up` starts Kafka. Both topics show the settings above.
+`docker-compose up` starts Kafka. Both topics show the settings above.
 The smoke, topic, and config tests pass.

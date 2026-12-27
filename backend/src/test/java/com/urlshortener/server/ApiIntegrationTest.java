@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.urlshortener.Server;
 import com.urlshortener.AppConfig;
+import com.urlshortener.analytics.AnalyticsKafkaConfig;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -85,7 +86,8 @@ class ApiIntegrationTest {
                 false,
                 30,
                 60,
-                8_192
+                8_192,
+                AnalyticsKafkaConfig.fromMap(Map.of())
         );
 
         dataSource = new HikariDataSource();

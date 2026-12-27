@@ -25,6 +25,11 @@ public final class ConfigConstants {
     public static final String RATE_LIMIT_GENERATE_REQUESTS = "RATE_LIMIT_GENERATE_REQUESTS";
     public static final String RATE_LIMIT_WINDOW_SECONDS = "RATE_LIMIT_WINDOW_SECONDS";
     public static final String MAX_REQUEST_BODY_BYTES = "MAX_REQUEST_BODY_BYTES";
+    public static final String ANALYTICS_KAFKA_BOOTSTRAP = "ANALYTICS_KAFKA_BOOTSTRAP";
+    public static final String ANALYTICS_KAFKA_TOPIC = "ANALYTICS_KAFKA_TOPIC";
+    public static final String ANALYTICS_KAFKA_DLQ_TOPIC = "ANALYTICS_KAFKA_DLQ_TOPIC";
+    public static final String ANALYTICS_KAFKA_ACKS = "ANALYTICS_KAFKA_ACKS";
+    public static final String ANALYTICS_KAFKA_SECURITY_PROTOCOL = "ANALYTICS_KAFKA_SECURITY_PROTOCOL";
 
     private ConfigConstants() {
     }
