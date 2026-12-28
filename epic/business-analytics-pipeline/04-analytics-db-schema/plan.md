@@ -46,7 +46,7 @@ event table. The main DB does not change.
 - [x] Add migration: `CREATE EXTENSION IF NOT EXISTS timescaledb`, then
   `create_hypertable('analytics_events', 'event_date', chunk_time_interval => INTERVAL '1 day')`.
   It runs before any insert.
-- [ ] Apply the retention policy from `ANALYTICS_RAW_RETENTION_DAYS` at startup.
+- [x] Apply the retention policy from `ANALYTICS_RAW_RETENTION_DAYS` at startup.
   Update it if the value changes. (`AnalyticsDatabase.bootstrap()` is done and tested;
   the startup call is wired with the worker entry point in plan 05.)
 - [x] Add config keys `ANALYTICS_DB_URL` and `ANALYTICS_RAW_RETENTION_DAYS`.

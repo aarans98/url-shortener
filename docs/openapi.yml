@@ -20,6 +20,8 @@ servers:
 tags:
   - name: URLs
     description: Create and resolve short URLs
+  - name: Analytics
+    description: Read-only business analytics for all links. Admin only (Basic auth with the analytics admin credentials)
   - name: Operations
     description: Health and observability endpoints
 
@@ -319,12 +321,162 @@ paths:
                     # TYPE http_server_requests_total counter
                     http_server_requests_total{method="GET",route="/health",status="200",outcome="SUCCESS"} 1
 
+  /v1/analytics/overview:
+    get:
+      tags: [Analytics]
+      summary: KPIs and daily trend
+      description: |
+        Clicks and active links across all links over the range, plus one trend point per UTC day.
+        Every day in the range is returned, with zeros for days without clicks.
+        Source: `daily_link_stats` joined to `analytics_links`. Clicks are raw redirects, including bots.
+      operationId: getAnalyticsOverview
+      security:
+        - analyticsAdminAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+      responses:
+        '200':
+          description: Overview for all links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsOverviewResponse'
+        '400':
+          $ref: '#/components/responses/AnalyticsBadRequest'
+        '401':
+          $ref: '#/components/responses/AnalyticsUnauthorized'
+        '500':
+          $ref: '#/components/responses/AnalyticsInternalError'
+
+  /v1/analytics/links:
+    get:
+      tags: [Analytics]
+      summary: Per-link clicks for all links
+      description: |
+        Lists links that have at least one click in the range, ordered by `clicks` descending, then `short_code` ascending.
+        Totals are summed over the range.
+        `short_code` filters to one link. An unknown short code returns `404` with entity `short_code`.
+        A known link with no clicks in the range returns `200` with an empty `items` array.
+      operationId: getAnalyticsLinks
+      security:
+        - analyticsAdminAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+        - name: short_code
+          in: query
+          required: false
+          description: Restrict to one link.
+          schema:
+            type: string
+            minLength: 4
+            maxLength: 64
+            pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$'
+        - name: page
+          in: query
+          required: false
+          description: 1-based page number. Default 1.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: Page size. Default 20, maximum 100.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Page of links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsLinksResponse'
+        '400':
+          $ref: '#/components/responses/AnalyticsBadRequest'
+        '401':
+          $ref: '#/components/responses/AnalyticsUnauthorized'
+        '404':
+          $ref: '#/components/responses/AnalyticsShortCodeNotFound'
+        '500':
+          $ref: '#/components/responses/AnalyticsInternalError'
+
+  /v1/analytics/breakdown:
+    get:
+      tags: [Analytics]
+      summary: Clicks per device, OS, or browser
+      description: |
+        Clicks for all links grouped by one dimension over the range, ordered by `clicks` descending, then `value` ascending.
+        Source: `daily_dim_stats` joined to `analytics_links`. Events without a value for the dimension are not counted.
+      operationId: getAnalyticsBreakdown
+      security:
+        - analyticsAdminAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+        - name: dim
+          in: query
+          required: true
+          description: Dimension to group by.
+          schema:
+            type: string
+            enum: [device_type, os_type, browser]
+      responses:
+        '200':
+          description: Breakdown for all links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsBreakdownResponse'
+        '400':
+          $ref: '#/components/responses/AnalyticsBadRequest'
+        '401':
+          $ref: '#/components/responses/AnalyticsUnauthorized'
+        '500':
+          $ref: '#/components/responses/AnalyticsInternalError'
+
+  /v1/analytics/heatmap:
+    get:
+      tags: [Analytics]
+      summary: Hour-by-weekday click heatmap
+      description: |
+        Clicks for all links grouped by UTC weekday and hour. Only non-zero cells are returned.
+        This endpoint reads raw `analytics_events` rows. The range is capped at 30 days, not 90.
+      operationId: getAnalyticsHeatmap
+      security:
+        - analyticsAdminAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AnalyticsFrom'
+        - $ref: '#/components/parameters/AnalyticsTo'
+      responses:
+        '200':
+          description: Heatmap cells for all links
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsHeatmapResponse'
+        '400':
+          $ref: '#/components/responses/AnalyticsBadRequest'
+        '401':
+          $ref: '#/components/responses/AnalyticsUnauthorized'
+        '500':
+          $ref: '#/components/responses/AnalyticsInternalError'
+
 components:
   securitySchemes:
     basicAuth:
       type: http
       scheme: basic
       description: Basic auth for write endpoints. Default local credentials are admin/admin.
+    analyticsAdminAuth:
+      type: http
+      scheme: basic
+      description: Basic auth with `ANALYTICS_ADMIN_USERNAME` / `ANALYTICS_ADMIN_PASSWORD`. `BASIC_AUTH_*` credentials return `401` on analytics endpoints.
 
   parameters:
     ShortCode:
@@ -338,6 +490,85 @@ components:
         maxLength: 64
         pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$'
       example: aB12Z9
+    AnalyticsFrom:
+      name: from
+      in: query
+      required: true
+      description: First UTC date of the range, inclusive. Must not be after `to`. Range is at most 90 days (30 for heatmap).
+      schema:
+        type: string
+        format: date
+      example: "2026-12-01"
+    AnalyticsTo:
+      name: to
+      in: query
+      required: true
+      description: Last UTC date of the range, inclusive.
+      schema:
+        type: string
+        format: date
+      example: "2026-12-07"
+
+  responses:
+    AnalyticsBadRequest:
+      description: |
+        Invalid query. Entity is `date_range` (missing, malformed, reversed, or over the range cap),
+        `dim` (missing or not allowed), `page`, or `size`. Code is `900400` for all of them.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            rangeTooLarge:
+              summary: Range over 90 days
+              value:
+                success: false
+                errors:
+                  - code: "900400"
+                    entity: date_range
+                    cause: Date range exceeds 90 days
+    AnalyticsUnauthorized:
+      description: Missing or wrong Basic credentials.
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+          example: Basic realm="url-shortener"
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            errors:
+              - code: "900401"
+                entity: auth
+                cause: Unauthorized
+    AnalyticsShortCodeNotFound:
+      description: |
+        The short code does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            errors:
+              - code: "900404"
+                entity: short_code
+                cause: Short code not found
+    AnalyticsInternalError:
+      description: Server error. Code `900500`, entity `internal`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            errors:
+              - code: "900500"
+                entity: internal
+                cause: Internal server error
 
   schemas:
     GenerateRequest:
@@ -430,3 +661,165 @@ components:
         cache:
           type: string
           enum: [UP, DOWN]
+
+    AnalyticsOverviewResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [from, to, kpis, trend]
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            kpis:
+              type: object
+              required: [clicks, links_created, active_links]
+              properties:
+                clicks:
+                  type: integer
+                  format: int64
+                  description: Redirects to all links in the range (raw hits, bots included).
+                links_created:
+                  type: integer
+                  format: int64
+                  description: Links whose `created_at` date (UTC) falls in the range.
+                active_links:
+                  type: integer
+                  format: int64
+                  description: Distinct links with at least one click in the range.
+            trend:
+              type: array
+              description: One item per UTC day in the range, ascending by date, zeros included.
+              items:
+                type: object
+                required: [date, clicks]
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  clicks:
+                    type: integer
+                    format: int64
+
+    AnalyticsLinksResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [from, to, page, size, total, items]
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            page:
+              type: integer
+            size:
+              type: integer
+            total:
+              type: integer
+              format: int64
+              description: Number of links with at least one click in the range (all pages).
+            items:
+              type: array
+              items:
+                type: object
+                required: [short_code, clicks, last_clicked_at]
+                properties:
+                  short_code:
+                    type: string
+                    example: aB12Z9
+                  clicks:
+                    type: integer
+                    format: int64
+                  last_clicked_at:
+                    type: string
+                    format: date-time
+
+    AnalyticsBreakdownResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [from, to, dim, items]
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            dim:
+              type: string
+              enum: [device_type, os_type, browser]
+            items:
+              type: array
+              items:
+                type: object
+                required: [value, clicks]
+                properties:
+                  value:
+                    type: string
+                    example: Chrome
+                  clicks:
+                    type: integer
+                    format: int64
+
+    AnalyticsHeatmapResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          required: [from, to, timezone, cells]
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            timezone:
+              type: string
+              enum: [UTC]
+            cells:
+              type: array
+              description: Non-zero cells only. Missing cells mean zero clicks.
+              items:
+                type: object
+                required: [days_of_week, hour, clicks]
+                properties:
+                  days_of_week:
+                    type: integer
+                    minimum: 0
+                    maximum: 6
+                    description: Weekday, 0 = Sunday through 6 = Saturday (Postgres `EXTRACT(DOW)`).
+                  hour:
+                    type: integer
+                    minimum: 0
+                    maximum: 23
+                    description: UTC hour of the click.
+                  clicks:
+                    type: integer
+                    format: int64

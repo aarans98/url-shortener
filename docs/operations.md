@@ -27,6 +27,7 @@ docker compose up --build
 | API dashboard | <http://localhost:3001/d/url-shortener-api/url-shortener-api-observability> |
 | Logs & traces dashboard | <http://localhost:3001/d/url-shortener-logs/url-shortener-logs-and-traces> |
 | Log Explorer dashboard | <http://localhost:3001/d/url-shortener-log-explorer/url-shortener-log-explorer> |
+| Analytics dashboard | <http://localhost:3001/d/url-shortener-analytics/url-shortener-analytics-pipeline> |
 | Logs Drilldown | <http://localhost:3001/a/grafana-lokiexplore-app/explore?var-ds=loki> |
 | PostgreSQL | `localhost:5432` (`urlshortener` / `urlshortener`) |
 | Redis | `localhost:6379` |
@@ -226,6 +227,15 @@ scenarios; `--help` lists every option.
 | `urlshortener_db_failures_total` | `operation`, `exception` | Database failures by persistence call. |
 | `urlshortener_cleanup_runs_total` | `result` | Cleanup passes. |
 | `urlshortener_cleanup_deleted_total` | — | Expired rows deleted. |
+| `analytics_events_offered_total` | — | Analytics events offered to the publish queue. |
+| `analytics_events_dropped_total` | `reason` | Events dropped: `queue_full`, `publish_failed`, `shutdown`, `build_failed`. |
+| `analytics_queue_depth` | — | Events waiting in the publish queue. |
+| `analytics_publish_errors_total` | `error_class` | Kafka publish errors. |
+| `analytics_publish_seconds_bucket` | — | Publish latency histogram. |
+| `analytics_api_requests_total` | `endpoint`, `outcome` | Analytics API requests (`overview`, `links`, `breakdown`, `heatmap`). |
+| `analytics_api_duration_seconds_bucket` | `endpoint` | Analytics API latency histogram. |
+| `analytics_worker_inserted_total`, `analytics_worker_conflicts_total`, `analytics_dlq_total`, `analytics_derive_failures_total`, `analytics_derive_last_success_timestamp` | `reason` on `analytics_dlq_total` | Analytics worker and derive job. Scraped from `analytics-worker:9464`. |
+| `analytics_raw_chunks`, `analytics_raw_bytes`, `analytics_retention_failures`, `analytics_raw_retention_days` | — | Raw `analytics_events` hypertable: chunk count, total bytes, `policy_retention` failure total, configured retention days. Sampled by the worker every 60 seconds. |
 | `hikaricp_connections_*` | `pool` | Hikari pool health. |
 | `jvm_*`, `process_*` | various | Runtime health. |
 
@@ -335,6 +345,171 @@ curl -i http://localhost:8080/<code>
 | Codespaces links point at `localhost` | `.env` was written outside Codespaces or is stale | `grep PUBLIC_BASE_URL .env` | Re-run `.devcontainer/start.sh` and rebuild `web`. |
 | `port is already allocated` | Host port conflict | `ss -ltnp \| grep -E '3000\|5432\|6379\|8080'` | Stop the conflicting service or change ports in Compose. |
 
+## 5a. Analytics pipeline runbook
+
+Analytics records one event per link creation, redirect, and not-found hit. The
+API publishes each event to Kafka (`url-events`) through a bounded in-memory
+queue. The analytics worker writes raw rows to the analytics database
+(TimescaleDB). A daily derive job rebuilds the aggregates the dashboard reads.
+Design: [RFC-0002](./system-designs-2.md).
+
+Redirects and link creation never wait for analytics. If Kafka, the worker, or
+the analytics database is down, the API keeps serving. Events are dropped or
+dead-lettered, and each one is counted.
+
+### Components and start order
+
+| Component | Runs in | Needs | Notes |
+| --- | --- | --- | --- |
+| Kafka (KRaft) | Compose: `kafka`, `kafka-init` | — | `kafka-init` creates `url-events` and `url-events.dlq`. |
+| Analytics DB (TimescaleDB) | Separate instance. Not in Compose yet. | — | Never shares a pool with the main database. |
+| Analytics worker | `backend/analytics-workers`, own Dockerfile. Not in Compose yet. | Kafka, analytics DB | Runs migrations and applies raw retention at start. Runs derive once a day. |
+| API | Compose: `api` | Kafka (when `ANALYTICS_ENABLED=true`), analytics DB (read routes only) | Publishes events and serves `/v1/analytics/*`. |
+
+Start order: Kafka, analytics DB, worker, API. The worker applies migrations and
+the retention policy before it consumes. It exits at start if the analytics DB
+is unreachable, so start it after the DB is up.
+
+### Environment variables
+
+Set these in `.env`. `.env.example` lists every variable with a placeholder.
+
+| Variable | Used by | Default | Purpose |
+| --- | --- | --- | --- |
+| `ANALYTICS_ENABLED` | API | `false` | Turns on event publishing. |
+| `ANALYTICS_VISITOR_HASH_SECRET` | API | none | Required when `ANALYTICS_ENABLED=true`. Secret. |
+| `ANALYTICS_QUEUE_CAPACITY` | API | `10000` | Bounded queue size, 1 to 1,000,000. |
+| `ANALYTICS_KAFKA_BOOTSTRAP` | API, worker | see `.env.example` | Broker list. |
+| `ANALYTICS_KAFKA_TOPIC` | API, worker | see `.env.example` | Event topic. |
+| `ANALYTICS_KAFKA_DLQ_TOPIC` | worker | see `.env.example` | Dead-letter topic. Records are kept for 30 days. |
+| `ANALYTICS_KAFKA_ACKS` | API, worker | see `.env.example` | Keep `all`. |
+| `ANALYTICS_KAFKA_SECURITY_PROTOCOL` | API, worker | see `.env.example` | `PLAINTEXT` locally. Production uses `SASL_SSL`, with credentials from the secret store. |
+| `ANALYTICS_DB_URL` | worker, API (both required) | none | Analytics DB URL. It contains the password, so keep it in `.env` only. The API fails at startup when it is missing. |
+| `ANALYTICS_ADMIN_USERNAME` | API | none | Basic auth user for `/v1/analytics/*`. Separate from `BASIC_AUTH_*`. The API fails at startup when it is missing. Compose falls back to `admin`. |
+| `ANALYTICS_ADMIN_PASSWORD` | API | none | Basic auth password for `/v1/analytics/*`. Secret. The API fails at startup when it is missing. Compose falls back to `admin`. |
+| `ANALYTICS_RAW_RETENTION_DAYS` | worker | `90` | Raw chunks older than this are dropped by the retention policy. |
+| `ANALYTICS_WORKER_BATCH_SIZE` | worker | see `.env.example` | Records per insert batch. |
+| `ANALYTICS_WORKER_MAX_DB_RETRIES` | worker | see `.env.example` | Insert retries before a batch goes to the DLQ. |
+| `ANALYTICS_WORKER_RETRY_BACKOFF_MS` | worker | see `.env.example` | First retry backoff. It doubles on each retry. |
+| `ANALYTICS_DERIVE_AT_UTC` | worker | `00:30` | Daily derive time, UTC. |
+| `ANALYTICS_DERIVE_LOOKBACK_DAYS` | worker | `2` | Dates rebuilt per run, D-1 through D-N. Allowed: 1 to 30. |
+
+### Dashboard access
+
+The dashboard is the `/analytics` route of the web app. It has no link from the
+shortener page, so open it by URL. Sign in with `ANALYTICS_ADMIN_USERNAME` /
+`ANALYTICS_ADMIN_PASSWORD`. `BASIC_AUTH_*` credentials return `401` there.
+
+### Check the pipeline
+
+The worker metrics need the worker to be scraped (see [Known gaps](#known-gaps)).
+Once it is, these queries answer the common questions:
+
+```bash
+# seconds since the last successful derive
+curl -fsS 'http://localhost:9090/api/v1/query' \
+  --data-urlencode 'query=time() - analytics_derive_last_success_timestamp' | jq '.data.result'
+
+# dead letters per second, by reason
+curl -fsS 'http://localhost:9090/api/v1/query' \
+  --data-urlencode 'query=sum by (reason) (rate(analytics_dlq_total[5m]))' | jq '.data.result'
+
+# dropped events per second, by reason (API, already scraped)
+curl -fsS 'http://localhost:9090/api/v1/query' \
+  --data-urlencode 'query=sum by (reason) (rate(analytics_events_dropped_total[5m]))' | jq '.data.result'
+```
+
+The analytics dashboard is at <http://localhost:3001/d/url-shortener-analytics/url-shortener-analytics-pipeline>.
+
+### Symptoms and actions
+
+| Symptom | Likely cause | Check | Action |
+| --- | --- | --- | --- |
+| Derive stale: last success older than 26 hours (`AnalyticsDeriveStale`). | A date failed (`derive failed for <date>`). Or the analytics DB is down (`derive run failed`). Or another instance holds the lock (`derive skipped: lock held by another instance`). A skipped run does not update the success gauge. | `analytics_derive_failures_total` rising. Worker logs for `derive`. `SELECT * FROM pg_locks WHERE locktype = 'advisory';` on the analytics DB. | Fix the DB or the failing date. The next scheduled run rebuilds D-1 and D-2 (see [Derive rebuild](#derive-rebuild)). For a held lock, stop the other instance or end the stale session. The lock is released when its session ends. |
+| Dead letters above zero (`AnalyticsDlqNonZero`). | `reason="db_unavailable"`: the analytics DB was unreachable through every retry. `reason="invalid_event"`: the payload failed validation, usually a producer or schema mismatch. | Read the DLQ headers (see [Dead-letter queue](#dead-letter-queue)). Look at `analytics_dlq_total` by `reason`. | `db_unavailable`: restore the DB, then replay. `invalid_event`: fix the producer or schema first. Do not replay until it is fixed. |
+| Retention failure (`AnalyticsRetentionFailed`): `analytics_retention_failures` rose in the last hour. Or the worker exits at start with `Failed to apply analytics raw retention policy`. | The analytics DB refused the policy change, or it is down. The retention job can also fail inside the DB. | Worker start log. Retention job status (SQL below). | Fix the DB, then restart the worker. It reapplies the policy at start. |
+| Chunk count above `ANALYTICS_RAW_RETENTION_DAYS + 2` (`AnalyticsRawChunksAboveRetention`, after 1 hour). | The retention job is not dropping old chunks. | Chunk count and size (SQL below). | Check the job status and fix it. The next run drops the old chunks. |
+| Analytics DB down. | Network, credentials, or a database outage. | Worker log: `analytics batch write failed after N retries, routing M events to DLQ`. | API: when `ANALYTICS_DB_URL` is set, `/v1/analytics/*` returns `500` (`900500`). When it is unset, the routes are not registered. Redirects and create are unaffected either way. Worker: batches go to the DLQ with `reason="db_unavailable"`. Restore the DB, then replay. |
+| Drops rising (`analytics_events_dropped_total`). | `queue_full`: the publisher is slower than traffic. `publish_failed`: Kafka errors. `shutdown`: the process stopped. | `analytics_queue_depth` and `analytics_publish_errors_total` by `error_class`. | Check Kafka health. Raise `ANALYTICS_QUEUE_CAPACITY` if the queue is the limit. Drops never block a redirect. |
+
+### Retention and chunk checks
+
+Run these against the analytics DB:
+
+```sql
+-- retention policy job status for the raw table
+SELECT j.job_id, s.last_run_status, s.last_successful_finish, s.total_failures
+FROM timescaledb_information.jobs j
+JOIN timescaledb_information.job_stats s USING (job_id)
+WHERE j.proc_name = 'policy_retention' AND j.hypertable_name = 'analytics_events';
+
+-- chunk count; expect about ANALYTICS_RAW_RETENTION_DAYS + 1
+SELECT count(*) FROM timescaledb_information.chunks WHERE hypertable_name = 'analytics_events';
+
+-- disk used by the raw table
+SELECT pg_size_pretty(hypertable_size('analytics_events'));
+```
+
+### Dead-letter queue
+
+Inspect the DLQ. In Compose, Kafka listens on `kafka:29092` inside the container:
+
+```bash
+docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server kafka:29092 --topic url-events.dlq --from-beginning \
+  --property print.key=true --property print.headers=true --timeout-ms 10000
+```
+
+Each dead letter keeps the original key (`event_id`) and value. Two headers
+describe it: `reason` (`invalid_event` or `db_unavailable`) and `detail` (the
+error message).
+
+The worker commits its Kafka offset after it dead-letters a batch. The DLQ is
+therefore the only copy of those events, so do not delete DLQ records until
+they are replayed.
+
+Replay is manual. No replay tool exists yet.
+
+1. Confirm the cause is fixed. For `db_unavailable`, the analytics DB must be reachable.
+2. Export only the records with the header `reason=db_unavailable`.
+3. Produce each record to `url-events` with the same key and value.
+4. Watch `analytics_worker_inserted_total` rise and `analytics_dlq_total` stop.
+
+Replay is safe to repeat. The raw table's primary key `(event_date, event_id)`
+rejects duplicates, and they count as `analytics_worker_conflicts_total`.
+Records with `invalid_event` are not replayed by this procedure. Fix the
+producer or schema first, then produce them again.
+
+### Derive rebuild
+
+- The worker runs derive once a day at `ANALYTICS_DERIVE_AT_UTC` (00:30 UTC). It rebuilds D-1 and D-2 (`ANALYTICS_DERIVE_LOOKBACK_DAYS=2`). The D-2 pass picks up late events.
+- For each date, the job deletes that date's rows in `daily_link_stats`, `daily_dim_stats`, and `daily_business_stats`, then inserts them again from the raw rows. Both steps run in one transaction. A date with no events writes no business row.
+- Rerunning is safe. The same raw rows give the same aggregates. An advisory lock lets only one instance run the job. Another instance logs `derive skipped` and does not update the success gauge.
+- `analytics_derive_last_success_timestamp` moves only when every rebuilt date succeeds. A failed date leaves it unchanged, so the 26-hour alert fires.
+- Late events older than D-2 are not added to aggregates. They stay in the raw rows.
+
+**Manual rebuild is not available yet.** The job runs only on its schedule.
+Restarting the worker does not trigger it. Until a manual trigger exists, a
+rebuild happens at the next scheduled run.
+
+Verify one day after a run. Replace the date. The two numbers must match:
+
+```sql
+-- raw redirects for the date
+SELECT count(*) FROM analytics_events
+WHERE event_date = DATE '2026-12-27' AND event_type = 'link_redirected';
+
+-- aggregate redirects for the same date
+SELECT redirects FROM daily_business_stats WHERE stat_date = DATE '2026-12-27';
+```
+
+If the numbers differ, search the worker logs for `derive failed for 2026-12-27`.
+
+### Known gaps
+
+- Consumer lag and worker consumed count are not exported. No plan 09 item asks for them.
+- There is no manual derive trigger and no DLQ replay tool.
+
 ## 6. Maintenance tasks
 
 ### Run cleanup manually
@@ -368,6 +543,14 @@ Set `URL_TTL_DAYS` and restart the API. Existing rows keep their original
 
 The web image receives the default credentials at build time. Changing `.env`
 without rebuilding the web image updates the API but not the UI defaults.
+
+### Change analytics admin credentials
+
+1. Update `ANALYTICS_ADMIN_USERNAME` / `ANALYTICS_ADMIN_PASSWORD` in `.env`.
+2. `docker compose up -d api`. The web image does not bake these values.
+3. On `/analytics`, sign in with the new credentials. Clear the old saved values
+   (`snip.analytics.username`, `snip.analytics.password` in session storage) if
+   the panel still shows them.
 
 ### Change the public base URL
 
@@ -563,6 +746,8 @@ current forwarded URLs:
 | `CORS_ALLOWED_ORIGIN` | `https://<codespace>-3000.<domain>` |
 | `BASIC_AUTH_USERNAME` | `demo` |
 | `BASIC_AUTH_PASSWORD` | random on first start |
+| `ANALYTICS_ADMIN_USERNAME` | not set by `start.sh`; Compose falls back to `admin` |
+| `ANALYTICS_ADMIN_PASSWORD` | not set by `start.sh`; Compose falls back to `admin` |
 | `URL_TTL_DAYS` | `3` |
 | `CLEANUP_INTERVAL_MINUTES` | `15` |
 | `REDIS_MAXMEMORY` | `256mb` |

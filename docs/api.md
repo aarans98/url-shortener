@@ -277,6 +277,205 @@ could be cached by a browser indefinitely.
 Expiry is evaluated as `expires_at > NOW()`. A code at the exact expiry boundary
 is treated as expired.
 
+## Analytics
+
+Read-only analytics for all links. Admin only. Counts come from the analytics
+pipeline, so data is daily and lags by up to one day. Operational detail is in
+[operations.md](./operations.md#5a-analytics-pipeline-runbook).
+
+All four endpoints require Basic auth with the admin credentials
+`ANALYTICS_ADMIN_USERNAME` / `ANALYTICS_ADMIN_PASSWORD`. The `BASIC_AUTH_*`
+credentials used by `POST /v1/generate` return `401` here.
+
+`ANALYTICS_DB_URL`, `ANALYTICS_ADMIN_USERNAME`, and `ANALYTICS_ADMIN_PASSWORD` are
+required. The API refuses to start without them. Redirects and link creation do not
+depend on the analytics database being reachable.
+
+| Rule | Value |
+| --- | --- |
+| `from`, `to` | Required. `YYYY-MM-DD`, UTC, both inclusive. |
+| Order | `from` must not be after `to`. |
+| Range cap | 90 days for overview, links, and breakdown. 30 days for heatmap. |
+| Scope | All links. Admin only. |
+
+Clicks are raw redirects, bots included. Unique visitors are not returned by this API.
+
+### Overview — `GET /v1/analytics/overview`
+
+Query parameters: `from`, `to`.
+
+```http
+GET /v1/analytics/overview?from=2026-12-01&to=2026-12-07
+Authorization: Basic Base64(username:password)
+```
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "from": "2026-12-01",
+    "to": "2026-12-07",
+    "kpis": {
+      "clicks": 2530,
+      "links_created": 12,
+      "active_links": 9
+    },
+    "trend": [
+      { "date": "2026-12-01", "clicks": 410 },
+      { "date": "2026-12-02", "clicks": 0 }
+    ]
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `kpis.clicks` | Redirects to any link in the range. |
+| `kpis.links_created` | Links created (UTC date) in the range. |
+| `kpis.active_links` | Distinct links with at least one click in the range. |
+| `trend` | One item per UTC day, ascending. Days without clicks are included as zeros. |
+
+### Links — `GET /v1/analytics/links`
+
+Query parameters:
+
+| Param | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `from`, `to` | date | Yes | As above. |
+| `short_code` | string | No | Restrict to one link. 4–64 chars, same format as the short code. |
+| `page` | integer | No | 1-based. Default `1`. Minimum `1`. |
+| `size` | integer | No | Default `20`. Range `1`–`100`. |
+
+Items are ordered by `clicks` descending, then `short_code` ascending. Only links
+with at least one click in the range are listed. A known link with no clicks
+returns `200` with an empty `items` array.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "from": "2026-12-01",
+    "to": "2026-12-07",
+    "page": 1,
+    "size": 20,
+    "total": 143,
+    "items": [
+      { "short_code": "aB12Z9", "clicks": 530, "last_clicked_at": "2026-12-07T09:41:00Z" }
+    ]
+  }
+}
+```
+
+`total` counts all matching links across pages.
+
+### Breakdown — `GET /v1/analytics/breakdown`
+
+Query parameters:
+
+| Param | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `from`, `to` | date | Yes | As above. |
+| `dim` | string | Yes | `device_type`, `os_type`, or `browser`. |
+
+Clicks are grouped by the dimension and ordered by `clicks` descending, then
+`value` ascending. Events without a value for the dimension are not counted.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "from": "2026-12-01",
+    "to": "2026-12-07",
+    "dim": "device_type",
+    "items": [
+      { "value": "mobile", "clicks": 1520 },
+      { "value": "desktop", "clicks": 910 }
+    ]
+  }
+}
+```
+
+### Heatmap — `GET /v1/analytics/heatmap`
+
+Query parameters: `from`, `to`. The range is capped at 30 days, not 90, because
+this endpoint reads raw events.
+
+Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "from": "2026-12-01",
+    "to": "2026-12-07",
+    "timezone": "UTC",
+    "cells": [
+      { "days_of_week": 1, "hour": 9, "clicks": 42 }
+    ]
+  }
+}
+```
+
+Only non-zero cells are returned. A missing cell means zero clicks. `days_of_week` is the
+weekday, `0` = Sunday through `6` = Saturday. `hour` is the UTC hour, `0`–`23`.
+
+### Not found — `404`
+
+For `/v1/analytics/links?short_code=...`, an unknown short code returns `404`
+with entity `short_code`.
+
+```json
+{
+  "success": false,
+  "errors": [
+    {
+      "code": "900404",
+      "entity": "short_code",
+      "cause": "Short code not found"
+    }
+  ]
+}
+```
+
+### Invalid query — `400`
+
+```json
+{
+  "success": false,
+  "errors": [
+    {
+      "code": "900400",
+      "entity": "date_range",
+      "cause": "Date range exceeds 90 days"
+    }
+  ]
+}
+```
+
+| Entity | Causes |
+| --- | --- |
+| `date_range` | `from` or `to` missing or not a date, `from` after `to`, or range over the cap. |
+| `dim` | Missing, or not one of `device_type`, `os_type`, `browser`. |
+| `page`, `size` | Not an integer, or out of range. |
+
+All of these use code `900400`.
+
+### Unauthorized — `401`
+
+Missing or wrong Basic credentials. Code `900401`, entity `auth`, as for the
+other endpoints.
+
+### Server error — `500`
+
+Code `900500`, entity `internal`. Retry later. If it persists, see the analytics
+runbook in [operations.md](./operations.md#5a-analytics-pipeline-runbook).
+
 ## Health
 
 ```http
@@ -323,11 +522,14 @@ If PostgreSQL is down, the response is `503`:
 | `900404` | 404 | `url` | Code is unknown or expired. |
 | `900404` | 404 | `route` | Unknown route (JSON 404). |
 | `900409` | 409 | `short_code` | Requested custom short code is already taken. |
+| `900400` | 400 | `date_range`, `dim`, `page`, `size` | Invalid analytics query. See [Analytics](#analytics). |
+| `900404` | 404 | `short_code` | Analytics short code is unknown. |
 | `900500` | 500 | `internal` | Unhandled server error. |
 
 Error `entity` values are limited to fixed, low-cardinality names (`url`,
-`auth`, `route`, `expires_at`, `short_code`, `internal`) so metrics tags stay
-safe. Never echo user input in `entity` or `cause`.
+`auth`, `route`, `expires_at`, `short_code`, `internal`, `date_range`, `dim`,
+`page`, `size`) so metrics tags stay safe. Never echo user input in `entity` or
+`cause`.
 
 ## CORS
 
@@ -390,9 +592,9 @@ curl -s http://localhost:8080/health
 
 ## Out of scope in v1
 
-- Pagination/list endpoints
+- Pagination/list endpoints beyond the analytics links page
 - Link deletion or editing
-- Click analytics
+- Click analytics beyond the read-only [Analytics](#analytics) endpoints
 - API-key authentication
 - Idempotency keys
 - Rate limiting

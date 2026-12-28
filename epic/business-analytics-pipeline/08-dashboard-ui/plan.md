@@ -1,6 +1,6 @@
 # Plan 08: Dashboard UI
 
-Status: Not started | Depends on: 07 | Blocks: 09
+Status: In progress (browser check pending) | Depends on: 07 | Blocks: 09
 
 ## Goal
 
@@ -16,7 +16,8 @@ Use the mockup as a visual reference. Do not ship its HTML, Tailwind CDN, or moc
 
 ## Layout
 
-- Sidebar: Analytics nav item active. Scope card shows "Own Links" or "Admin".
+- Sidebar: Analytics nav item active. Scope card shows "All links (Admin)".
+- Route: `/analytics`, admin only. No view toggle on the shortener page. Admin login is separate from the generator's Basic auth.
 - Header: title, one-line subtitle, Reset, and Export CSV.
 - Filter bar: date presets 7d, 30d, 90d (UTC). Link multi-select with search.
   Device, OS, browser, and event type selects.
@@ -29,16 +30,17 @@ Use the mockup as a visual reference. Do not ship its HTML, Tailwind CDN, or moc
 
 ## Steps
 
-- [ ] Add the analytics page and route in the existing frontend.
-- [ ] Add API client for the four endpoints from plan 07.
-- [ ] Add filter state. Every panel reads the same filter state.
-- [ ] Add KPI, trend, table, breakdown, and heatmap components.
-- [ ] Add loading, empty, and error states for each panel.
-- [ ] Add Export CSV for the current table view.
-- [ ] Reuse the mockup's colors: orange brand, neutral grays, same card and border style.
-- [ ] Label bot-prone counts as "raw hits" in the subtitle or tooltip.
-- [ ] Test: each filter change refetches and updates every panel.
-- [ ] Test: heatmap rejects ranges over 30 days in the UI before calling the API.
+- [x] Add the analytics page and route in the existing frontend.
+- [x] Add API client for the four endpoints from plan 07.
+- [x] Add filter state. Every panel reads the same filter state.
+- [x] Add KPI, trend, table, breakdown, and heatmap components.
+- [x] Add loading, empty, and error states for each panel.
+- [x] Add Export CSV for the current table view.
+- [x] Reuse the mockup's colors: orange brand, neutral grays, same card and border style. Visual check pending.
+- [x] Label bot-prone counts as "raw hits" in the subtitle or tooltip.
+- [x] Test: each filter change refetches and updates every panel.
+- [x] Test: heatmap rejects ranges over 30 days in the UI before calling the API.
+- [ ] Browser check at 1280px and 390px with Playwright. Open: trend axis labels small and "Last clicked" column needs horizontal scroll at 390px.
 
 ## Tests
 

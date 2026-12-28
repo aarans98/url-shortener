@@ -1,11 +1,12 @@
 # Plan 07: Analytics API
 
-Status: Not started | Depends on: 06 | Blocks: 08, 09
+Status: Done (admin-only scope) | Depends on: 06 | Blocks: 08, 09
 
 ## Goal
 
 Serve read-only analytics from the aggregate tables. Every endpoint uses Basic auth
-and returns only the caller's links, unless the caller is an admin.
+with the analytics admin credentials (`ANALYTICS_ADMIN_USERNAME` / `ANALYTICS_ADMIN_PASSWORD`)
+and returns all links. `BASIC_AUTH_*` credentials are rejected.
 
 ## Endpoints
 
@@ -35,20 +36,20 @@ Envelope: `{"success":false,"errors":[{"code","entity","cause"}]}`.
 | `900400` | 400 | `dim` | Missing or not allowed. |
 | `900400` | 400 | `page`, `size` | Not an integer, or out of range. |
 | `900401` | 401 | `auth` | Missing or wrong Basic credentials. |
-| `900404` | 404 | `short_code` | Not found, or owned by another user. Same response for both. |
+| `900404` | 404 | `short_code` | Unknown short code. |
 | `900500` | 500 | `internal` | Server error. |
 
 `entity` stays fixed. Never echo user input.
 
 ## Steps
 
-- [ ] Add controllers and request validators for the four endpoints.
-- [ ] Add owner scope: join `analytics_links` on `short_code`, filter by caller.
-- [ ] Add admin scope. Decide where the admin flag comes from (config or user table).
-- [ ] Read only aggregates for overview, links, and breakdown. Never raw rows, except heatmap.
-- [ ] Add pagination for links.
-- [ ] Map every row to the error codes above. Test each code.
-- [ ] Test: non-owner asking for another user's `short_code` gets the same 404 as a missing link.
+- [x] Add controllers and request validators for the four endpoints.
+- [x] Join `analytics_links` on `short_code` for link rows. Owner filter removed (see admin scope).
+- [x] Add admin scope. Single analytics admin Basic credential (`ANALYTICS_ADMIN_*`), separate from the generator's `BASIC_AUTH_*`. All links visible to admin.
+- [x] Read only aggregates for overview, links, and breakdown. Never raw rows, except heatmap.
+- [x] Add pagination for links.
+- [x] Map every row to the error codes above. Test each code. 900401 and 900500 body assertions are in `AnalyticsRoutesIntegrationTest`.
+- [x] Test: generator `BASIC_AUTH_*` credentials get 401 on analytics routes (`AnalyticsRoutesIntegrationTest`).
 
 ## Tests
 
@@ -59,12 +60,12 @@ Integration tests with a mocked repository and cache, following
 - Error codes: each row in the Errors table has one test.
 - Range cap: 90 days is allowed and 91 is rejected. Heatmap: 30 is allowed and 31 is rejected.
 - Auth: missing and wrong credentials return `900401`.
-- Not found: a missing link and another owner's link return the same `900404` body.
+- Not found: an unknown `short_code` returns `900404`.
 
-Owner-scope SQL (the `analytics_links` join, owner filter, pagination over real rows)
-runs against the real Postgres container from plan 04, not mocks.
+Link-join SQL (the `analytics_links` join, pagination over real rows) runs against
+the real Postgres container from plan 04, not mocks.
 
 ## Done when
 
 Each endpoint returns the documented shape. Every error code has a test.
-A non-owner never sees another owner's numbers. Every test above passes.
+Admin sees all links, and generator credentials never read analytics. Every test above passes.

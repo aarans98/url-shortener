@@ -1,6 +1,6 @@
 # Plan 09: Observability, Tests, and Docs
 
-Status: Not started | Depends on: 03, 05, 06, 07, 08 | Blocks: —
+Status: In progress | Depends on: 03, 05, 06, 07, 08 | Blocks: —
 
 ## Goal
 
@@ -47,13 +47,13 @@ Alerts: retention job failed or chunk count above retention plus 2 days. Derive 
 
 ## Steps
 
-- [ ] Wire all metrics listed above through `InstrumentationService`.
-- [ ] Add Grafana dashboard JSON with the panels listed above.
-- [ ] Add alert rules for the three conditions above.
-- [ ] Write the integration test and the replay test.
+- [x] Wire all metrics listed above through `InstrumentationService`.
+- [x] Add Grafana dashboard JSON with the panels listed above.
+- [x] Add alert rules for the conditions above. Four rules in `monitoring/prometheus/rules/analytics-alerts.yml`, loaded by Prometheus. `promtool check rules` passes.
+- [x] Write the integration test and the replay test.
 - [ ] Run the load check and record the numbers in the PR description.
-- [ ] Update API docs, OpenAPI, operations runbook, and `.env.example`.
-- [ ] Update the preview page to match the built dashboard.
+- [x] Update API docs, OpenAPI, operations runbook, and `.env.example`.
+- [x] Update the preview page to match the built dashboard.
 
 ## Done when
 

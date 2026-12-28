@@ -12,7 +12,7 @@ Redirects and link creation never wait for analytics.
 - Record one event per link creation, redirect, and not-found hit.
 - Store raw events in a separate analytics Postgres. Raw rows are the source of truth.
 - Build daily aggregates in one scheduled job. Aggregates can be rebuilt at any time.
-- Serve a read-only analytics API. Owners see only their own links.
+- Serve a read-only analytics API, admin only. Admin sees all links.
 - Show KPIs, trends, top links, breakdowns, and an hour-by-weekday heatmap.
 - Report pipeline health: drops, lag, DLQ, derive freshness.
 
@@ -47,24 +47,24 @@ All plans live in this folder. Every plan stays under 100 lines and has its own 
 | --- | --- | --- | --- | --- |
 | 01 | [Event contract](01-event-contract/plan.md) | Event types, fields, payload rules, schema version | — | Done |
 | 02 | [Kafka local setup](02-kafka-local-setup/plan.md) | KRaft compose, `url-events` and DLQ topics, producer config | — | Done |
-| 03 | [Publish from handlers](03-publish-from-handlers/plan.md) | Bounded queue, fire-and-forget offer, drop counters | 01, 02 | In progress |
+| 03 | [Publish from handlers](03-publish-from-handlers/plan.md) | Bounded queue, fire-and-forget offer, drop counters | 01, 02 | Done |
 | 04 | [Analytics DB schema](04-analytics-db-schema/plan.md) | TimescaleDB hypertable for raw events, links, daily tables, retention | 01 | Done |
 | 05 | [Analytics worker](05-analytics-worker/plan.md) | Consume, validate, batch insert, DLQ routing, offsets | 01, 02, 04 | Done |
 | 06 | [Daily derive job](06-daily-derive-job/plan.md) | Advisory lock, D-1 and D-2 rebuild, derive metrics | 04, 05 | Done |
-| 07 | [Analytics API](07-analytics-api/plan.md) | Read-only endpoints, owner scope, error codes | 06 | Not started |
-| 08 | [Dashboard UI](08-dashboard-ui/plan.md) | Filters, KPIs, trend, top links, breakdowns, heatmap | 07 | Not started |
-| 09 | [Observability, tests, docs](09-observability-tests-docs/plan.md) | Metrics, Grafana panels, tests, API docs, preview sync | 03, 05, 06, 07, 08 | Not started |
+| 07 | [Analytics API](07-analytics-api/plan.md) | Read-only endpoints, admin-only scope, error codes | 06 | Done (admin-only scope) |
+| 08 | [Dashboard UI](08-dashboard-ui/plan.md) | Filters, KPIs, trend, top links, breakdowns, heatmap | 07 | In progress (browser check pending) |
+| 09 | [Observability, tests, docs](09-observability-tests-docs/plan.md) | Metrics, Grafana panels, tests, API docs, preview sync | 03, 05, 06, 07, 08 | In progress |
 
 ## Tracking board
 
-- [ ] Milestone 1 — Contract and transport agreed (plans 01, 02).
-- [ ] Milestone 2 — Events flow from handlers into the analytics DB (plans 03, 04, 05).
+- [x] Milestone 1 — Contract and transport agreed (plans 01, 02).
+- [x] Milestone 2 — Events flow from handlers into the analytics DB (plans 03, 04, 05).
 - [ ] Milestone 3 — Daily aggregates and API return correct numbers (plans 06, 07).
-- [ ] Milestone 4 — Dashboard live with owner scope (plan 08).
+- [ ] Milestone 4 — Dashboard live with admin-only scope (plan 08).
 - [ ] Milestone 5 — Metrics, tests, and docs complete (plan 09).
 - [ ] Redirect p99 is unchanged with analytics on versus off.
-- [ ] Replaying one day's raw rows yields identical aggregates.
-- [ ] Backend test and coverage gate passes.
+- [x] Replaying one day's raw rows yields identical aggregates.
+- [x] Backend test and coverage gate passes.
 
 ## Key decisions
 
@@ -83,11 +83,12 @@ All plans live in this folder. Every plan stays under 100 lines and has its own 
 | Aggregates | One daily job at 00:30 UTC. Rebuilds D-1 and D-2. |
 | Device data | `device_type`, `os_type`, `browser`, parsed from the user agent at redirect. |
 | Dropped fields | `link_id`, `country_code`, `referrer_host`. |
+| Analytics access | Admin only, via `ANALYTICS_ADMIN_*`. Separate from the generator's `BASIC_AUTH_*`. Dashboard at `/analytics`. |
 
 ## Risks
 
 - In-memory queue loses events on crash. Accepted for this phase.
-- A dropped `link_created` event leaves the link without an owner row, so the owner view omits it. Revisit with a transactional outbox if owner views must be complete.
+- A dropped `link_created` event leaves the link without an `analytics_links` row, so the dashboard omits its clicks. Revisit with a transactional outbox if link rows must be complete.
 - Dashboard data is one day old. Late events after D-2 appear only in raw rows.
 - Raw heatmap reads must stay range-capped to protect the analytics DB.
 
@@ -95,5 +96,5 @@ All plans live in this folder. Every plan stays under 100 lines and has its own 
 
 - Create, redirect, and not-found events reach the analytics DB without slowing the request path.
 - Every number on the dashboard matches the analytics API, and the API matches raw rows.
-- Owners see only their own links. Non-owners get the same 404 as a missing link.
+- Analytics is admin-only and admin sees all links. Unknown short codes return 404. Generator credentials never read analytics.
 - All nine plans are checked off, and the derive job is safe to rerun.

@@ -1,6 +1,6 @@
 # Plan 03: Publish From Handlers
 
-Status: In progress | Depends on: 01, 02 | Blocks: 05, 09
+Status: Done | Depends on: 01, 02 | Blocks: 05, 09
 
 ## Goal
 
