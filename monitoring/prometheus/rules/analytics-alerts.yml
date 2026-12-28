@@ -1,0 +1,49 @@
+groups:
+  - name: url-shortener-analytics
+    rules:
+      # Derive job has not succeeded in 26 hours. The gauge is set only when
+      # every rebuilt date succeeds, so skipped or failed runs age it.
+      - alert: AnalyticsDeriveStale
+        expr: time() - analytics_derive_last_success_timestamp > 26 * 3600
+        for: 5m
+        labels:
+          severity: warning
+          service: analytics
+        annotations:
+          summary: Analytics derive job has not succeeded in over 26 hours
+          description: The last successful derive finished {{ $value | humanizeDuration }} ago. Check worker logs for derive failures or a lock held by another instance.
+          runbook: docs/operations.md#5a-analytics-pipeline-runbook
+
+      # Any event routed to the dead-letter topic in the last 5 minutes.
+      - alert: AnalyticsDlqNonZero
+        expr: sum(rate(analytics_dlq_total[5m])) > 0
+        labels:
+          severity: warning
+          service: analytics
+        annotations:
+          summary: Analytics events are being dead-lettered
+          description: "Dead-letter rate is {{ $value | printf \"%.4f\" }} events/s. Inspect url-events.dlq headers (reason, detail) and see the DLQ section of the runbook."
+          runbook: docs/operations.md#5a-analytics-pipeline-runbook
+
+      # Retention policy job recorded a new failure in the last hour.
+      - alert: AnalyticsRetentionFailed
+        expr: delta(analytics_retention_failures[1h]) > 0
+        labels:
+          severity: warning
+          service: analytics
+        annotations:
+          summary: Raw analytics retention job is failing
+          description: The TimescaleDB policy_retention job on analytics_events recorded {{ $value | printf "%.0f" }} new failures in the last hour. Check timescaledb_information.job_stats and the worker database logs.
+          runbook: docs/operations.md#5a-analytics-pipeline-runbook
+
+      # More raw chunks than the retention window plus a 2-day margin means old chunks are not being dropped.
+      - alert: AnalyticsRawChunksAboveRetention
+        expr: analytics_raw_chunks > analytics_raw_retention_days + 2
+        for: 1h
+        labels:
+          severity: warning
+          service: analytics
+        annotations:
+          summary: Raw analytics chunks exceed the retention window
+          description: analytics_events has {{ $value | printf "%.0f" }} chunks, above ANALYTICS_RAW_RETENTION_DAYS plus 2. Check that the retention policy is scheduled and not failing.
+          runbook: docs/operations.md#5a-analytics-pipeline-runbook

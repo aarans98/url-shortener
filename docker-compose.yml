@@ -145,6 +145,17 @@ services:
       OTEL_METRICS_EXPORTER: "none"
       OTEL_LOGS_EXPORTER: "none"
       OTEL_RESOURCE_ATTRIBUTES: "service.name=${OTEL_SERVICE_NAME:-url-shortener-api},deployment.environment=${DEPLOYMENT_ENV:-local}"
+      ANALYTICS_DB_URL: jdbc:postgresql://analytics-db:5432/analytics?user=analytics&password=analytics
+      ANALYTICS_ADMIN_USERNAME: "${ANALYTICS_ADMIN_USERNAME:-admin}"
+      ANALYTICS_ADMIN_PASSWORD: "${ANALYTICS_ADMIN_PASSWORD:-admin}"
+      ANALYTICS_ENABLED: "${ANALYTICS_ENABLED:-false}"
+      ANALYTICS_VISITOR_HASH_SECRET: "${ANALYTICS_VISITOR_HASH_SECRET:-}"
+      ANALYTICS_QUEUE_CAPACITY: "${ANALYTICS_QUEUE_CAPACITY:-10000}"
+      ANALYTICS_KAFKA_BOOTSTRAP: kafka:29092
+      ANALYTICS_KAFKA_TOPIC: url-events
+      ANALYTICS_KAFKA_DLQ_TOPIC: url-events.dlq
+      ANALYTICS_KAFKA_ACKS: all
+      ANALYTICS_KAFKA_SECURITY_PROTOCOL: PLAINTEXT
       JAVA_TOOL_OPTIONS: "-javaagent:/app/opentelemetry-javaagent.jar"
     ports:
       - "8080:8080"
@@ -185,6 +196,50 @@ services:
       retries: 6
     restart: unless-stopped
 
+  analytics-db:
+    image: timescale/timescaledb:2.17.2-pg16
+    container_name: url-shortener-analytics-db
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: analytics
+      POSTGRES_PASSWORD: analytics
+    ports:
+      - "${ANALYTICS_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - analytics-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U analytics -d analytics"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  analytics-worker:
+    build:
+      context: ./backend
+      dockerfile: analytics-workers/Dockerfile
+    image: url-shortener-analytics-worker:local
+    container_name: url-shortener-analytics-worker
+    environment:
+      ANALYTICS_DB_URL: jdbc:postgresql://analytics-db:5432/analytics?user=analytics&password=analytics
+      ANALYTICS_RAW_RETENTION_DAYS: "${ANALYTICS_RAW_RETENTION_DAYS:-90}"
+      ANALYTICS_KAFKA_BOOTSTRAP: kafka:29092
+      ANALYTICS_KAFKA_TOPIC: url-events
+      ANALYTICS_KAFKA_DLQ_TOPIC: url-events.dlq
+      ANALYTICS_KAFKA_ACKS: all
+      ANALYTICS_KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      ANALYTICS_WORKER_BATCH_SIZE: "${ANALYTICS_WORKER_BATCH_SIZE:-500}"
+      ANALYTICS_WORKER_MAX_DB_RETRIES: "${ANALYTICS_WORKER_MAX_DB_RETRIES:-3}"
+      ANALYTICS_WORKER_RETRY_BACKOFF_MS: "${ANALYTICS_WORKER_RETRY_BACKOFF_MS:-500}"
+      ANALYTICS_DERIVE_AT_UTC: "${ANALYTICS_DERIVE_AT_UTC:-00:30}"
+      ANALYTICS_DERIVE_LOOKBACK_DAYS: "${ANALYTICS_DERIVE_LOOKBACK_DAYS:-2}"
+    depends_on:
+      analytics-db:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v2.55.1
     container_name: url-shortener-prometheus
@@ -197,6 +252,7 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
       - prometheus-data:/prometheus
     depends_on:
       api:
@@ -268,3 +324,4 @@ volumes:
   promtail-positions:
   grafana-data:
   kafka-data:
+  analytics-pgdata:
