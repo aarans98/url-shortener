@@ -3,14 +3,18 @@ package com.urlshortener.factory;
 import com.urlshortener.AppConfig;
 import com.urlshortener.Server;
 import com.urlshortener.analytics.AnalyticsPublisher;
+import com.urlshortener.analytics.AnalyticsReadApi;
 import com.urlshortener.analytics.NoOpAnalyticsPublisher;
+import com.urlshortener.controller.AnalyticsController;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
+import com.urlshortener.interceptors.RateLimitFilter;
 import com.urlshortener.instrumentation.InstrumentationService;
 import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.service.AnalyticsService;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
@@ -46,12 +50,17 @@ public final class MockServerFactory {
                 new UrlController(urlService, config, analytics),
                 new HealthController(persistence, cache),
                 new AuthFilter(config, instrumentation),
+                new RateLimitFilter(config, instrumentation),
                 cache,
                 mock(HikariDataSource.class),
                 new ExpiredUrlCleanupJob(persistence, config, instrumentation),
                 instrumentation,
                 metricsRuntime,
-                analytics
+                analytics,
+                new AnalyticsReadApi(
+                        new AnalyticsController(mock(AnalyticsService.class)),
+                        new AuthFilter(config, instrumentation),
+                        mock(HikariDataSource.class))
         );
     }
 }

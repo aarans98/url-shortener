@@ -3,6 +3,8 @@ package com.urlshortener.factory;
 import com.urlshortener.AppConfig;
 import com.urlshortener.Server;
 import com.urlshortener.analytics.AnalyticsPublisher;
+import com.urlshortener.analytics.AnalyticsReadApi;
+import com.urlshortener.analytics.AnalyticsReadSettings;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -32,10 +34,14 @@ public final class ServerFactory {
     }
 
     public static Server create(AppConfig config) {
+        return create(config, AnalyticsReadSettings.fromMap(System.getenv()));
+    }
+
+    public static Server create(AppConfig config, AnalyticsReadSettings analyticsReadSettings) {
         MetricsRegistryFactory.MetricsRuntime metricsRuntime = MetricsRegistryFactory.create();
         HikariDataSource dataSource = DBFactory.createDataSource(config, metricsRuntime);
         try {
-            return create(config, metricsRuntime, dataSource, RedisConnectionFactory.create(config));
+            return create(config, metricsRuntime, dataSource, RedisConnectionFactory.create(config), analyticsReadSettings);
         } catch (RuntimeException exception) {
             dataSource.close();
             metricsRuntime.close();
@@ -47,8 +53,10 @@ public final class ServerFactory {
     public static Server create(AppConfig config,
                                 MetricsRegistryFactory.MetricsRuntime metricsRuntime,
                                 HikariDataSource dataSource,
-                                JedisPool jedisPool) {
+                                JedisPool jedisPool,
+                                AnalyticsReadSettings analyticsReadSettings) {
         InstrumentationService instrumentation = new InstrumentationService(metricsRuntime.registry());
+        AnalyticsReadApi analyticsRead = AnalyticsReadFactory.create(analyticsReadSettings, instrumentation, metricsRuntime);
         Jdbi jdbi = DBFactory.createJdbi(dataSource);
 
         RedisCacheRepository redis = new RedisCacheRepository(jedisPool, instrumentation);
@@ -84,7 +92,8 @@ public final class ServerFactory {
                     cleanupJob,
                     instrumentation,
                     metricsRuntime,
-                    analytics
+                    analytics,
+                    analyticsRead
             );
         } catch (RuntimeException exception) {
             try {
@@ -92,6 +101,7 @@ public final class ServerFactory {
             } catch (RuntimeException closeException) {
                 exception.addSuppressed(closeException);
             }
+            analyticsRead.close();
             throw exception;
         }
     }

@@ -14,6 +14,14 @@ class HttpRoutesTest {
     }
 
     @Test
+    void keepsAnalyticsRoutes() {
+        assertThat(HttpRoutes.normalize("/v1/analytics/overview")).isEqualTo("/v1/analytics/overview");
+        assertThat(HttpRoutes.normalize("/v1/analytics/links/")).isEqualTo("/v1/analytics/links");
+        assertThat(HttpRoutes.normalize("/v1/analytics/breakdown")).isEqualTo("/v1/analytics/breakdown");
+        assertThat(HttpRoutes.normalize("/v1/analytics/heatmap")).isEqualTo("/v1/analytics/heatmap");
+    }
+
+    @Test
     void normalizesCanonicalShortUrlRoutes() {
         assertThat(HttpRoutes.normalize("/v1/short-url/abc123")).isEqualTo("/v1/short-url/:id");
         assertThat(HttpRoutes.normalize("/v1/short-url/aB12Z9/")).isEqualTo("/v1/short-url/:id");

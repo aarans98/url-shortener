@@ -5,15 +5,14 @@ import com.urlshortener.contracts.GenerateUrlResponse;
 import com.urlshortener.AppConfig;
 import com.urlshortener.analytics.AnalyticsPublisher;
 import com.urlshortener.service.UrlService;
+import com.urlshortener.utils.BasicAuthPrincipal;
 import com.urlshortener.utils.ErrorUtils;
 import com.urlshortener.utils.JsonUtils;
 import com.urlshortener.validators.GenerateUrlRequestValidator;
 import spark.Request;
 import spark.Response;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.util.Base64;
 import java.util.Optional;
 
 public final class UrlController {
@@ -64,17 +63,7 @@ public final class UrlController {
     }
 
     private static String resolvePrincipal(String authorization) {
-        if (authorization == null || !authorization.regionMatches(true, 0, "Basic ", 0, 6)) {
-            return "anonymous";
-        }
-        try {
-            String decoded = new String(Base64.getDecoder().decode(authorization.substring(6).trim()), StandardCharsets.UTF_8);
-            int idx = decoded.indexOf(':');
-            String username = idx >= 0 ? decoded.substring(0, idx) : decoded;
-            return username.isBlank() ? "anonymous" : username;
-        } catch (IllegalArgumentException e) {
-            return "anonymous";
-        }
+        return BasicAuthPrincipal.resolve(authorization);
     }
 
     public Object redirect(Request request, Response response) {

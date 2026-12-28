@@ -90,6 +90,36 @@ public final class ErrorUtils {
         return new ApiException(409, "900409", "short_code", "Custom short code already in use", cause);
     }
 
+    public static ApiException analyticsDateFormat() {
+        return new ApiException(400, INVALID_FORMAT_ERROR_CODE, "date_range", "Date must be YYYY-MM-DD");
+    }
+
+    public static ApiException analyticsDateOrder() {
+        return new ApiException(400, INVALID_FORMAT_ERROR_CODE, "date_range", "from must not be after to");
+    }
+
+    public static ApiException analyticsDateRangeTooLarge(int maxDays) {
+        return new ApiException(400, INVALID_FORMAT_ERROR_CODE, "date_range",
+                "Date range exceeds " + maxDays + " days");
+    }
+
+    public static ApiException analyticsDimension() {
+        return new ApiException(400, INVALID_FORMAT_ERROR_CODE, "dim",
+                "Dimension must be device_type, os_type, or browser");
+    }
+
+    public static ApiException analyticsPage() {
+        return new ApiException(400, INVALID_FORMAT_ERROR_CODE, "page", "Page must be an integer of at least 1");
+    }
+
+    public static ApiException analyticsSize() {
+        return new ApiException(400, INVALID_FORMAT_ERROR_CODE, "size", "Size must be an integer from 1 to 100");
+    }
+
+    public static ApiException analyticsShortCodeNotFound() {
+        return new ApiException(404, NOT_FOUND_ERROR_CODE, "short_code", "Short code not found");
+    }
+
     public static ApiException internalServerError() {
         return new ApiException(500, INTERNAL_SERVER_ERROR_CODE, "internal", "Internal server error");
     }

@@ -33,6 +33,9 @@ public final class InstrumentationService {
     static final String ANALYTICS_PUBLISH_ERRORS = "analytics.publish.errors";
     static final String ANALYTICS_PUBLISH_DURATION = "analytics.publish.seconds";
 
+    static final String ANALYTICS_API_REQUESTS = "analytics.api.requests";
+    static final String ANALYTICS_API_DURATION = "analytics.api.duration";
+
     private final MeterRegistry registry;
 
     public InstrumentationService(MeterRegistry registry) {
@@ -140,6 +143,11 @@ public final class InstrumentationService {
 
     public void analyticsPublished(Duration latency) {
         record(ANALYTICS_PUBLISH_DURATION, latency, Map.of());
+    }
+
+    public void analyticsApiCompleted(String endpoint, String outcome, Duration latency) {
+        increment(ANALYTICS_API_REQUESTS, Map.of("endpoint", endpoint, "outcome", outcome));
+        record(ANALYTICS_API_DURATION, latency, Map.of("endpoint", endpoint));
     }
 
     private static String exceptionTag(Throwable cause) {

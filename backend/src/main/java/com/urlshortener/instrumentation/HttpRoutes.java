@@ -10,6 +10,10 @@ public final class HttpRoutes {
     public static final String GENERATE = "/v1/generate";
     public static final String CANONICAL_SHORT_URL = "/v1/short-url/:id";
     public static final String ROOT_SHORT_URL = "/:id";
+    public static final String ANALYTICS_OVERVIEW = "/v1/analytics/overview";
+    public static final String ANALYTICS_LINKS = "/v1/analytics/links";
+    public static final String ANALYTICS_BREAKDOWN = "/v1/analytics/breakdown";
+    public static final String ANALYTICS_HEATMAP = "/v1/analytics/heatmap";
 
     private static final String CANONICAL_SHORT_URL_PREFIX = "/v1/short-url/";
 
@@ -26,6 +30,10 @@ public final class HttpRoutes {
             case HEALTH -> HEALTH;
             case METRICS -> METRICS;
             case GENERATE -> GENERATE;
+            case ANALYTICS_OVERVIEW -> ANALYTICS_OVERVIEW;
+            case ANALYTICS_LINKS -> ANALYTICS_LINKS;
+            case ANALYTICS_BREAKDOWN -> ANALYTICS_BREAKDOWN;
+            case ANALYTICS_HEATMAP -> ANALYTICS_HEATMAP;
             default -> normalizeDynamic(normalized);
         };
     }

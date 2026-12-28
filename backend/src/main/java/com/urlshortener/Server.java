@@ -1,6 +1,8 @@
 package com.urlshortener;
 
 import com.urlshortener.analytics.AnalyticsPublisher;
+import com.urlshortener.analytics.AnalyticsReadApi;
+import com.urlshortener.controller.AnalyticsController;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
@@ -12,6 +14,7 @@ import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.repository.cache.CacheStore;
 import com.urlshortener.exception.ErrorHandler;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
+import com.urlshortener.transformers.HttpResponseTransformer;
 import com.zaxxer.hikari.HikariDataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +49,9 @@ public final class Server implements AutoCloseable {
     private final InstrumentationService instrumentation;
     private final MetricsRegistryFactory.MetricsRuntime metricsRuntime;
     private final AnalyticsPublisher analytics;
+    private final AnalyticsReadApi analyticsRead;
     private final ErrorHandler errorHandler;
+    private final HttpResponseTransformer analyticsResponses;
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
     public Server(
@@ -60,7 +65,8 @@ public final class Server implements AutoCloseable {
             ExpiredUrlCleanupJob cleanupJob,
             InstrumentationService instrumentation,
             MetricsRegistryFactory.MetricsRuntime metricsRuntime,
-            AnalyticsPublisher analytics
+            AnalyticsPublisher analytics,
+            AnalyticsReadApi analyticsRead
     ) {
         this.config = config;
         this.urlController = urlController;
@@ -73,24 +79,9 @@ public final class Server implements AutoCloseable {
         this.instrumentation = instrumentation;
         this.metricsRuntime = metricsRuntime;
         this.analytics = analytics;
+        this.analyticsRead = analyticsRead;
         this.errorHandler = new ErrorHandler(instrumentation);
-    }
-
-    public Server(
-            AppConfig config,
-            UrlController urlController,
-            HealthController healthController,
-            AuthFilter authFilter,
-            CacheStore cacheStore,
-            HikariDataSource dataSource,
-            ExpiredUrlCleanupJob cleanupJob,
-            InstrumentationService instrumentation,
-            MetricsRegistryFactory.MetricsRuntime metricsRuntime,
-            AnalyticsPublisher analytics
-    ) {
-        this(config, urlController, healthController, authFilter,
-                new RateLimitFilter(config, instrumentation),
-                cacheStore, dataSource, cleanupJob, instrumentation, metricsRuntime, analytics);
+        this.analyticsResponses = new HttpResponseTransformer(instrumentation);
     }
 
     public void start() {
@@ -132,6 +123,8 @@ public final class Server implements AutoCloseable {
             path("/short-url", () -> get("/:id", urlController::redirect));
         });
 
+        configureAnalyticsRoutes(analyticsRead.controller(), analyticsRead.adminAuthFilter());
+
         get("/health", healthController::check);
         get("/metrics", (request, response) -> {
             response.type(MetricsRegistryFactory.PROMETHEUS_CONTENT_TYPE);
@@ -139,6 +132,16 @@ public final class Server implements AutoCloseable {
         });
         get("/:id", urlController::redirect);
         get("/*", errorHandler::notFound);
+    }
+
+    private void configureAnalyticsRoutes(AnalyticsController controller, AuthFilter adminAuthFilter) {
+        path("/v1/analytics", () -> {
+            before("/*", adminAuthFilter);
+            get("/overview", analyticsResponses.transform(AnalyticsController.ENDPOINT_OVERVIEW, controller::overview));
+            get("/links", analyticsResponses.transform(AnalyticsController.ENDPOINT_LINKS, controller::links));
+            get("/breakdown", analyticsResponses.transform(AnalyticsController.ENDPOINT_BREAKDOWN, controller::breakdown));
+            get("/heatmap", analyticsResponses.transform(AnalyticsController.ENDPOINT_HEATMAP, controller::heatmap));
+        });
     }
 
     private void configureCors() {
@@ -164,6 +167,7 @@ public final class Server implements AutoCloseable {
         LOGGER.info("Shutting down URL shortener API");
         stop();
         analytics.close();
+        analyticsRead.close();
         cleanupJob.close();
         cacheStore.close();
         dataSource.close();

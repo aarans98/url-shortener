@@ -6,15 +6,19 @@ import com.urlshortener.Server;
 import com.urlshortener.AppConfig;
 import com.urlshortener.analytics.AnalyticsKafkaConfig;
 import com.urlshortener.analytics.AnalyticsPublisher;
+import com.urlshortener.analytics.AnalyticsReadApi;
 import com.urlshortener.analytics.AnalyticsSettings;
 import com.urlshortener.analytics.NoOpAnalyticsPublisher;
+import com.urlshortener.controller.AnalyticsController;
 import com.urlshortener.controller.HealthController;
 import com.urlshortener.controller.UrlController;
 import com.urlshortener.interceptors.AuthFilter;
+import com.urlshortener.interceptors.RateLimitFilter;
 import com.urlshortener.instrumentation.InstrumentationService;
 import com.urlshortener.instrumentation.MetricsRegistryFactory;
 import com.urlshortener.repository.UrlRepository;
 import com.urlshortener.repository.cache.CacheStore;
+import com.urlshortener.service.AnalyticsService;
 import com.urlshortener.service.Base62ShortCodeGenerator;
 import com.urlshortener.service.ExpiredUrlCleanupJob;
 import com.urlshortener.service.UrlService;
@@ -43,6 +47,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ApiIntegrationTest {
@@ -125,12 +130,17 @@ class ApiIntegrationTest {
                 new UrlController(urlService, config, analytics),
                 new HealthController(persistence, cache),
                 new AuthFilter(config, instrumentation),
+                new RateLimitFilter(config, instrumentation),
                 cache,
                 dataSource,
                 new ExpiredUrlCleanupJob(persistence, config, instrumentation),
                 instrumentation,
                 metricsRuntime,
-                analytics
+                analytics,
+                new AnalyticsReadApi(
+                        new AnalyticsController(mock(AnalyticsService.class)),
+                        new AuthFilter(config, instrumentation),
+                        mock(HikariDataSource.class))
         );
         server.start();
     }

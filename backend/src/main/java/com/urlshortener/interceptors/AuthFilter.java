@@ -31,9 +31,12 @@ public final class AuthFilter implements Filter {
     }
 
     public AuthFilter(AppConfig config, InstrumentationService instrumentation) {
+        this(config.basicAuthUsername(), config.basicAuthPassword(), instrumentation);
+    }
+
+    public AuthFilter(String username, String password, InstrumentationService instrumentation) {
         this.expectedCredentials = Base64.getEncoder().encodeToString(
-                (config.basicAuthUsername() + ":" + config.basicAuthPassword())
-                        .getBytes(StandardCharsets.UTF_8)
+                (username + ":" + password).getBytes(StandardCharsets.UTF_8)
         );
         this.instrumentation = instrumentation;
     }

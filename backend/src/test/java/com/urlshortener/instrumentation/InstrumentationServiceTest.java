@@ -43,6 +43,21 @@ class InstrumentationServiceTest {
     }
 
     @Test
+    void recordsAnalyticsApiRequestsAndDurationsByEndpointAndOutcome() {
+        instrumentation.analyticsApiCompleted("overview", "ok", Duration.ofMillis(12));
+        instrumentation.analyticsApiCompleted("overview", "client_error", Duration.ofMillis(1));
+
+        assertThat(counter("analytics.api.requests", "endpoint", "overview", "outcome", "ok").count())
+                .isEqualTo(1.0);
+        assertThat(counter("analytics.api.requests", "endpoint", "overview", "outcome", "client_error").count())
+                .isEqualTo(1.0);
+        assertThat(timer("analytics.api.duration", "endpoint", "overview").count()).isEqualTo(2);
+        assertThat(registry.scrape())
+                .contains("analytics_api_requests_total")
+                .contains("analytics_api_duration_seconds_bucket");
+    }
+
+    @Test
     void recordsHttpRequestTotalsAndDurationsWithOutcomes() {
         instrumentation.httpRequestCompleted("GET", "/health", 200, Duration.ofMillis(3));
         instrumentation.httpRequestCompleted("POST", "/v1/generate", 500, Duration.ofMillis(7));

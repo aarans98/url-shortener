@@ -33,6 +33,9 @@ public final class ConfigConstants {
     public static final String ANALYTICS_ENABLED = "ANALYTICS_ENABLED";
     public static final String ANALYTICS_QUEUE_CAPACITY = "ANALYTICS_QUEUE_CAPACITY";
     public static final String ANALYTICS_VISITOR_HASH_SECRET = "ANALYTICS_VISITOR_HASH_SECRET";
+    public static final String ANALYTICS_DB_URL = "ANALYTICS_DB_URL";
+    public static final String ANALYTICS_ADMIN_USERNAME = "ANALYTICS_ADMIN_USERNAME";
+    public static final String ANALYTICS_ADMIN_PASSWORD = "ANALYTICS_ADMIN_PASSWORD";
 
     private ConfigConstants() {
     }

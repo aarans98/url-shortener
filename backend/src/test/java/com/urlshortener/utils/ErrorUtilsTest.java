@@ -33,6 +33,21 @@ class ErrorUtilsTest {
         assertError(ErrorUtils.customShortCodeTaken(new RuntimeException("boom")), 409, "900409", "short_code");
     }
 
+    @Test
+    void exposesAnalyticsErrorContract() {
+        assertError(ErrorUtils.analyticsDateFormat(), 400, "900400", "date_range");
+        assertThat(ErrorUtils.analyticsDateFormat().reason()).isEqualTo("Date must be YYYY-MM-DD");
+        assertError(ErrorUtils.analyticsDateOrder(), 400, "900400", "date_range");
+        assertThat(ErrorUtils.analyticsDateOrder().reason()).isEqualTo("from must not be after to");
+        assertError(ErrorUtils.analyticsDateRangeTooLarge(90), 400, "900400", "date_range");
+        assertThat(ErrorUtils.analyticsDateRangeTooLarge(90).reason()).isEqualTo("Date range exceeds 90 days");
+        assertError(ErrorUtils.analyticsDimension(), 400, "900400", "dim");
+        assertError(ErrorUtils.analyticsPage(), 400, "900400", "page");
+        assertError(ErrorUtils.analyticsSize(), 400, "900400", "size");
+        assertError(ErrorUtils.analyticsShortCodeNotFound(), 404, "900404", "short_code");
+        assertThat(ErrorUtils.analyticsShortCodeNotFound().reason()).isEqualTo("Short code not found");
+    }
+
     private static void assertError(ApiException exception, int status, String code, String entity) {
         assertThat(exception.status()).isEqualTo(status);
         assertThat(exception.code()).isEqualTo(code);

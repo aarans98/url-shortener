@@ -32,7 +32,9 @@ because upsert, hypertable chunks, and retention need a real Postgres.
 
 ## Environment
 
-Required (startup fails fast): `DB_PASSWORD`, `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD`.
+Required (startup fails fast): `DB_PASSWORD`, `BASIC_AUTH_USERNAME`, `BASIC_AUTH_PASSWORD`,
+`ANALYTICS_DB_URL` (must start with `jdbc:postgresql`), `ANALYTICS_ADMIN_USERNAME`, `ANALYTICS_ADMIN_PASSWORD`.
+`ANALYTICS_ADMIN_*` are the only credentials that open `/v1/analytics/*`. `BASIC_AUTH_*` does not grant analytics access.
 
 Optional, with defaults from `AppConfig.fromMap`: `PORT` (8080), `DB_URL`, `DB_USER`,
 `DB_POOL_SIZE` (10), `REDIS_HOST` (localhost), `REDIS_PORT` (6379), `REDIS_PASSWORD`,
