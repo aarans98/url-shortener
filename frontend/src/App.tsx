@@ -6,6 +6,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { apiBaseUrl, fetchHealth } from "./api";
+import { AnalyticsPage } from "./AnalyticsPage";
+import { CredentialsBlock } from "./CredentialsBlock";
 import { GeneratorPanel } from "./GeneratorPanel";
 import { formatExpiry, linkExpiry, URL_TTL_DAYS } from "./generator";
 import {
@@ -23,7 +25,6 @@ import {
   IconExternal,
   IconGlobe,
   IconLink,
-  IconLock,
   IconMoon,
   IconSun,
   IconTrash,
@@ -44,6 +45,8 @@ import { isHttpUrl } from "./url";
 const RECENT_KEY = "snip.recent.v1";
 const AUTH_USER_KEY = "snip.auth.username";
 const AUTH_PASS_KEY = "snip.auth.password";
+const ANALYTICS_USER_KEY = "snip.analytics.username";
+const ANALYTICS_PASS_KEY = "snip.analytics.password";
 const THEME_KEY = "snip.theme";
 const LANGUAGE_KEY = "snip.lang";
 const TAB_KEY = "snip.tab.v1";
@@ -105,6 +108,10 @@ function initialLanguage(): Language {
 
 function initialTab(): TabId {
   return readLocal(TAB_KEY) === "qr" ? "qr" : "link";
+}
+
+function isAnalyticsPath(pathname: string): boolean {
+  return pathname.replace(/\/+$/, "") === "/analytics";
 }
 
 function loadRecent(): ShortLink[] {
@@ -309,6 +316,13 @@ export default function App() {
     () => readSession(AUTH_PASS_KEY) ?? DEFAULT_PASSWORD,
   );
   const [showAuth, setShowAuth] = useState(false);
+  const [analyticsUsername, setAnalyticsUsername] = useState(
+    () => readSession(ANALYTICS_USER_KEY) ?? "",
+  );
+  const [analyticsPassword, setAnalyticsPassword] = useState(
+    () => readSession(ANALYTICS_PASS_KEY) ?? "",
+  );
+  const [showAnalyticsAuth, setShowAnalyticsAuth] = useState(false);
   const [recent, setRecent] = useState<ShortLink[]>(loadRecent);
   const [qrHistory, setQrHistory] = useState<QrHistoryEntry[]>(loadQrHistory);
   const [qrReopen, setQrReopen] = useState<ShortLink | null>(null);
@@ -317,6 +331,7 @@ export default function App() {
   const [healthState, setHealthState] = useState<HealthState>("checking");
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
+  const analyticsRoute = isAnalyticsPath(window.location.pathname);
   const copy: Copy = messages[language];
   const ttlLabel = copy.ttl(URL_TTL_DAYS);
 
@@ -396,6 +411,14 @@ export default function App() {
   useEffect(() => {
     writeSession(AUTH_PASS_KEY, password);
   }, [password]);
+
+  useEffect(() => {
+    writeSession(ANALYTICS_USER_KEY, analyticsUsername);
+  }, [analyticsUsername]);
+
+  useEffect(() => {
+    writeSession(ANALYTICS_PASS_KEY, analyticsPassword);
+  }, [analyticsPassword]);
 
   useEffect(() => {
     let active = true;
@@ -551,8 +574,8 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main">
-        <section className="hero">
+      <main className={analyticsRoute ? "main main-wide" : "main"}>
+        <section className="hero" hidden={analyticsRoute}>
           <p className="eyebrow">
             <span className="eyebrow-dot" />
             {copy.hero.eyebrow}
@@ -565,7 +588,7 @@ export default function App() {
           <p className="lede">{copy.hero.lede(ttlLabel)}</p>
         </section>
 
-        <section className="panel">
+        <section className="panel" hidden={analyticsRoute}>
           <div className="mode-tabs" role="tablist" aria-label={copy.tabs.aria}>
             <span
               className="mode-indicator"
@@ -635,61 +658,23 @@ export default function App() {
             </div>
           ))}
 
-          <div className="auth">
-            <button
-              className="auth-toggle"
-              type="button"
-              onClick={() => setShowAuth((current) => !current)}
-              aria-expanded={showAuth}
-            >
-              <span className="auth-icon">
-                <IconLock size={17} />
-              </span>
-              <span className="auth-copy">
-                <span>{copy.auth.title}</span>
-                <span className="auth-sub">{copy.auth.sub}</span>
-              </span>
-              <span className="auth-user">{username || copy.auth.notSet}</span>
-              <IconChevron
-                size={17}
-                className={`chevron ${showAuth ? "chevron-open" : ""}`}
-              />
-            </button>
-
-            {showAuth && (
-              <div className="auth-panel">
-                <div className="auth-fields">
-                  <div className="field">
-                    <label htmlFor="username">{copy.auth.username}</label>
-                    <input
-                      id="username"
-                      value={username}
-                      onChange={(event) => setUsername(event.target.value)}
-                      autoComplete="username"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="password">{copy.auth.password}</label>
-                    <input
-                      id="password"
-                      type="password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete="current-password"
-                    />
-                  </div>
-                </div>
-                <p className="auth-note">
-                  {copy.auth.note}
-                  <code>{apiBaseUrl()}</code>
-                </p>
-              </div>
-            )}
-          </div>
+          {!analyticsRoute && (
+            <CredentialsBlock
+              copy={copy.auth}
+              idPrefix="generator"
+              apiBase={apiBaseUrl()}
+              username={username}
+              password={password}
+              open={showAuth}
+              onToggle={() => setShowAuth((current) => !current)}
+              onUsernameChange={setUsername}
+              onPasswordChange={setPassword}
+            />
+          )}
         </section>
 
         {recent.length > 0 && (
-          <section className="recent">
+          <section className="recent" hidden={analyticsRoute}>
             <div className="recent-head">
               <div>
                 <p className="section-kicker">{copy.recent.kicker}</p>
@@ -753,6 +738,30 @@ export default function App() {
               ))}
             </ul>
           </section>
+        )}
+        {analyticsRoute && (
+          <>
+            <AnalyticsPage
+              copy={copy}
+              language={language}
+              username={analyticsUsername}
+              password={analyticsPassword}
+              onUnauthorized={() => setShowAnalyticsAuth(true)}
+            />
+            <section className="panel">
+              <CredentialsBlock
+                copy={copy.adminAuth}
+                idPrefix="admin"
+                apiBase={apiBaseUrl()}
+                username={analyticsUsername}
+                password={analyticsPassword}
+                open={showAnalyticsAuth}
+                onToggle={() => setShowAnalyticsAuth((current) => !current)}
+                onUsernameChange={setAnalyticsUsername}
+                onPasswordChange={setAnalyticsPassword}
+              />
+            </section>
+          </>
         )}
       </main>
 

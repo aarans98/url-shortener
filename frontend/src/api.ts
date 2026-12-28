@@ -107,6 +107,29 @@ export async function generateShortUrl(
   return shortUrl;
 }
 
+export async function apiGetAuthorized<T>(
+  path: string,
+  query: Record<string, string | number>,
+  credentials: Credentials,
+): Promise<T> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    params.set(key, String(value));
+  }
+  const response = await fetch(`${API_BASE_URL}${path}?${params.toString()}`, {
+    headers: {
+      Accept: "application/json",
+      Authorization: `Basic ${encodeBasic(credentials.username, credentials.password)}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as T;
+}
+
 export async function fetchHealth(): Promise<Health | null> {
   try {
     const response = await fetch(`${API_BASE_URL}/health`, {

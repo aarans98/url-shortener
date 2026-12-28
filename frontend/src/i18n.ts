@@ -1,3 +1,4 @@
+import type { RangeIssue } from "./analytics";
 import type {
   QrCornerDotStyle,
   QrCornerSquareStyle,
@@ -5,6 +6,7 @@ import type {
   QrGradientDirection,
   QrPresetId,
 } from "./qrDesign";
+import type { BreakdownDim } from "./types";
 
 export type Language = "en" | "id";
 
@@ -73,6 +75,7 @@ export type Copy = {
     password: string;
     note: string;
   };
+  adminAuth: Copy["auth"];
   tabs: {
     link: string;
     qr: string;
@@ -143,6 +146,73 @@ export type Copy = {
     copy: (url: string) => string;
     open: (url: string) => string;
     remove: (url: string) => string;
+  };
+  analytics: {
+    title: string;
+    subtitle: string;
+    scope: string;
+    reset: string;
+    exportCsv: string;
+    exporting: string;
+    exportFailed: string;
+    range: {
+      label: string;
+      presets: Record<"7" | "30" | "90", string>;
+      custom: string;
+      from: string;
+      to: string;
+    };
+    rangeIssues: Record<RangeIssue, string>;
+    dims: Record<BreakdownDim, string>;
+    dimLabel: string;
+    kpi: {
+      clicks: string;
+      linksCreated: string;
+      activeLinks: string;
+    };
+    trend: {
+      title: string;
+      clicks: string;
+      empty: string;
+      aria: (from: string, to: string) => string;
+    };
+    links: {
+      title: string;
+      code: string;
+      clicks: string;
+      lastClicked: string;
+      never: string;
+      empty: string;
+      prev: string;
+      next: string;
+      page: (page: number, pages: number) => string;
+    };
+    breakdown: {
+      title: string;
+      value: string;
+      clicks: string;
+      empty: string;
+    };
+    heatmap: {
+      title: string;
+      tooLarge: (days: number) => string;
+      empty: string;
+      caption: string;
+      less: string;
+      more: string;
+      cell: (day: string, hour: number, clicks: number) => string;
+    };
+    states: {
+      loading: string;
+      retry: string;
+      noActivity: string;
+    };
+    errors: {
+      unauthorized: string;
+      notFound: string;
+      invalidRange: string;
+      generic: string;
+    };
   };
 };
 
@@ -215,6 +285,14 @@ const en: Copy = {
   auth: {
     title: "API credentials",
     sub: "Basic auth for POST /v1/generate",
+    notSet: "not set",
+    username: "Username",
+    password: "Password",
+    note: "Kept in this browser session only. API: ",
+  },
+  adminAuth: {
+    title: "Admin credentials",
+    sub: "Basic auth for GET /v1/analytics",
     notSet: "not set",
     username: "Username",
     password: "Password",
@@ -313,6 +391,83 @@ const en: Copy = {
     open: (url) => `Open ${url}`,
     remove: (url) => `Remove ${url}`,
   },
+  analytics: {
+    title: "Analytics",
+    subtitle: "Raw hits on all links, bots included. All dates are UTC.",
+    scope: "All links (Admin)",
+    reset: "Reset",
+    exportCsv: "Export CSV",
+    exporting: "Exporting...",
+    exportFailed: "Could not export the CSV. Try again.",
+    range: {
+      label: "Date range",
+      presets: { "7": "7d", "30": "30d", "90": "90d" },
+      custom: "Custom",
+      from: "From",
+      to: "To",
+    },
+    rangeIssues: {
+      incomplete: "Choose both dates.",
+      malformed: "Use a valid date.",
+      reversed: "From must be on or before To.",
+      tooLong: "The range can be at most 90 days.",
+    },
+    dims: {
+      device_type: "Device",
+      os_type: "OS",
+      browser: "Browser",
+    },
+    dimLabel: "Group by",
+    kpi: {
+      clicks: "Raw hits",
+      linksCreated: "Links created",
+      activeLinks: "Active links",
+    },
+    trend: {
+      title: "Traffic trend",
+      clicks: "Raw hits",
+      empty: "No clicks in this range.",
+      aria: (from, to) => `Daily raw hits from ${from} to ${to}`,
+    },
+    links: {
+      title: "Top links",
+      code: "Short code",
+      clicks: "Raw hits",
+      lastClicked: "Last clicked",
+      never: "Never",
+      empty: "No link clicks in this range.",
+      prev: "Previous",
+      next: "Next",
+      page: (page, pages) => `Page ${page} of ${pages}`,
+    },
+    breakdown: {
+      title: "Breakdown",
+      value: "Value",
+      clicks: "Raw hits",
+      empty: "No breakdown data in this range.",
+    },
+    heatmap: {
+      title: "Hour by weekday (UTC)",
+      tooLarge: (days) =>
+        `The heatmap covers up to ${days} days. Choose a shorter range to see it.`,
+      empty: "No clicks in this range.",
+      caption: "Raw hits per hour",
+      less: "Less",
+      more: "More",
+      cell: (day, hour, clicks) => `${day} ${hour}:00 UTC, ${clicks} raw hits`,
+    },
+    states: {
+      loading: "Loading...",
+      retry: "Try again",
+      noActivity: "No link activity in this range.",
+    },
+    errors: {
+      unauthorized: "Unauthorized. Check the API credentials below.",
+      notFound: "This link was not found.",
+      invalidRange: "The API rejected this date range.",
+      generic: "Could not load this panel.",
+    },
+  },
 };
 
 const id: Copy = {
@@ -384,6 +539,14 @@ const id: Copy = {
   auth: {
     title: "Kredensial API",
     sub: "Basic auth untuk POST /v1/generate",
+    notSet: "belum diatur",
+    username: "Nama pengguna",
+    password: "Kata sandi",
+    note: "Hanya disimpan di sesi browser ini. API: ",
+  },
+  adminAuth: {
+    title: "Kredensial admin",
+    sub: "Basic auth untuk GET /v1/analytics",
     notSet: "belum diatur",
     username: "Nama pengguna",
     password: "Kata sandi",
@@ -481,6 +644,83 @@ const id: Copy = {
     copy: (url) => `Salin ${url}`,
     open: (url) => `Buka ${url}`,
     remove: (url) => `Hapus ${url}`,
+  },
+  analytics: {
+    title: "Analitik",
+    subtitle: "Kunjungan mentah pada semua tautan, termasuk bot. Semua tanggal dalam UTC.",
+    scope: "Semua tautan (Admin)",
+    reset: "Atur ulang",
+    exportCsv: "Ekspor CSV",
+    exporting: "Mengekspor...",
+    exportFailed: "CSV tidak bisa diekspor. Coba lagi.",
+    range: {
+      label: "Rentang tanggal",
+      presets: { "7": "7d", "30": "30d", "90": "90d" },
+      custom: "Kustom",
+      from: "Dari",
+      to: "Sampai",
+    },
+    rangeIssues: {
+      incomplete: "Pilih kedua tanggal.",
+      malformed: "Gunakan tanggal yang valid.",
+      reversed: "Dari harus sebelum atau sama dengan Sampai.",
+      tooLong: "Rentang paling lama 90 hari.",
+    },
+    dims: {
+      device_type: "Perangkat",
+      os_type: "OS",
+      browser: "Browser",
+    },
+    dimLabel: "Kelompokkan menurut",
+    kpi: {
+      clicks: "Kunjungan mentah",
+      linksCreated: "Tautan dibuat",
+      activeLinks: "Tautan aktif",
+    },
+    trend: {
+      title: "Tren kunjungan",
+      clicks: "Kunjungan mentah",
+      empty: "Tidak ada klik pada rentang ini.",
+      aria: (from, to) => `Kunjungan mentah harian dari ${from} sampai ${to}`,
+    },
+    links: {
+      title: "Tautan teratas",
+      code: "Kode pendek",
+      clicks: "Kunjungan mentah",
+      lastClicked: "Terakhir diklik",
+      never: "Belum pernah",
+      empty: "Tidak ada klik tautan pada rentang ini.",
+      prev: "Sebelumnya",
+      next: "Berikutnya",
+      page: (page, pages) => `Halaman ${page} dari ${pages}`,
+    },
+    breakdown: {
+      title: "Rincian",
+      value: "Nilai",
+      clicks: "Kunjungan mentah",
+      empty: "Tidak ada data rincian pada rentang ini.",
+    },
+    heatmap: {
+      title: "Jam per hari (UTC)",
+      tooLarge: (days) =>
+        `Heatmap hanya mencakup hingga ${days} hari. Pilih rentang yang lebih pendek untuk melihatnya.`,
+      empty: "Tidak ada klik pada rentang ini.",
+      caption: "Kunjungan mentah per jam",
+      less: "Sedikit",
+      more: "Banyak",
+      cell: (day, hour, clicks) => `${day} ${hour}:00 UTC, ${clicks} kunjungan mentah`,
+    },
+    states: {
+      loading: "Memuat...",
+      retry: "Coba lagi",
+      noActivity: "Tidak ada aktivitas tautan pada rentang ini.",
+    },
+    errors: {
+      unauthorized: "Tidak diizinkan. Periksa kredensial API di bawah.",
+      notFound: "Tautan ini tidak ditemukan.",
+      invalidRange: "API menolak rentang tanggal ini.",
+      generic: "Panel ini tidak bisa dimuat.",
+    },
   },
 };
 
