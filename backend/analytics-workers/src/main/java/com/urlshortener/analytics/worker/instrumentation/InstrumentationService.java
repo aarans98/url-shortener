@@ -14,6 +14,10 @@ public final class InstrumentationService {
     private final Counter conflicts;
     private final Counter deriveFailures;
     private final AtomicLong deriveLastSuccessEpochSeconds = new AtomicLong();
+    private final AtomicLong rawChunks = new AtomicLong();
+    private final AtomicLong rawBytes = new AtomicLong();
+    private final AtomicLong retentionFailures = new AtomicLong();
+    private final AtomicLong rawRetentionDays = new AtomicLong();
 
     public InstrumentationService(MeterRegistry registry) {
         this.registry = registry;
@@ -21,6 +25,17 @@ public final class InstrumentationService {
         this.conflicts = registry.counter("analytics.worker.conflicts");
         this.deriveFailures = registry.counter("analytics.derive.failures");
         registry.gauge("analytics.derive.last_success_timestamp", deriveLastSuccessEpochSeconds);
+        registry.gauge("analytics.raw.chunks", rawChunks);
+        registry.gauge("analytics.raw.bytes", rawBytes);
+        registry.gauge("analytics.retention.failures", retentionFailures);
+        registry.gauge("analytics.raw.retention_days", rawRetentionDays);
+    }
+
+    public void rawStoreSampled(long chunks, long bytes, long failures, int retentionDays) {
+        rawChunks.set(chunks);
+        rawBytes.set(bytes);
+        retentionFailures.set(failures);
+        rawRetentionDays.set(retentionDays);
     }
 
     public void deriveFailed() {
